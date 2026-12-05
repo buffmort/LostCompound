@@ -159,6 +159,12 @@ namespace LostCompound.MapEnvironment.Environments
             double seconds = room?.RadiationSeconds ?? 0.0;
             if (seconds > 0)
             {
+                // 难度：困难下间隔 ×0.5（来得更勤，但每次扣血量不变）。
+                //   乘在**最前面**是有意的 —— 它是这一层的「基准节奏」，
+                //   盖革和秒针虫都是在玩家/怪物这一侧对这个基准做修正。
+                //   放在最后乘的话，5 秒的房间乘完会被下面的夹下限兜回来，困难就白设了。
+                seconds *= DifficultyValues.RadiationIntervalMultiplier;
+
                 // 盖革计数器：戴了就乘 1.25（只乘一次，不可堆叠）
                 if (HasGeigerCounter(p)) seconds *= GeigerMultiplier;
 

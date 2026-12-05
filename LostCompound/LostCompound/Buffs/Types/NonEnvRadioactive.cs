@@ -1,5 +1,6 @@
 using LostCompound.Items;
 using LostCompound.Monsters;
+using LostCompound.Tools;
 using LostCompound.Tools.Players;
 
 namespace LostCompound.Buffs
@@ -246,9 +247,20 @@ namespace LostCompound.Buffs
 
                 // 逐点结算而不是一次扣 D 点：Calculator.ApplyDefense 最低取 1，
                 // 合并成一次会被 DEF 白吃一部分 —— 与放射性矿物原先的写法保持一致。
+                //
+                // 每点的**力道**按难度取（普通 1 / 困难 2，设计文档 §7.4 表格），
+                // 而点的**次数**（src.Damage）来自「同类道具按数量叠伤害」那条规定。
+                // 两者相乘才是这一拍实打实掉的血：3 矿 + 困难 = 3 点 × 2 = 6。
+                //
+                // ⚠️ 走 TakeDamageIgnoringDefenseAndShield（Hyberty 2026-12-05 裁定）：
+                //   原先走 TakeDamage 时，「困难每次 2 点」会被 DEF 5.0 减免掉一半、
+                //   实际还是掉 1 点 —— 难度设定被抵消，而且从日志上看不出来。
+                //   辐射本来就不该被护甲挡住，环境辐射（RadioactiveArea 直接改 Hp）
+                //   一直是这个口径，道具辐射没有理由例外。
+                double perPoint = DifficultyValues.NonEnvRadiationDamage;
                 for (int i = 0; i < src.Damage; i++)
                 {
-                    owner.TakeDamage(1);
+                    owner.TakeDamageIgnoringDefenseAndShield(perPoint);
                 }
 
                 if (!owner.IsAlive) return;
