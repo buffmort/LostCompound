@@ -61,6 +61,17 @@ namespace LostCompound.Tools
         /// <summary>回到默认（探针 / 测试用）。</summary>
         public static void Reset() => Current = GameDifficulty.Normal;
 
+        /// <summary>
+        /// 切换难度（主菜单的「难度」那一行调这个）。
+        ///
+        /// 为什么它和 <see cref="SetForDebug"/> 分开：主菜单的难度选择是**正式功能**，
+        /// 不是调试手段。两者行为一样，但命名决定了「谁能在 grep 里被认出来」——
+        /// 调试入口出现的地方应当一眼可疑，正式入口不该背这个锅。
+        ///
+        /// ⚠️ 它只改**下一局**的规则：局中层数、环境秒数、矿脉数都是建图时定型的。
+        /// </summary>
+        public static void SwitchTo(GameDifficulty difficulty) => Current = difficulty;
+
         /// <summary>调试菜单切难度。正式流程里不该出现这个调用。</summary>
         public static void SetForDebug(GameDifficulty difficulty) => Current = difficulty;
 

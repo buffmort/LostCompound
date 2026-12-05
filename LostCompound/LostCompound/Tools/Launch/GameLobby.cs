@@ -137,6 +137,15 @@ namespace LostCompound.Tools.Launch
                 Console.WriteLine("  " + DebugBattleChoice + ". 调试战斗");
                 Console.WriteLine("  " + GiveItemsChoice + ". 获取道具");
             }
+
+            // 困难模式解锁后才显示一行提示（Hyberty 2026-12-05：一周目结束以后解锁）。
+            // 没解锁时**不显示**这一行 —— 玩家不会看到自己点不了的档位，
+            // 也不会因为「有个选项是灰的」而猜「是不是我漏了什么」。
+            if (ProgressUnlocks.HardModeUnlocked)
+            {
+                Console.WriteLine();
+                Console.WriteLine("  " + DifficultyChoice + ". 难度：" + Difficulty.NameOf(Difficulty.Current));
+            }
             Console.WriteLine("--------------------------------");
         }
 
@@ -148,6 +157,16 @@ namespace LostCompound.Tools.Launch
         private static int ExitChoice => HasSave ? 3 : 2;
         private static int DebugBattleChoice => HasSave ? 4 : 3;
         private static int GiveItemsChoice => HasSave ? 5 : 4;
+
+        /// <summary>
+        /// 「切换难度」的编号。它紧跟在「获取道具」之后 ——
+        /// 但注意它排在那儿是**为了不跟调试项抢编号**，而不是它属于调试：
+        /// 正式玩家通关一次之后也是用这个号切难度。
+        ///
+        /// 没开 debug 时 GetItemsChoice 那个位置是空的，
+        /// 所以这里直接复用同一个数，菜单里也就只有一行 —— 不会出现断号。
+        /// </summary>
+        private static int DifficultyChoice => GiveItemsChoice;
 
         private void HandleChoice(int choice)
         {
@@ -187,18 +206,41 @@ namespace LostCompound.Tools.Launch
                 DebugMenu.RunDebugBattle();
                 return;
             }
-            if (choice == GiveItemsChoice)
+            if (choice == GiveItemsChoice && DebugState.Enabled)
             {
-                if (!DebugState.Enabled)
-                {
-                    Console.WriteLine("没有这个选项。\n");
-                    return;
-                }
                 DebugMenu.GiveItems();
                 return;
             }
 
+            // 难度：排在 GiveItemsChoice 同一个编号上，所以必须**先判 debug 那一支**，
+            // 否则开了 debug 时这个号会同时想做两件事（上一行已 return）。
+            if (choice == DifficultyChoice && ProgressUnlocks.HardModeUnlocked)
+            {
+                SwitchDifficulty();
+                return;
+            }
+
             Console.WriteLine("没有这个选项。\n");
+        }
+
+        /// <summary>
+        /// 切难度。只改 <see cref="Difficulty.Current"/>，**下一局开局才生效** ——
+        /// 局中层数、环境秒数、矿脉数都是建图时定型的，中途改只会让同一张图前后规则不一致
+        /// （比如前五层按普通算、后五层按困难算），那种局是没法解释的。
+        /// </summary>
+        private void SwitchDifficulty()
+        {
+            bool nextHard = Difficulty.Current != GameDifficulty.Hard;
+            Difficulty.SwitchTo(nextHard ? GameDifficulty.Hard : GameDifficulty.Normal);
+
+            Console.WriteLine("难度已切换为「" + Difficulty.NameOf(Difficulty.Current) + "」。");
+            Console.WriteLine("（下一局开始新游戏时生效，当前的存档不受影响。）");
+
+            if (ProgressUnlocks.HardModeUnlocked)
+            {
+                // 提醒一句层数也会变 —— 困难只有 7-11 层，比普通短。
+                Console.WriteLine("本局层数：" + GameProgress.LastLayer + " 层（已开局的局不受影响）");
+            }
         }
 
         /// <summary>

@@ -31,6 +31,20 @@ namespace LostCompound.Tools
     /// </summary>
     public static class ProgressUnlocks
     {
+        /// <summary>
+        /// 第几次通关解锁**困难模式**（Hyberty 2026-12-05：「hard解锁就是一周目结束以后就行」）。
+        ///
+        /// 设计文档 §2.3 原文是「困难（通关后解锁）」，也就是 **1 次**。
+        /// 注意它与前面那些解锁条目的性质不同：那几条是「加东西」，这里是「开一扇门」——
+        /// 没解锁时主菜单根本不显示难度选项，玩家不会看到自己点不了的档位。
+        /// </summary>
+        public const int HardModeClears = 1;
+
+        /// <summary>
+        /// 困难模式解锁了吗。没解锁时主菜单不显示难度选择，永远按普通开局。
+        /// </summary>
+        public static bool HardModeUnlocked => Profile.Clears >= HardModeClears;
+
         /// <summary>第几次通关解锁「背包 +3」。</summary>
         public const int InventoryBonus1Clears = 2;
 
