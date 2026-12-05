@@ -22,7 +22,7 @@ namespace LostCompound.Monsters.Normal
         public static double HighTempImmunityInLavaWaterfall => DifficultyValues.LavaSlimeImmunity;
 
         /// <summary>水瓶对岩浆怪造成的「当前血量」扣除比例（设计文档六：当前 70%）。</summary>
-        public const double WaterBottleHpLossRatio = 0.70;
+        public static double WaterBottleHpLossRatio => DifficultyValues.LavaSlimeWaterBottleRatio;
 
         /// <summary>
         /// 被泼水：扣「当前血量」的 70%（设计文档六）。

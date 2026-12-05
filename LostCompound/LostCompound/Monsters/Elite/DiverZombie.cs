@@ -31,12 +31,12 @@ namespace LostCompound.Monsters.Elite
         public const double SelfDeathChance = 0.1;
 
         /// <summary>每回合挂 debuff 的概率（文档：50%，困难 70%）。</summary>
-        public const double DebuffChance = 0.5;
+        public static double DebuffChance => DifficultyValues.DiverZombieDebuffChance;
 
         /// <summary>各 debuff 的持续回合（Hyberty裁定 / 文档）。</summary>
         public const int DecompressionTurns = 3;
         public const int AlkalosisTurns = 5;
-        public const int MuddyWaterTurns = 1;
+        public static int MuddyWaterTurns => DifficultyValues.MuddyWaterTurns;
         public const int HypoxiaTurns = 5;
 
         public DiverZombie()

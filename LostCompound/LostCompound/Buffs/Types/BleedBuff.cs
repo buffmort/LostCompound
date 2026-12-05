@@ -54,11 +54,16 @@ namespace LostCompound.Buffs.Types
         public override string Describe() =>
             "每回合" + Stacks + "伤 " + RemainingTurnsText;
 
-        /// <summary>每回合伤害上限 10（设计文档 3.2 技能 6 的「上限 10」）。</summary>
-        public override int MaxStacks => MaxDamagePerTurn;
+        /// <summary>每回合伤害上限（设计文档 3.2 技能 6：「上限 7（困难 10）」）。</summary>
+        public override int MaxStacks => DifficultyValues.BleedMaxDamagePerTurn;
 
-        /// <summary>每回合伤害上限。</summary>
-        public const int MaxDamagePerTurn = 10;
+        /// <summary>
+        /// 每回合伤害上限的**普通档**参考值（文档里的 7）。
+        ///
+        /// ⚠️ 不要用它去夹伤害：真正夹取的是 <see cref="MaxStacks"/>（按难度取值）。
+        /// 这里留一个常量只是因为别处的注释和播报要引用「文档写的那个数」。
+        /// </summary>
+        public const int MaxDamagePerTurnNormal = 7;
 
         /// <summary>
         /// 本次结算的扣血量 = 每回合伤害。

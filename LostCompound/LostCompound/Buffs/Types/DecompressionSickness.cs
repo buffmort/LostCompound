@@ -1,4 +1,5 @@
 using LostCompound.Monsters;
+using LostCompound.Tools;          // DifficultyValues
 using LostCompound.Tools.Players;
 
 namespace LostCompound.Buffs.Types
@@ -20,7 +21,7 @@ namespace LostCompound.Buffs.Types
         public const int StrLossPerStack = 1;
 
         /// <summary>每份效果扣多少 ATK（文档：2）。</summary>
-        public const int AtkLossPerStack = 2;
+        public static int AtkLossPerStack => DifficultyValues.DecompressionAtkPenalty;
 
         public override string Name => "减压病";
 

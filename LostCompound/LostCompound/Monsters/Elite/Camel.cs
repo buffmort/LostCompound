@@ -23,7 +23,7 @@ namespace LostCompound.Monsters.Elite
         public const double MaxHp = 50;
 
         /// <summary>穿模概率（文档：20%，困难 30%）。</summary>
-        public const double PhaseThroughChance = 0.2;
+        public static double PhaseThroughChance => DifficultyValues.CamelPhaseThroughChance;
 
         /// <summary>每次造成的固定伤害（文档：ATK = 5）。</summary>
         public const double BiteDamage = 5;

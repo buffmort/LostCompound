@@ -24,9 +24,9 @@ namespace LostCompound.Items.Consumables
 
         public void Use(Player p, List<Monster> m)
         {
-            const int bleedDamage = 10;
-            const int bleedTurns = 2;
-            double chance = 0.5;
+            int bleedDamage = DifficultyValues.RedPhosphorusBleedDamage;
+            int bleedTurns = DifficultyValues.RedPhosphorusBleedTurns;
+            double chance = DifficultyValues.RedPhosphorusShieldChance;
             Console.WriteLine("你点燃了红磷!");
             Console.WriteLine("烟雾弥漫了整个房间...");
             foreach (Monster monsters in m)

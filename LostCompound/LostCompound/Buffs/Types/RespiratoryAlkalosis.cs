@@ -1,4 +1,5 @@
 using LostCompound.Monsters;
+using LostCompound.Tools;          // DifficultyValues
 using LostCompound.Tools.Players;
 
 namespace LostCompound.Buffs.Types
@@ -17,7 +18,7 @@ namespace LostCompound.Buffs.Types
         : Buff(stacks, turns, survivesBattleEnd)
     {
         /// <summary>每份效果每回合扣多少血（文档：2）。</summary>
-        public const int DamagePerStack = 2;
+        public static int DamagePerStack => DifficultyValues.AlkalosisDamage;
 
         public override string Name => "呼吸性碱中毒";
 

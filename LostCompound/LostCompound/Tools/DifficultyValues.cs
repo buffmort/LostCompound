@@ -133,5 +133,106 @@ namespace LostCompound.Tools
         /// <summary>水蛭吸走玩家掉血量的比例（§6：「吸走 70%（困难 100%）」）。</summary>
         public static double LeechDrainRatio =>
             Difficulty.IsHard ? 1.00 : 0.70;
+
+        // ==================== 道具 · 白磷(5)（§11） ====================
+
+        /// <summary>白磷 DOT 每回合伤害（§11：「DOT 30（困难 20）」）。</summary>
+        public static int WhitePhosphorusDot =>
+            Difficulty.IsHard ? 20 : 30;
+
+        /// <summary>白磷 DOT 持续回合（§11：3 回合，两档相同）。</summary>
+        public const int WhitePhosphorusDotTurns = 3;
+
+        /// <summary>白磷对非主目标的溅射伤害（§11：「全体溅射 10（困难 7）」）。</summary>
+        public static int WhitePhosphorusSplash =>
+            Difficulty.IsHard ? 7 : 10;
+
+        // ==================== 道具 · 毒气弹(26)（§11） ====================
+
+        /// <summary>毒气弹 AOE 流血每回合伤害（§11：「25（困难 20）」）。</summary>
+        public static int GasBombBleedDamage =>
+            Difficulty.IsHard ? 20 : 25;
+
+        /// <summary>毒气弹 AOE 流血持续回合（§11：「1（困难 2）回合」）。</summary>
+        public static int GasBombBleedTurns =>
+            Difficulty.IsHard ? 2 : 1;
+
+        /// <summary>毒气弹使用后的自伤（§11：「自伤 1（困难 2）」）。</summary>
+        public static double GasBombSelfDamage =>
+            Difficulty.IsHard ? 2 : 1;
+
+        // ==================== 道具 · 红磷(31)（§11） ====================
+
+        /// <summary>红磷挂给全体怪物的每回合伤害（§11：「流血 10（困难 7）」）。</summary>
+        public static int RedPhosphorusBleedDamage =>
+            Difficulty.IsHard ? 7 : 10;
+
+        /// <summary>红磷烟雾持续回合（§11：2 回合，两档相同）。</summary>
+        public const int RedPhosphorusBleedTurns = 2;
+
+        /// <summary>红磷给玩家加盾的概率（§11：「50%（困难 40%）」）。</summary>
+        public static double RedPhosphorusShieldChance =>
+            Difficulty.IsHard ? 0.40 : 0.50;
+
+        // ==================== buff · 流血（§4 技能 6） ====================
+
+        /// <summary>
+        /// 流血每回合伤害上限（§4：「上限 7（困难 10）层」）。
+        ///
+        /// ⚠️ 语义提醒：<see cref="Buffs.Types.BleedBuff"/> 的 `Stacks` 在这里是**每回合扣血数**、
+        /// 不是「层数」—— 所以文档的「7 层 / 10 层」直接落成「每回合最多 7 伤 / 10 伤」。
+        /// </summary>
+        public static int BleedMaxDamagePerTurn =>
+            Difficulty.IsHard ? 10 : 7;
+
+        // ==================== 怪物 · 食人鱼（§6） ====================
+
+        /// <summary>食人鱼每回合咬的伤害（§6：「每回合攻击 5（困难 10）」）。</summary>
+        public static double PiranhaBiteDamage =>
+            Difficulty.IsHard ? 10 : 5;
+
+        // ==================== 怪物 · 洞潜僵尸（§6） ====================
+
+        /// <summary>洞潜僵尸每回合上 debuff 的概率（§6：「50%（困难 70%）」）。</summary>
+        public static double DiverZombieDebuffChance =>
+            Difficulty.IsHard ? 0.70 : 0.50;
+
+        // ==================== 怪物 · 穿模骆驼（§6） ====================
+
+        /// <summary>穿模骆驼每回合穿模（跳过玩家回合）的概率（§6：「20%（困难 30%）」）。</summary>
+        public static double CamelPhaseThroughChance =>
+            Difficulty.IsHard ? 0.30 : 0.20;
+
+        // ==================== 怪物 · 岩浆怪 水瓶（§6） ====================
+
+        /// <summary>水瓶对岩浆怪扣当前血量的比例（§6：「水瓶可扣当前 70%（困难 50%）血量」）。</summary>
+        public static double LavaSlimeWaterBottleRatio =>
+            Difficulty.IsHard ? 0.50 : 0.70;
+
+        // ==================== 环境 · 矿洞（§5.4，环境本身尚未实现） ====================
+
+        /// <summary>
+        /// 矿洞「花当前血量换镐子」的比例（§5.4：「花费 50%（困难 70%）当前血量换镐子」）。
+        ///
+        /// ⚠️ 目前没有调用方：`EnvType` 里还没有矿洞，这一条是给做矿洞时直接用的占位。
+        /// 留在这里而不是留个 TODO 字符串，是因为它已经是**确定的数值**，
+        /// 到时候只要新建环境读这一项即可，不用再翻文档。
+        /// </summary>
+        public static double MineEntryHpRatio =>
+            Difficulty.IsHard ? 0.70 : 0.50;
+
+        // ==================== 玩家 debuff（§7「水淹洞穴的四种负面」） ====================
+
+        /// <summary>减压病的 ATK 减量（§7：「ATK -2（困难 5）」）。</summary>
+        public static int DecompressionAtkPenalty =>
+            Difficulty.IsHard ? 5 : 2;
+
+        /// <summary>呼吸性碱中毒的每回合扣血（§7：「每回合 -2（困难 3）血」）。</summary>
+        public static int AlkalosisDamage =>
+            Difficulty.IsHard ? 3 : 2;
+
+        /// <summary>搅乱泥沙封背包的回合数（§7：「1（困难 2）回合」）。</summary>
+        public static int MuddyWaterTurns =>
+            Difficulty.IsHard ? 2 : 1;
     }
 }

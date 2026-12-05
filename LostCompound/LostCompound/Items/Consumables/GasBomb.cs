@@ -26,21 +26,22 @@ namespace LostCompound.Items.Consumables
     ///    （这是本项目一贯做法：BleedBuff 的类注释、碘片、红磷等处都是同一口径）。
     ///    TODO：难度系统落地后，此处按难度把回合数 1→2、流血伤害 25→20、自伤 1→2。
     ///
-    /// 顺带记一个既有缺口：流血每回合伤害上限是 10（见 <see cref="BleedBuff.MaxDamagePerTurn"/>），
-    /// 所以这里挂的 25 会被夹到 10 —— 与白磷 20 被夹到 10 是同一个既有问题，本次不顺手改。
+    /// 顺带记一个既有缺口：流血每回合伤害上限按难度取值（普通 7 / 困难 10，见
+    /// <see cref="Buffs.Types.BleedBuff.MaxStacks"/>），所以这里挂的伤害会被夹到上限 ——
+    /// 白磷也是同一个问题，本次不顺手改平衡。
     /// </summary>
     public sealed class GasBomb(int count) : Item(ItemIds.GasBomb, "毒气弹", 10, true, count), IUseable, IChangeable
     {
         public override ItemType? Type => ItemType.GasBomb;
 
-        /// <summary>AOE 流血：每回合伤害（文档 25，困难 20）。</summary>
-        public const int BleedDamage = 25;
+        /// <summary>AOE 流血：每回合伤害（文档 25（困难 20））。</summary>
+        public static int BleedDamage => DifficultyValues.GasBombBleedDamage;
 
-        /// <summary>AOE 流血持续回合（文档 1，困难 2）。</summary>
-        public const int BleedTurns = 1;
+        /// <summary>AOE 流血持续回合（文档 1（困难 2））。</summary>
+        public static int BleedTurns => DifficultyValues.GasBombBleedTurns;
 
-        /// <summary>使用后的自伤（文档 1，困难 2）。</summary>
-        public const double SelfDamage = 1;
+        /// <summary>使用后的自伤（文档 1（困难 2））。</summary>
+        public static double SelfDamage => DifficultyValues.GasBombSelfDamage;
 
         /// <summary>
         /// 「10% 对非 boss 敌人造成 int.MAX_VALUE 伤害」的触发概率（文档 26）。

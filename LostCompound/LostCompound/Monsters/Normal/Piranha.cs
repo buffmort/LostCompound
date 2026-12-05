@@ -26,7 +26,7 @@ namespace LostCompound.Monsters.Normal
     public sealed class Piranha : Monster, ICannotBeTargeted
     {
         /// <summary>每回合造成的固定伤害（文档：5；困难 10 待难度系统）。</summary>
-        public const double BiteDamage = 5;
+        public static double BiteDamage => DifficultyValues.PiranhaBiteDamage;
 
         /// <summary>血量（文档：10）。</summary>
         public const double MaxHp = 10;

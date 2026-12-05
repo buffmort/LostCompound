@@ -19,8 +19,9 @@ namespace LostCompound.Items.Consumables
             // 设计文档第九章道具表写的是「DOT 30 + 溅射 10」，两者本来就不一致，
             // 这次只做 DOT → 流血 的机制替换，没有顺手改数值（缺口见报告）。
             // 注意：流血每回合伤害上限 10，所以主目标的 20 会被夹到 10。
-            const int damage = 20;
-            const int DUR = 3;
+            // 主目标：DOT 伤害与持续回合都按难度取（文档：DOT 30（困难 20）、3 回合）。
+            int damage = DifficultyValues.WhitePhosphorusDot;
+            int DUR = DifficultyValues.WhitePhosphorusDotTurns;
             Console.WriteLine("====你使用了白磷!====");
             int choice = p.SelectTarget(m);
             if (choice == -1)
@@ -51,10 +52,10 @@ namespace LostCompound.Items.Consumables
                 {
                     continue;
                 }
-                monster.AddBuff(new BleedBuff(10, DUR));
+                monster.AddBuff(new BleedBuff(DifficultyValues.WhitePhosphorusSplash, DUR));
                 monster.OnElementalHit(DamageElement.Phosphorus);   // 溅射同样算磷系
             }
-            Console.WriteLine("你对所有怪物造成10点溅射伤害!");
+            Console.WriteLine("你对所有怪物造成" + DifficultyValues.WhitePhosphorusSplash + "点溅射伤害!");
             Count -= 1;
         }
 
