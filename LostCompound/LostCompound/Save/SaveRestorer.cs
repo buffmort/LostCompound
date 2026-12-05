@@ -65,7 +65,19 @@ namespace LostCompound.Save
             // 建出来的图会记着旧的层数（快照），之后刷怪就按错层算血量。
             // 总种子：旧档没有 RunSeed（0），退化成用这一层的种子 —— 至少读档当场是对的，
             // 继续往下的派生种子会与"原本该有的"不同，但那是旧档，允许。
-            GameProgress.Restore(data.Layer, data.RunSeed != 0 ? data.RunSeed : data.Seed);
+            //
+            // 总层数：旧档没有 LastLayer（0）→ 退化成 10（FinalLayer 时代的固定值），
+            // 正好让老存档继续按「10 层通关」玩完，不会被重摇成 12 层。
+            int lastLayer = data.LastLayer > 0 ? data.LastLayer : 10;
+            GameProgress.Restore(data.Layer, lastLayer, data.RunSeed != 0 ? data.RunSeed : data.Seed);
+
+            // 难度必须在建图之前恢复：环境（放射性区域的秒数、矿脉数）在建图时就会读它。
+            // 旧档没有这个字段 → 空字符串 → 退回普通，也就是加难度系统之前的行为。
+            if (!Enum.TryParse(data.Difficulty, out GameDifficulty difficulty))
+            {
+                difficulty = GameDifficulty.Normal;
+            }
+            Difficulty.Restore(difficulty);
             tmg = new IsaacMazeGenerator(data.Rows, data.Cols, envType, data.Seed, GameProgress.Layer);
             tmg.Generate();
             map = tmg.Grid;

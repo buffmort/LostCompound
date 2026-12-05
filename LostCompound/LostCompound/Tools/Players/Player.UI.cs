@@ -157,6 +157,9 @@ namespace LostCompound.Tools.Players
                     // 列出来等于骗玩家「这里能用」（地图上的提示见 RunMainLoop 里的那段）。
                     // 132 是行为计数（1 = 一回合一次，2 = 城市双动）；只有战斗里改才有意义，所以只列在这里。
                     Console.WriteLine("132, 行为计数");
+            // 133/134 只列在这里：换层与难度都是「下一次开局/建图」才真正生效的，
+            // 地图循环里按了只会立刻被下一屏冲掉，等于没反应 —— 那是在骗玩家。
+            Console.WriteLine("133, 改层数   134, 切难度");
                 }
                 int option = ReadInt("请选择操作");
             if (option == -1 && _inputClosed)
@@ -275,6 +278,45 @@ namespace LostCompound.Tools.Players
                     else
                     {
                         Console.WriteLine("已取消，行为计数仍是 " + ActionCount + "。");
+                    }
+                    break;
+                case 133 when DebugState.Enabled:
+                    // 层数现在是每局随机的（普通 10-12 / 困难 7-11），光靠打是测不到
+                    // 「第 11 层会长到多大」「第 12 层还是不是放射地」这些事的。
+                    //
+                    // 注意它**只改 GameProgress.Layer**，不重建地图 —— 地图是建图时按层数
+                    // 定型的。要真正跳到那一层看，得配合主循环的换层流程；
+                    // 这里给的是「下一个换层动作从第 N 层开始」。
+                    Console.WriteLine("当前：第 " + GameProgress.Layer + " / " + GameProgress.LastLayer + " 层"
+                        + "（" + Difficulty.NameOf(Difficulty.Current) + "）");
+                    Console.WriteLine("跳到第几层？");
+                    int wantLayer = ReadInt("(回车取消)");
+                    if (wantLayer >= GameProgress.FirstLayer && wantLayer <= GameProgress.LastLayer)
+                    {
+                        GameProgress.SetLayerForDebug(wantLayer);
+                        PlayerRow = 0;
+                        PlayerCol = 0;
+                        Console.WriteLine("层数已设为 " + GameProgress.Layer + "。");
+                    }
+                    else if (wantLayer != -1)
+                    {
+                        Console.WriteLine("只能填 " + GameProgress.FirstLayer + "-" + GameProgress.LastLayer + "。");
+                    }
+                    break;
+                case 134 when DebugState.Enabled:
+                    // 难度：现在只有普通/困难两个真档（fatal 只占位）。
+                    // 切完之后**要重新开一局才看得出区别** —— 环境秒数、矿脉数都是建图时定的。
+                    Console.WriteLine("当前难度：" + Difficulty.NameOf(Difficulty.Current));
+                    Console.WriteLine("1. 普通   2. 困难");
+                    int wantDiff = ReadInt("(回车取消)");
+                    if (wantDiff == 1 || wantDiff == 2)
+                    {
+                        Difficulty.SetForDebug(wantDiff == 2 ? GameDifficulty.Hard : GameDifficulty.Normal);
+                        Console.WriteLine("难度 = " + Difficulty.NameOf(Difficulty.Current) + "（重开一局才看得完整）。");
+                    }
+                    else if (wantDiff != -1)
+                    {
+                        Console.WriteLine("已取消。");
                     }
                     break;
                 case 255:
@@ -808,7 +850,7 @@ namespace LostCompound.Tools.Players
                     if (DebugState.Enabled)
                     {
                         Console.WriteLine("debug 指令:");
-                        Console.WriteLine("  127 超雄模式   128 全配方   129 拿道具   130 挂buff   131 传送");
+                        Console.WriteLine("  127 超雄模式   128 全配方   129 拿道具   130 挂buff   131 传送   134 切难度");
                     }
 
                     // 方向提示**不再塞进输入框**（输入框只画 ">"，避免提示与回显叠加导致错位）。

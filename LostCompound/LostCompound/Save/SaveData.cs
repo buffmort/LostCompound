@@ -35,6 +35,27 @@ namespace LostCompound.Save
         public int Layer { get; set; } = 1;
 
         /// <summary>
+        /// 本局的**最后一层**（`GameProgress.LastLayer`）。打完这一层的 Boss 就通关。
+        ///
+        /// 为什么必须存：层数每局随机（普通 10-12 / 困难 7-11，Hyberty 2026-12-05）。
+        /// 不存的话读档时只剩两个选择，都错：
+        ///   · 重摇一个 → 第 11 层的档可能变成「只有 10 层」，玩家当场通关；
+        ///     或者第 9 层的档变成「有 12 层」，凭空多出三层。
+        ///   · 写死 10 → 普通 12 层的档读进来只能打到第 10 层。
+        ///
+        /// 旧存档没有这个字段 → 读出来是 0，读档时退化成 10（FinalLayer 时代的固定值）。
+        /// </summary>
+        public int LastLayer { get; set; }
+
+        /// <summary>
+        /// 本局难度（存枚举名，如 "Normal" / "Hard"）。与 <see cref="EnvType"/> 同理：
+        /// 存数字的话将来在枚举中间插一个档位，旧档就会整体错位，而且不报错。
+        ///
+        /// 旧存档没有这个字段 → 空字符串 → 读档时退回普通（见 SaveRestorer）。
+        /// </summary>
+        public string Difficulty { get; set; } = "";
+
+        /// <summary>
         /// 本局**总种子**（`GameProgress.RunSeed`）。每层的种子由它 + 层数派生
         /// （`GameProgress.SeedForLayer`），所以读档后继续往下打时必须能拿回它，
         /// 否则第 N+1 层的种子算不出来。
@@ -42,6 +63,7 @@ namespace LostCompound.Save
         /// 旧存档没有这个字段 → 读出来是 0，读档时退化成用 <see cref="Seed"/> 当总种子。
         /// </summary>
         public long RunSeed { get; set; }
+
 
         /// <summary>
         /// 环境类型，**存枚举名而不是数字**（如 "LavaWaterfall"）。

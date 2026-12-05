@@ -55,7 +55,8 @@ namespace LostCompound.MapEnvironment
         public static IReadOnlyList<(string Name, EnvType Type)> ForLayer(int layer)
         {
             // 最后一层：放射性区域独占（Hyberty 2026-11-22）
-            if (layer >= GameProgress.FinalLayer)
+            // 用 LastLayer 而不是写死 10：本局层数现在每局不一样（普通 10-12 / 困难 7-11）。
+            if (layer >= GameProgress.LastLayer)
             {
                 return All.Where(entry => entry.Type == FinalLayerEnv).ToList();
             }

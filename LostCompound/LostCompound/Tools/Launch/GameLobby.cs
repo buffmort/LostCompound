@@ -256,9 +256,14 @@ namespace LostCompound.Tools.Launch
             long seed = Random.Shared.NextInt64();
             Console.WriteLine("本局种子：" + seed);
 
+            // 本局总层数：普通 10-12、困难 7-11（Hyberty 2026-12-05 裁定按设计文档走）。
+            // 以前是写死的 10，现在每局不一样 —— 所以必须存进存档，读档时照抄不能重摇。
+            int lastLayer = GameProgress.RollLastLayer(Difficulty.Current);
+
             // 开新局 = 从第一层开始。上一局打到第几层都不该带进来
             //（读档路径不走这里，它用存档里记的层数，见 SaveRestorer）。
-            GameProgress.StartRun(seed);
+            GameProgress.StartRun(seed, lastLayer);
+            Console.WriteLine("本局共 " + GameProgress.LastLayer + " 层。");
 
             // 地图尺寸随层数长大（GameProgress.MapSizeForLayer，第 1 层 7×7，第 10 层 13×13）。
             (int rows, int cols) = GameProgress.MapSizeForLayer(GameProgress.Layer);

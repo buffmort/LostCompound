@@ -26,8 +26,17 @@ namespace LostCompound.Tools
         /// <summary>第一层。层数从 1 开始（设计文档里「出现层数 [1, 5]」的写法同口径）。</summary>
         public const int FirstLayer = 1;
 
-        /// <summary>最后一层（Hyberty裁定：**10 层**）。打完第 10 层的 Boss 就算通关。</summary>
-        public const int FinalLayer = 10;
+        /// <summary>
+        /// 难度允许的最大层数（普通模式的上界）。**这是上限，不是本局真值** ——
+        /// 本局到底几层由 <see cref="RollLastLayer"/> 开局摇出来，存在 <see cref="LastLayer"/>。
+        ///
+        /// 以前这里叫 <c>FinalLayer = 10</c>（const）。Hyberty 2026-12-05 裁定按设计文档走：
+        /// 普通 10-12 张图、困难 7-11 —— 于是它必须变成运行时值，不能是编译期常量。
+        /// </summary>
+        public const int MaxLastLayer = 13;
+
+        /// <summary>本局最后一层的下限（普通 10 / 困难 7，取两者更小的）。</summary>
+        public const int MinLastLayer = 7;
 
         /// <summary>第 1 层的地图边长（Hyberty裁定：**7×7 起**，2026-11-01 从 5 放大）。</summary>
         public const int BaseMapSize = 7;
@@ -38,9 +47,20 @@ namespace LostCompound.Tools
         public const int TwoLayerStepUntil = 6;
 
         /// <summary>
+        /// 地图尺寸的**硬上限**（Hyberty 2026-12-05 裁定：「封顶即可 因为地图本来就不会填满」）。
+        ///
+        /// 为什么必须封顶：普通模式现在最多 12 层，按 <see cref="MapSizeForLayer"/> 的
+        /// 「第 7 层起每层 +1」推下去，第 11、12 层会长到 14×14 / 15×15。
+        /// 实测 13×13 要 56×21 个字符才能完整画出来，已是终端 100×40 的两屏极限；
+        /// 再大下去 ConsoleScreen 会把地图底部截掉（不报错，玩家看不见下面的房间）。
+        /// </summary>
+        public const int MaxMapSize = 13;
+
+        /// <summary>
         /// 第 N 层的地图尺寸（Hyberty裁定 2026-11-01）：
         ///
         ///   L1-2 7×7   L3-4 8×8   L5-6 9×9   L7 10×10   L8 11×11   L9 12×12   L10 13×13
+        ///   L11 起**封顶 13×13**（Hyberty 2026-12-05：普通模式变成 10-12 层后仍用同一公式）
         ///
         /// 为什么不是「整局每两层 +1」：那只有 5 次 +1，7 + 5 只能到 11×11，
         /// 而Hyberty要的是「13×13 收」。所以前 6 层沿用每两层 +1（让玩家在开局四层里
@@ -57,25 +77,28 @@ namespace LostCompound.Tools
         ///    结论：**终端 100×40 就能放下全部 10 层**（80×30 不行）。
         ///    终端更矮时 ConsoleScreen 会把 MapRows 压小，**地图底部会被截掉**（不报错）。
         /// ⚠️ 尺寸只影响「新生成」的地图；旧存档的 Rows/Cols 存在档里，读档仍按原尺寸重建。
-        /// ⚠️ **放射性区域**（未实现）的Hyberty裁定：该环境**固定 10×10**，不吃这个公式 ——
-        ///    实现它的时候要在建图处单独覆盖，而不是改这里。
+        /// ⚠️ **放射性区域**固定 10×10，不吃这个公式。
         /// </summary>
         public static (int Rows, int Cols) MapSizeForLayer(int layer)
         {
-            // 上下都夹：下界是第一层（防 0/负数），**上界是 FinalLayer**。
-            // 以前只夹下界，传 11 会算出 14×14 —— 那是一张设计上不存在的层，
-            // 地图会继续变大、把右列撑爆。层数本身在 Restore/EnterNextLayer 里也夹过，
-            // 这里是第二道闸：谁绕过那两个方法直接调本方法都不会拿到离谱的尺寸。
-            int l = Math.Clamp(layer, FirstLayer, FinalLayer);
+            // 上下都夹：下界是第一层（防 0/负数），**上界是本局最后一层**。
+            // 以前只夹下界，传 11 会算出 14×14 —— 而 11 在普通难度下是合法层数了
+            // （普通 10-12 层），所以上界必须跟着 LastLayer 走。层数本身在
+            // Restore/EnterNextLayer 里也夹过，这里是第二道闸。
+            int l = Math.Clamp(layer, FirstLayer, LastLayer);
 
             // 最后一层（放射性区域）固定 10×10，不吃下面的成长公式（Hyberty 2026-11-22 确认）。
             // 为什么单独一个尺寸：这一层的玩法是「在毒气带之间找路」，房间一多就变成马拉松，
             // 而且辐射是按秒扣血的 —— 地图越大，绕路的时间成本越高，难度会失控。
-            if (l >= FinalLayer) return (RadioactiveMapSize, RadioactiveMapSize);
+            if (l >= LastLayer) return (RadioactiveMapSize, RadioactiveMapSize);
 
             int size = l <= TwoLayerStepUntil
                 ? BaseMapSize + (l - 1) / 2                                       // 每两层 +1
                 : BaseMapSize + (TwoLayerStepUntil - 1) / 2 + (l - TwoLayerStepUntil); // 每层 +1
+
+            // 封顶（Hyberty 2026-12-05「封顶即可」）：普通 12 层时第 11、12 层会算到
+            // 14×14 / 15×15，终端放不下。封顶后第 11-12 层与第 10 层同尺寸。
+            size = Math.Min(size, MaxMapSize);
             return (size, size);
         }
 
@@ -84,6 +107,37 @@ namespace LostCompound.Tools
 
         /// <summary>当前所在层数。改动请走本类的三个方法，不要直接赋值。</summary>
         public static int Layer { get; private set; } = FirstLayer;
+
+        /// <summary>
+        /// 本局的**最后一层**（打完它的 Boss 就通关）。Hyberty 2026-12-05 裁定按设计文档走：
+        ///   普通 `Random(10, 13)` = 10-12 张图；困难 `Random(7, 12)` = 7-11 张图。
+        ///
+        /// 为什么不是 const：层数现在每局都不一样了（见 <see cref="RollLastLayer"/>）。
+        /// 为什么存进存档：不存的话读档时**重摇一个**，第 11 层的档可能变成「只有 10 层」，
+        /// 玩家当场通关；或者第 9 层的档变成「有 12 层」，凭空多出三层。
+        ///
+        /// ⚠️ 唯一该改它的地方是 <see cref="StartRun"/>（开局摇）与 <see cref="Restore"/>（读档照抄）。
+        /// </summary>
+        public static int LastLayer { get; private set; } = 10;
+
+        /// <summary>
+        /// 开局摇一次本局层数。普通 10-12、困难 7-11（设计文档 §2.1）。
+        ///
+        /// 为什么困难反而更短：设计文档原文如此（「10-12（困难 7-11）」）。
+        /// 层数少 = 攒资源的机会少、升级少，等于另一种加压方式，而不是靠拉长局数。
+        /// </summary>
+        public static int RollLastLayer(GameDifficulty difficulty)
+        {
+            return difficulty == GameDifficulty.Hard
+                ? Random.Shared.Next(MinLastLayer, HardLastLayerMax + 1)   // 7-11
+                : Random.Shared.Next(NormalLastLayerMin, MaxLastLayer);    // 10-12
+        }
+
+        /// <summary>困难模式最后一层的上限（11）。</summary>
+        private const int HardLastLayerMax = 11;
+
+        /// <summary>普通模式最后一层的下限（10）。</summary>
+        private const int NormalLastLayerMin = 10;
 
         /// <summary>
         /// 本局的**总种子**：开新局时摇一次（`Random.Shared.NextInt64()`），之后整局不变。
@@ -97,22 +151,29 @@ namespace LostCompound.Tools
         /// <summary>当前层的种子（由 <see cref="RunSeed"/> 与 <see cref="Layer"/> 派生）。</summary>
         public static long LayerSeed => SeedForLayer(RunSeed, Layer);
 
-        /// <summary>开新局：回到第一层，并记下本局总种子。</summary>
-        public static void StartRun(long runSeed)
+        /// <summary>开新局：回到第一层，记下本局总种子与总层数。</summary>
+        public static void StartRun(long runSeed, int lastLayer)
         {
             Layer = FirstLayer;
             RunSeed = runSeed;
+            // 夹住：将来难度表写错（比如普通写 20）也不会生成一张终端画不下的图。
+            LastLayer = Math.Clamp(lastLayer, MinLastLayer, MaxLastLayer);
         }
 
         /// <summary>
-        /// 读档：用存档里记的层数与总种子覆盖当前值 —— **不是 +1**。
+        /// 读档：用存档里记的层数、总层数与总种子覆盖当前值 —— **不是 +1，也不是重摇**。
         /// 存档本来就知道玩家在第几层（<see cref="Save.SaveData.Layer"/>），照抄即可。
+        ///
+        /// ⚠️ `lastLayer` 必须来自存档：不存的话读档时重摇，第 11 层的档可能变成
+        ///    「只有 10 层」当场通关，或者第 9 层的档凭空多出三层。
         /// </summary>
-        public static void Restore(int layer, long runSeed)
+        public static void Restore(int layer, int lastLayer, long runSeed)
         {
-            // 上下都夹住：下界是第一层（存档写坏成 0/负数），上界是 FinalLayer
-            // （手改成 11 会生成一个设计上不存在的层）。见 EnterNextLayer 的注释。
-            Layer = Math.Clamp(layer, FirstLayer, FinalLayer);
+            // 先定 LastLayer 再夹 Layer —— 夹的上界是 LastLayer，顺序反了会用旧值夹。
+            LastLayer = Math.Clamp(lastLayer, MinLastLayer, MaxLastLayer);
+            // 上下都夹住：下界是第一层（存档写坏成 0/负数），上界是 LastLayer
+            // （手改成 99 会生成一个设计上不存在的层）。见 EnterNextLayer 的注释。
+            Layer = Math.Clamp(layer, FirstLayer, LastLayer);
             RunSeed = runSeed;
         }
 
@@ -150,14 +211,26 @@ namespace LostCompound.Tools
         /// 调用点必须在"真的要换一张图"的那一刻 —— 只加数不换图会让第 N 层的地图
         /// 里刷出第 N+1 层的怪（见 <see cref="Restore"/> 里那条警告）。
         ///
-        /// ⚠️ **封顶到 <see cref="FinalLayer"/>**：目前唯一的调用点（`BossRoom`）自己用 `>=` 挡着，
-        /// 但那只是一处判断。若将来多一个换层调用点、或存档被手改成 `Layer ≥ 10`，
-        /// 就会生成第 11 层（`MapSizeForLayer` 越界算到 10×10），而它的 Boss 一死就直接通关 ——
+        /// ⚠️ **封顶到 <see cref="LastLayer"/>**（本局摇出来的层数，不再是固定 10）：
+        /// 目前唯一的调用点（`BossRoom`）自己用 `>=` 挡着，但那只是一处判断。
+        /// 若将来多一个换层调用点、或存档被手改，就会生成一层设计上不存在的层 ——
         /// 那种「多出来的一层」既没有设计数值也没有怪物区间。上限写在这里，不依赖调用方自觉。
         /// </summary>
         public static void EnterNextLayer()
         {
-            Layer = Math.Min(Layer + 1, FinalLayer);
+            Layer = Math.Min(Layer + 1, LastLayer);
+        }
+
+        /// <summary>
+        /// 调试用：直接把层数改成指定值（debug 菜单 / 探针）。
+        ///
+        /// 为什么单独开一个方法而不是给 <see cref="Layer"/> 加 setter：
+        /// setter 一旦存在，任何地方都能随手写 `Layer = 5`，出问题时查不到是谁改的。
+        /// 这个方法的签名里带着 `debug` 字样，谁在正式流程里调用它一眼就看得到。
+        /// </summary>
+        public static void SetLayerForDebug(int layer)
+        {
+            Layer = Math.Clamp(layer, FirstLayer, LastLayer);
         }
     }
 }

@@ -38,6 +38,13 @@ namespace LostCompound.Save
                 // 总种子要存：每层种子由「总种子 + 层数」派生（GameProgress.SeedForLayer），
                 // 读档后玩家继续下到第 N+1 层时还得靠它算出那一层的种子。
                 RunSeed = GameProgress.RunSeed,
+
+                // 本局总层数与难度：两个都是「每局不同、读档不能重摇」的值。
+                // 层数不存 → 读档时重摇，11 层的档可能变成 10 层当场通关；
+                // 难度不存 → 困难局读档回来变成普通，所有数值默默变松。
+                LastLayer = GameProgress.LastLayer,
+                Difficulty = Difficulty.Current.ToString(),
+
                 EnvType = (env?.Type ?? EnvType.None).ToString(),
                 EnvState = env?.SaveState() ?? [],
 

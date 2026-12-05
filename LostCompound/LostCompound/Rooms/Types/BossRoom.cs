@@ -58,10 +58,10 @@ namespace LostCompound.Rooms.Types
                     //   把「清哪个 buff」的知识留在环境里，BossRoom 不用认识未来的每一个环境状态。
                     Environment?.OnBossDefeated(p);
 
-                    if (GameProgress.Layer >= GameProgress.FinalLayer)
+                    if (GameProgress.Layer >= GameProgress.LastLayer)
                     {
-                        // 第 10 层 Boss = 通关。
-                        Console.WriteLine("恭喜通关！你走完了全部 " + GameProgress.FinalLayer + " 层。");
+                        // 本局最后一层 Boss = 通关（层数每局不一样，普通 10-12 / 困难 7-11）。
+                        Console.WriteLine("恭喜通关！你走完了全部 " + GameProgress.LastLayer + " 层。");
                         p.MarkGameCleared();
                     }
                     else
