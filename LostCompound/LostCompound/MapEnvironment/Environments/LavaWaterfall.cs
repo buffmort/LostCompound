@@ -22,9 +22,14 @@ namespace LostCompound.MapEnvironment.Environments
         /// <summary>满水量。</summary>
         public const int MaxWater = 200;
 
-        /// <summary>普通模式每回合掉水量的下限与上限（含）。</summary>
-        private const int MinWaterDrop = 5;
-        private const int MaxWaterDrop = 10;
+        /// <summary>
+        /// 每回合掉水量的下限与上限（含）；按难度取（§5.2：普通 5-10 / 困难 15-20）。
+        ///
+        /// 原本是 `private const int MinWaterDrop = 5; MaxWaterDrop = 10;`，
+        /// 常量放不进「按难度切换」，所以改成读 <see cref="DifficultyValues"/>。
+        /// </summary>
+        private static int MinWaterDrop => DifficultyValues.WaterDropMin;
+        private static int MaxWaterDrop => DifficultyValues.WaterDropMax;
 
         /// <summary>空房间「山壁岩浆涌下」事件蒸干的水量。</summary>
         private const int DrainPerLavaEvent = 40;

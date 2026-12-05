@@ -133,14 +133,18 @@ namespace LostCompound.MapEnvironment.Environments
                 return;
             }
 
-            // 一次掷点决定本回合涨多少：0.00-0.50 涨 1（50%），0.50-0.60 涨 2（10%），其余 0.60-1.00 不变（40%）。
-            // 只掷一次是关键：分开掷两次会变成 50%×10% 的联合概率，不符合文档的区间描述。
-            double roll = Random.Shared.NextDouble();
-            if (roll < 0.50)
+            // 一次掷点决定本回合涨多少：0.00-p1 涨 1，p1-(p1+p2) 涨 2，其余不变。
+            // 只掷一次是关键：分开掷两次会变成两段概率相乘的联合分布，不符合文档的区间描述。
+            // 三段的边界按难度取（§5.2：普通 50%/10%/40%，困难 40%/20%/40%）——
+            // 直接把百分比当权重用，困难档 +1 段 50→40、+2 段 10→20，涨得更快也更容易一次涨 2。
+            double roll = Random.Shared.NextDouble() * 100.0;
+            int plusOne = DifficultyValues.WaterLevelPlusOnePercent;
+            int plusTwo = DifficultyValues.WaterLevelPlusTwoPercent;
+            if (roll < plusOne)
             {
                 WaterLevel += 1;
             }
-            else if (roll < 0.60)
+            else if (roll < plusOne + plusTwo)
             {
                 WaterLevel += 2;
             }
@@ -173,7 +177,7 @@ namespace LostCompound.MapEnvironment.Environments
         /// 回合数 3 与原先写在 FushionSluphur.Use 里的字面量一致 —— 现在这份规则
         /// 「热硫在水淹洞穴堵 3 回合」整条都归环境，道具侧只负责喊一声「我用了热硫」。
         /// </summary>
-        public override void OnFusionSulphurUsed() => PlugOutlet(3);
+        public override void OnFusionSulphurUsed() => PlugOutlet(DifficultyValues.FusionSulphurPlugTurns);
 
         /// <summary>
         /// 把「堵住」暴露成基类的能力位，怪物（<c>Tidecaller</c> 的潮涌）

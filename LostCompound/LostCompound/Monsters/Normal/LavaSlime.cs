@@ -19,7 +19,7 @@ namespace LostCompound.Monsters.Normal
         public override MonsterRank Rank => MonsterRank.Normal;
 
         /// <summary>熔岩瀑布（高温环境）里岩浆怪的高温伤害免疫比例（设计文档六：免疫 30%）。</summary>
-        public const double HighTempImmunityInLavaWaterfall = 0.30;
+        public static double HighTempImmunityInLavaWaterfall => DifficultyValues.LavaSlimeImmunity;
 
         /// <summary>水瓶对岩浆怪造成的「当前血量」扣除比例（设计文档六：当前 70%）。</summary>
         public const double WaterBottleHpLossRatio = 0.70;

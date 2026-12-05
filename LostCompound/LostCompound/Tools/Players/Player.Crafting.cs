@@ -177,6 +177,7 @@ namespace LostCompound.Tools.Players
                 return false;
             }
 
+            PayCraftCost();
             CraftAndSettle(Recipes.Count > 0 ? available[selected] : available[selected]);
             return true;
         }
@@ -299,6 +300,28 @@ namespace LostCompound.Tools.Players
             RemoveConsumedItems();
             RecomputeStats();
             RefreshAfterItemUse();
+        }
+
+        /// <summary>
+        /// 合成一次扣的血（设计文档 §5.7：「困难模式：合成 -1（困难 2）血」，
+        /// 最后一层「每合成一次扣血 2（困难 3）」，**与困难模式相叠加**）。
+        ///
+        /// 三件事要说清楚：
+        ///   ① **用真伤**（<see cref="TakeMechanicDamage"/>）：合成扣的是「代价」不是「受伤」，
+        ///      被 DEF 减免一半等于这条规则没生效（困难档 2 点变 1 点，正是我们刚踩过的坑）；
+        ///      走它同时也不触发斗篷的「挨打计数」—— 割手掌不该算被怪打了一下。
+        ///   ② **不防死**：血不够就是会死 —— 文档没给豁免，加豁免等于替玩家做决定。
+        /// </summary>
+        private void PayCraftCost()
+        {
+            double cost = DifficultyValues.CraftHpCost;
+            if (GameProgress.Layer >= GameProgress.LastLayer)
+            {
+                cost += DifficultyValues.LastLayerCraftCost;
+            }
+
+            Console.WriteLine("你割开手掌，滴下 " + cost.ToString("F0") + " 点血作为代价。");
+            TakeMechanicDamage(cost);
         }
     }
 }

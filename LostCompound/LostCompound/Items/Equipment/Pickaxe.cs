@@ -46,9 +46,10 @@ namespace LostCompound.Items.Equipment
             Durability -= MineDurabilityCost;
             Console.WriteLine("你挥镐开采起来 剩余耐久 " + Durability);
 
-            // 产物规则集中在 Tools.Mining（文档 5.4：3-5 个矿物，全类别随机，10% 放射矿），
+            // 产物规则集中在 Tools.Mining（文档 5.4：3-5 个矿物，全类别随机，10% 放射矿；
+            // 放射性区域 §5.6 困难档 1-3 个 —— 由 DifficultyValues 控制），
             // 这里只负责「谁挖」和「代价是多少」。
-            foreach (Item ore in Mining.Mine())
+            foreach (Item ore in Mining.Mine(DifficultyValues.MineMinCount, DifficultyValues.MineMaxCount))
             {
                 p.AddItem(ore);
             }

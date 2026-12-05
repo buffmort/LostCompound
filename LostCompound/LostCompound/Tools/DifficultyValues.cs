@@ -51,5 +51,87 @@ namespace LostCompound.Tools
         /// </summary>
         public static double NonEnvRadiationDamage =>
             Difficulty.IsHard ? 2.0 : 1.0;
+
+        // ==================== 环境 · 沙漠（§5.3） ====================
+
+        /// <summary>
+        /// 沙漠一次采沙得到的沙子数（§5.3：「花费 1 回合获得 5（困难 3）沙子」）。
+        ///
+        /// 原本是 `Desert.SandPerDig` 这个 const，改成按难度取之后 const 就没有意义了
+        /// （const 是编译期常量，放不进「按难度切换」里）。
+        /// </summary>
+        public static int SandPerDig =>
+            Difficulty.IsHard ? 3 : 5;
+
+        // ==================== 环境 · 水淹洞穴（§5.2） ====================
+
+        /// <summary>每回合的水量下降（§5.2：「每回合降 5-10（困难 15-20）」）。</summary>
+        public static int WaterDropMin =>
+            Difficulty.IsHard ? 15 : 5;
+
+        /// <inheritdoc cref="WaterDropMin"/>
+        public static int WaterDropMax =>
+            Difficulty.IsHard ? 20 : 10;
+
+        /// <summary>
+        /// 每回合水位**原地不动**的权重百分比（§5.2：普通 40%、困难 40%）。
+        ///
+        /// ⚠️ 这一档两档相同，**不是**普通 50 —— 原文是「50%（困难 40%）涨 1，
+        /// 10%（困难 20%）涨 2，40% 不变」：涨 1 的份额从 50 让给了涨 2 的 10，
+        /// 「不变」那一档始终是 40。（写成 50 的话三段会加起来 110%。）
+        /// </summary>
+        public const int WaterLevelSteadyPercent = 40;
+
+        /// <summary>每回合水位 +1 的权重百分比。</summary>
+        public static int WaterLevelPlusOnePercent =>
+            Difficulty.IsHard ? 40 : 50;
+
+        /// <summary>每回合水位 +2 的权重百分比。</summary>
+        public static int WaterLevelPlusTwoPercent =>
+            Difficulty.IsHard ? 20 : 10;
+
+        /// <summary>热硫堵住出水口的回合数（§5.2：「堵出水口 3（困难 2）回合」）。</summary>
+        public static int FusionSulphurPlugTurns =>
+            Difficulty.IsHard ? 2 : 3;
+
+        // ==================== 环境 · 放射性区域（§5.6 / §7.4） ====================
+
+        /// <summary>最少几个房间有矿脉（§5.6：「最少 3 个（困难 2）」）。</summary>
+        public static int MinOreVeins =>
+            Difficulty.IsHard ? 2 : 3;
+
+        /// <summary>挖一次的最少矿物数（§5.6：「挖 3-5（困难 1-3）个」）。</summary>
+        public static int MineMinCount =>
+            Difficulty.IsHard ? 1 : 3;
+
+        /// <inheritdoc cref="MineMinCount"/>
+        public static int MineMaxCount =>
+            Difficulty.IsHard ? 3 : 5;
+
+        // ==================== 通用 · 合成（§5.7） ====================
+
+        /// <summary>
+        /// 合成一次扣的血（§5.7：「普通 -1（困难 2）」，最后一层额外 -2（困难 3）且与困难叠加）。
+        ///
+        /// 这里是**基础那条**；最后一层的额外扣血另见 <see cref="LastLayerCraftCost"/>。
+        /// </summary>
+        public static int CraftHpCost =>
+            Difficulty.IsHard ? 2 : 1;
+
+        /// <summary>最后一层合成一次的额外扣血（§5.7：「每合成一次扣血 2（困难 3）」）。</summary>
+        public static int LastLayerCraftCost =>
+            Difficulty.IsHard ? 3 : 2;
+
+        // ==================== 怪物 · 岩浆怪（§6） ====================
+
+        /// <summary>岩浆怪免疫伤害的比例（§6：「免疫 30%（困难 50%）」）。</summary>
+        public static double LavaSlimeImmunity =>
+            Difficulty.IsHard ? 0.50 : 0.30;
+
+        // ==================== 怪物 · 水蛭（§6） ====================
+
+        /// <summary>水蛭吸走玩家掉血量的比例（§6：「吸走 70%（困难 100%）」）。</summary>
+        public static double LeechDrainRatio =>
+            Difficulty.IsHard ? 1.00 : 0.70;
     }
 }

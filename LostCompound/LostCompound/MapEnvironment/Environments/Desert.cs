@@ -1,5 +1,6 @@
 using LostCompound.Items;
 using LostCompound.Items.Materials;
+using LostCompound.Tools;   // DifficultyValues：采沙数量按难度取
 
 namespace LostCompound.MapEnvironment.Environments
 {
@@ -17,14 +18,22 @@ namespace LostCompound.MapEnvironment.Environments
     ///   2 → <see cref="SuppressMonsterLoot"/> 返回 true，<see cref="Monsters.Monster.Die"/>
     ///      据此跳过掉落表。**不写死 `env is Desert`**：判定方只问「这个环境压不压掉落」。
     ///   3 → <see cref="CanDigSand"/> + <see cref="DigSand"/>；入口是战斗菜单第 6 项
-    ///      （Hyberty裁定：只能战斗中采）。一次采沙就是一个回合。
+    ///      （入口是战斗菜单第 6 项；Hyberty裁定：只能战斗中采）。
+    ///      一次采沙就是一个回合。
     ///
-    /// ⚠️ 困难模式的数字（采沙 5→3、骆驼穿模 20%→30%）都还没做，等难度系统。
+    /// ⚠️ 困难模式的数字：采沙 5→3 已接（<see cref="DifficultyValues.SandPerDig"/>）；
+    ///    骆驼穿模 20%→30% 还没做（在 <see cref="Monsters.Elite.Camel"/> 里）。
     /// </summary>
     public sealed class Desert : Environment
     {
-        /// <summary>一次采沙得到的沙子数量（文档：5；困难 3）。</summary>
-        public const int SandPerDig = 5;
+        /// <summary>
+        /// 一次采沙得到的沙子数量。
+        ///
+        /// 原本是 `SandPerDig` 常量（5），**常量放不进「按难度切换」里**（const 是编译期常量），
+        /// 所以改成读 <see cref="DifficultyValues.SandPerDig"/>（普通 5 / 困难 3）。
+        /// 文档 §5.3 原文「获得 5（困难 3）」。
+        /// </summary>
+        private static int SandPerDig => DifficultyValues.SandPerDig;
 
         public Desert() : base(EnvType.Desert)
         {

@@ -4,6 +4,7 @@ using LostCompound.MapEnvironment;
 using LostCompound.Rooms;
 using LostCompound.Rooms.Types;
 using LostCompound.Tools.Debug;   // DebugState：调试模式下全图可见（去迷雾）
+using LostCompound.Tools;         // DifficultyValues：矿脉数量按难度取
 
 namespace LostCompound.Maps
 {
@@ -84,17 +85,16 @@ namespace LostCompound.Maps
         // ── 矿脉参数（设计文档 §5.6：「最少 3 个房间可采」）──
 
         /// <summary>
-        /// 放射性区域至少有这么多间房带矿脉。
+        /// 放射性区域有几间房带矿脉（§5.6：「最少 3 个（困难 2）个房间可采」）。
         ///
-        /// 文档原文是「最少 3 个房间可采」，用「至少」而不是「恰好」：
-        /// 图是随机生成的，如果固定成 3，碰上小图或矿脉全挤在死角，
-        /// 玩家可能根本走不到 —— 而 §5.6 的本意是「这层得有矿可挖」。
-        /// 所以按比例算、下限 3，图上房间多的时候矿脉也会跟着多一点。
+        /// 这里用的是**文档的字面值**，不按房间数取比例。
+        /// 曾经写过「按比例算、下限 = 这个数」，但放射地固定 10×10、
+        /// `RoomCountForLayer` 给 20 间房，`20 × 0.15` 恰好等于 3 ——
+        /// 与普通档的 3 撞在同一数值上，困难档把下限降到 2 **完全不起作用**
+        /// （比例算出来的 3 更大，`Math.Max` 永远选中 3）。
+        /// 图大小是固定的，比例本来就发挥不了作用；留一个能真正生效的数字更省事。
         /// </summary>
-        private const int MinOreVeins = 3;
-
-        /// <summary>矿脉房占全部房间的比例（与 <see cref="MinOreVeins"/> 取较大者）。</summary>
-        private const double OreVeinRatio = 0.15;
+        private static int MinOreVeins => DifficultyValues.MinOreVeins;
 
         /// <summary>
         /// 本局的随机种子。存档只存它 + 进度坐标，地形由它重新算出来。
@@ -470,9 +470,9 @@ namespace LostCompound.Maps
 
                 Shuffle(candidates);
 
-                int veinCount = (int)Math.Round(rooms.Count * OreVeinRatio);
-                veinCount = Math.Max(veinCount, MinOreVeins);
-                veinCount = Math.Clamp(veinCount, 0, candidates.Count);
+                // 直接取文档给的数量（普通 3 / 困难 2），不掺比例 —— 见 MinOreVeins 的注释。
+                // 仍要夹到候选数：极端情况下可挖的房（非起点、空房/战斗房）可能不够。
+                int veinCount = Math.Min(MinOreVeins, candidates.Count);
 
                 for (int i = 0; i < veinCount; i++)
                 {

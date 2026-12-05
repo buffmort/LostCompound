@@ -38,8 +38,13 @@ namespace LostCompound.Monsters.Normal
         public const double BaseAtk = 5;
         public const double BaseStr = 1;
 
-        /// <summary>吸血比例：吸走「玩家实际掉血量」的多少来回补自己（Hyberty：0.7；困难 1.0 待难度系统）。</summary>
-        public const double DrainRatio = 0.7;
+        /// <summary>
+        /// 吸血比例：吸走「玩家实际掉血量」的多少来回补自己（§6：普通 0.7 / 困难 1.0）。
+        ///
+        /// 原本是 const（0.7），困难档 1.0 的注释写着「待难度系统」，现在系统有了，
+        /// 常量换成读 <see cref="DifficultyValues.LeechDrainRatio"/>。
+        /// </summary>
+        private static double DrainRatio => DifficultyValues.LeechDrainRatio;
 
         /// <summary>每回合发动攻击的概率（Hyberty：0.7 攻击 / 0.3 不动）。</summary>
         public const double AttackChance = 0.7;
