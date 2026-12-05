@@ -214,7 +214,7 @@ namespace LostCompound.MapEnvironment.Environments
             if (WaterLevel >= 12)
                 s += "\n水位逼近极限！";
             if (IsPlugged)
-                s += $"\n出水口已堵住（剩余 {_pluggedTurns} 回合）";
+                s += $"\n出水口已堵住 剩余 {_pluggedTurns} 回合";
             return s;
         }
     }

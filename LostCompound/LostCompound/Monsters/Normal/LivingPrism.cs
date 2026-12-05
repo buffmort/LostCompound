@@ -83,7 +83,7 @@ namespace LostCompound.Monsters.Normal
             double reflect = Math.Floor(hpLoss * ReflectRatio);
             if (reflect <= 0) return;     // 向下取整后不足 1 点就不弹（设计书「向下取整」）
 
-            Console.WriteLine("活棱镜把那道伤害折了回来！（反弹 " + reflect.ToString("F0") + "）");
+            Console.WriteLine("活棱镜把那道伤害折了回来 反弹 " + reflect.ToString("F0"));
             player.TakeMechanicDamage(reflect);
         }
 

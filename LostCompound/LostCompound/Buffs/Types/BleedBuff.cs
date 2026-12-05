@@ -76,7 +76,7 @@ namespace LostCompound.Buffs.Types
         public override void OnTurnTick(Player owner)
         {
             if (IsExpired) return;
-            Console.WriteLine(" 你受到 " + TickDamage + " 点流血伤害(流血 x" + Stacks + ")");
+            Console.WriteLine(" 你受到 " + TickDamage + " 点流血伤害 流血 x" + Stacks);
             owner.TakeDotDamage(TickDamage);
             ConsumeTurn();
         }
@@ -85,7 +85,7 @@ namespace LostCompound.Buffs.Types
         public override void OnTurnTick(Monster owner)
         {
             if (IsExpired) return;
-            Console.WriteLine(owner.Name + " 受到 " + TickDamage + " 点流血伤害(流血 x" + Stacks + ")");
+            Console.WriteLine(owner.Name + " 受到 " + TickDamage + " 点流血伤害 流血 x" + Stacks);
             owner.TakeDamage(TickDamage);
             ConsumeTurn();
         }

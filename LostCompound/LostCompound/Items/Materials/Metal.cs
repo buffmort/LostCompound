@@ -1,4 +1,4 @@
-﻿using LostCompound.Monsters;
+using LostCompound.Monsters;
 using LostCompound.Tools;
 using LostCompound.Items;
 using LostCompound.Items.Capabilities;
@@ -23,7 +23,7 @@ namespace LostCompound.Items.Materials
             // 开头就没了（不报错、不崩溃，只是静默失效）。走 GrowBaseDef 才是真的永久 +1。
             p.GrowBaseDef(1);
             Count -= 1;
-            Console.WriteLine("你消耗了一块金属，DEF +1（当前 DEF: " + p.Def + "）");
+            Console.WriteLine("你消耗了一块金属 DEF +1 当前 DEF " + p.Def);
         }
 
         public void ExplainBattleOnly(Player p)

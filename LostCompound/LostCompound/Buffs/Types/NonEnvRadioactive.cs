@@ -242,7 +242,7 @@ namespace LostCompound.Buffs
                 src.TurnsLeft = src.Interval;
 
                 Console.WriteLine(
-                    ItemFactory.NameOf(src.ItemId) + "正在侵蚀你！（每 " + src.Interval + " 回合发作一次）");
+                    ItemFactory.NameOf(src.ItemId) + "正在侵蚀你 每 " + src.Interval + " 回合发作");
 
                 // 逐点结算而不是一次扣 D 点：Calculator.ApplyDefense 最低取 1，
                 // 合并成一次会被 DEF 白吃一部分 —— 与放射性矿物原先的写法保持一致。

@@ -86,7 +86,7 @@ namespace LostCompound.Monsters.Normal
             Def = Math.Max(0, Def - ArmorLossPerHit);
             if (Def < before)
             {
-                Console.WriteLine("装甲的外壳剥落了一块（DEF " + before.ToString("F0") + " → " + Def.ToString("F0") + "）");
+                Console.WriteLine("装甲的外壳剥落了一块 DEF " + before.ToString("F0") + " → " + Def.ToString("F0"));
             }
         }
 

@@ -54,6 +54,6 @@ namespace LostCompound.Buffs.Types
             ConsumeTurn();
         }
 
-        public override string Describe() => "×" + Stacks + "（放射僵尸打得更疼）· " + RemainingTurnsText;
+        public override string Describe() => "×" + Stacks + " · " + RemainingTurnsText;
     }
 }

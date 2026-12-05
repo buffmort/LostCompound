@@ -807,7 +807,7 @@ namespace LostCompound.Tools.Players
                     Console.WriteLine("4.退出  5.使用道具  6.合成  7.饰品栏");
                     if (DebugState.Enabled)
                     {
-                        Console.WriteLine("地图上也能用的 debug 指令:");
+                        Console.WriteLine("debug 指令:");
                         Console.WriteLine("  127 超雄模式   128 全配方   129 拿道具   130 挂buff   131 传送");
                     }
 
