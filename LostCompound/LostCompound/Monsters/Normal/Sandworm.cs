@@ -15,7 +15,7 @@ namespace LostCompound.Monsters.Normal
     ///       ① **单体攻击打不中它**（玩家的普通攻击 / 单点道具全部落空，白费一回合）；
     ///       ② 只有 **AOE**（热硫、毒气弹……走 <see cref="Monster.TakeAoeDamage"/>）
     ///          和**采沙**能对付它；
-    ///       ③ 它自己的攻击伤害 **×2**（8 → 16）。
+    ///       ③ 它自己的攻击伤害 **×1.5**（8 → 12）。
     ///   · 玩家用**战斗菜单第 6 项「采沙」**挖一次之后，沙虫被翻出沙面、
     ///     **永久**露在外面（<see cref="OnSandDug"/>）：此后单体攻击能打中，伤害回到 8。
     ///
@@ -34,8 +34,8 @@ namespace LostCompound.Monsters.Normal
         public const double BaseDef = 0;
         public const double BaseAtk = 8;
 
-        /// <summary>遁地时的攻击伤害倍率（Hyberty：每回合伤害 ×2）。</summary>
-        public const double BurrowDamageMultiplier = 2.0;
+        /// <summary>遁地时的攻击伤害倍率。</summary>
+        public const double BurrowDamageMultiplier = 1.5;
 
         /// <summary>掉落沙子数量范围（Hyberty：15~30，含两端）。</summary>
         public const int MinLootSand = 15;
@@ -57,7 +57,7 @@ namespace LostCompound.Monsters.Normal
         }
 
         /// <summary>
-        /// 攻击：遁地时伤害翻倍（8 → 16），露出来之后是正常的 8。
+        /// 攻击：遁地时伤害为 12，露出来之后是正常的 8。
         /// 没有技能、没有掷骰子 —— 它每回合都咬。
         /// </summary>
         public override void Attack(Player p)
@@ -108,14 +108,14 @@ namespace LostCompound.Monsters.Normal
 
         /// <summary>怪物回合：必定攻击。</summary>
         /// <summary>
-        /// 意图：遁地时伤害翻倍（BurrowDamageMultiplier = 2），必须如实显示 ——
-        /// 否则玩家看到一个「打 8」实际挨 16 点，防御判断全错。
+        /// 意图：遁地时攻击伤害提高，必须如实显示 ——
+        /// 否则玩家会低估遁地期间的伤害。
         /// 伤害不走 Calculator 公式（Attack 里就是 Atk × 倍率）。
         /// </summary>
         public override string IntentText()
         {
             double dmg = Atk * (IsBurrowed ? BurrowDamageMultiplier : 1.0);
-            return "打 " + dmg.ToString("F0");
+            return IsBurrowed ? $"遁地攻 {dmg:F0} · 挖沙破" : $"打 {dmg:F0}";
         }
         public override void OnMonsterTurn(Player p)
         {

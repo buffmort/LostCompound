@@ -11,6 +11,8 @@ namespace LostCompound.Rooms.Types
 {
     public sealed class BossRoom : Room
     {
+        public bool PickaxeCacheUsed { get; set; }
+
         public BossRoom(Environment environment) : base(RoomType.Boss, environment)
         {
         }

@@ -69,7 +69,7 @@ namespace LostCompound.Tools.Launch
 
             while (true)
             {
-                string input = Console.ReadLine();
+                string input = LostCompound.UI.TerminalPlay.ReadLine();
                 if (input == null)
                 {
                     // 输入流结束：不能再问（ReadLine 会一直返回 null，问下去就是死循环）
@@ -323,7 +323,7 @@ namespace LostCompound.Tools.Launch
             Console.Write("确定退出？(y/n): ");
             // Console.ReadLine() 在输入流结束（管道关闭 / Ctrl+Z / 重定向）时返回 null，
             // 直接 .Trim() 会 NullReferenceException 崩掉整个程序。
-            string line = (Console.ReadLine() ?? "").Trim();
+            string line = (LostCompound.UI.TerminalPlay.ReadLine() ?? "").Trim();
             if (string.Equals(line, "y", StringComparison.OrdinalIgnoreCase))
             {
                 _running = false;
@@ -349,7 +349,7 @@ namespace LostCompound.Tools.Launch
             {
                 Console.Write("请选择: ");
                 // 同 ConfirmExit：ReadLine 在输入流结束时会返回 null，不能直接 .Trim()
-                string line = Console.ReadLine();
+                string line = LostCompound.UI.TerminalPlay.ReadLine();
                 if (line == null)
                 {
                     // EOF：把 null 交回调用方（Run / SelectEnvironment），由它决定怎么收场 ——

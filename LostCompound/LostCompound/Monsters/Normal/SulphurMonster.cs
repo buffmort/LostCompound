@@ -33,6 +33,7 @@ namespace LostCompound.Monsters.Normal
 
         /// <summary>攻击力（设计文档 §6：5）。</summary>
         public const double BaseAtk = 5;
+        public const double HotRoomAttack = 4;
 
         /// <summary>力量（裁定：0 —— 它不吃力量加成，伤害就是固定的 5）。</summary>
         public const double BaseStr = 0;
@@ -75,7 +76,7 @@ namespace LostCompound.Monsters.Normal
             if (inHotRoom)
             {
                 Console.WriteLine(Name + "在高温里烧得通红，攻击无视了防御与护盾！");
-                p.TakeDamageIgnoringDefenseAndShield(Atk);
+                p.TakeDamageIgnoringDefenseAndShield(HotRoomAttack);
                 p.AddBuff(new BleedBuff(BleedStacksPerHit, BleedTurnsPerHit));
                 Console.WriteLine(Name + "的硫磺烟气灼伤了你，你开始流血！");
                 return;
@@ -92,8 +93,8 @@ namespace LostCompound.Monsters.Normal
         /// </summary>
         public override string IntentText(Player p)
         {
-            string dmg = "打 " + Atk.ToString("F0");
             bool inHotRoom = p?.CurrentRoom?.IsHot == true;
+            string dmg = "打 " + (inHotRoom ? HotRoomAttack : Atk).ToString("F0");
             return inHotRoom ? dmg + " + 流血" : dmg;
         }
         public override void OnMonsterTurn(Player p)

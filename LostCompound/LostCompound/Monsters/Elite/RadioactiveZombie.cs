@@ -8,12 +8,12 @@ namespace LostCompound.Monsters.Elite
     /// <summary>
     /// **放射僵尸**（Hyberty 2026-11-22 设计，放射性区域专属精英）。
     ///
-    /// 数值：`hp 90` / `def 5` / `atk 10 + 玩家辐照层数 × 5`，档位 **精英**。
+    /// 数值：`hp 90` / `def 5` / `atk 10 + 玩家辐照层数 × 4`，档位 **精英**。
     ///
     /// 机制（互相咬合，形成「越拖越疼」的正反馈）：
     ///   · 每次攻击**命中**给玩家 +1 层 `辐照`（上限 3 层，战斗结束自动清掉）；
-    ///   · 玩家身上每 1 层，它自己的 ATK **+5**。
-    ///   所以第 1 刀 10、第 2 刀 15、第 3 刀 20、之后稳定 25 ——
+    ///   · 玩家身上每 1 层，它自己的 ATK **+4**。
+    ///   所以第 1 刀 10、第 2 刀 14、第 3 刀 18、之后稳定 22 ——
     ///   玩家拖得越久越吃亏，「先杀它」是唯一解，与秒针虫构成同一张图上的两道优先级题。
     ///
     /// ⚠️ 攻击力是**每次现算**（`Atk + 层数 × 5`），不是把 `Atk` 字段改掉：
@@ -38,7 +38,7 @@ namespace LostCompound.Monsters.Elite
         public const double BaseStr = 0;
 
         /// <summary>玩家每有 1 层辐照，它的 ATK 加这么多（Hyberty：5）。</summary>
-        public const double AtkPerRadiationStack = 5;
+        public const double AtkPerRadiationStack = 4;
 
         /// <summary>每次命中给玩家叠几层（Hyberty：1）。</summary>
         public const int StacksPerHit = 1;

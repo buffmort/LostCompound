@@ -433,29 +433,44 @@ namespace LostCompound.Tools.Players
         private static bool ConfirmDiscard(string name, int amount)
         {
             Console.Write("确定丢弃 " + name + " x" + amount + "？(y/n) ");
-            string answer = Console.ReadLine();
+            string answer = LostCompound.UI.TerminalPlay.ReadLine();
             if (answer == null) return false;
             return answer.Trim().Equals("y", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
         /// 每个玩家回合结算一次「背包里所有与回合数有关的道具」：
-        /// ITurnCount（如木头在熔岩瀑布烧成碳）先推进计数器，
+        /// 高温房间每回合只推进第一组木头的计数器，烧成的木炭在遍历结束后入包。
+        /// ITurnCount 道具先推进计数器，
         /// 再立刻判断 IChangeable 是否该转变/移除，需要转变的产物统一在遍历结束后入包，
         /// 避免边遍历边修改 Inventory。
         ///
         /// ⚠️ 「推进计数器」与「收尸」必须**逐项交替**（先推进、再收这一项），
         /// 不能拆成「全推进一轮、再收尸一轮」：某个道具的计数推进可能正好把自己用到 0
-        /// （如木头按环境扣 Change），那种道具应当在**本轮**就被收走，而拆成两轮会让它多留一轮。
+        /// 那种道具应当在**本轮**就被收走，而拆成两轮会让它多留一轮。
         /// 这里只把收尸那一步抽成 <see cref="TryRemoveIfConsumed"/>（与「用完立刻收尸」共用判定），
         /// 交替顺序逐字保留。
         /// </summary>
         private void HandleChangeableItems(EnvType envType)
         {
             List<Item> toAdd = [];
+            bool heatWood = CurrentRoom?.IsHot == true;
             for (int i = 0; i < Inventory.Count; i++)
             {
                 Item item = Inventory[i];
+                if (heatWood && item is Wood { Count: > 0 } wood)
+                {
+                    heatWood = false;
+                    lock (_radiationGate)
+                    {
+                        if (wood.HeatOneTurn())
+                        {
+                            toAdd.Add(new Charcoal(1));
+                            if (wood.Count == 0) Inventory.RemoveAt(i--);
+                        }
+                    }
+                    continue;
+                }
                 if (item is ITurnCount turnCount)
                 {
                     turnCount.OnBattleStart(this, envType);

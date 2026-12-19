@@ -7,38 +7,23 @@ using LostCompound.Tools.Players;
 
 namespace LostCompound.Items.Materials
 {
-    public sealed class Wood(int count) : Item(ItemIds.Wood, "木头", 99, true, count), ITurnCount, IChangeable, IItemState
+    public sealed class Wood(int count) : Item(ItemIds.Wood, "木头", 99, true, count), IItemState
     {
         public int Change { get; set; } = 3;
 
         public override ItemType? Type => ItemType.Wood;
 
-        public void OnBattleStart(Player p, EnvType envType)
+        public bool HeatOneTurn()
         {
-            // 高温现在是**房间级**的（<see cref="Room.IsHot"/>，设计文档 §5.1）：
-            // 不再是「整个熔岩瀑布都烤木头」，而是「只有高温房间烤」。
-            // 判定仍然只问一个能力位，不在道具里比环境枚举。
-            if (p.CurrentRoom?.IsHot == true)
+            if (--Change > 0)
             {
-                Change -= 1;
-                Console.WriteLine("木头:" + Change + "回合之后...");
+                Console.WriteLine($"再过 {Change} 个高温回合，1 个木头会变成木炭。");
+                return false;
             }
-        }
-
-        public void OnBattleEnd(Player p, EnvType envType)
-        {
-
-        }
-
-        public bool ShouldRemove()
-        {
-            return this.Change <= 0;
-        }
-
-        public Item Become()
-        {
-            Console.Write("木头变成了碳!");
-            return new Charcoal(Count);
+            Count--;
+            Change = 3;
+            Console.WriteLine("1 个木头变成了木炭！");
+            return true;
         }
 
         /// <summary>存档键名。**发布后不能改**（改了等于把旧存档里的倒计时清零）。</summary>

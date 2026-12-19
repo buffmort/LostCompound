@@ -10,7 +10,7 @@ public class SuperMaleBuff : Buff
     public SuperMaleBuff(int stacks, int turns, bool survivesBattleEnd = false) : base(stacks, turns, survivesBattleEnd)
     {
     }
-    public override double StrBonus => 1000;
+    public override double StrBonus => double.MaxValue;
     public override string Name => "超雄综合症";
 
     /// <summary>本 buff 的 ID（见 <see cref="BuffIds"/>）。</summary>
@@ -26,7 +26,7 @@ public class SuperMaleBuff : Buff
     /// 不把哨兵 -1 印出来。与流血同理，非永久分支保持原有的「剩余N」写法，逐字不变。
     /// </summary>
     public override string Describe() =>
-        "力量+" + StrBonus + " " + RemainingTurnsText;
+        "力量" + "+∞" + " " + RemainingTurnsText;
 
     public override void OnTurnTick(Player owner)
     {

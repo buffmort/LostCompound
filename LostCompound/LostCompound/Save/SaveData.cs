@@ -108,6 +108,8 @@ namespace LostCompound.Save
         /// <summary>已搜刮 / 事件已触发的格子（同样是压平编号）。</summary>
         public List<int> Cleaned { get; set; } = [];
 
+        public List<int> UsedPickaxeCaches { get; set; } = [];
+
         /// <summary>
         /// 起始房间的「本层开局道具是否已发放」。
         /// 每层只有一个起始房间，所以一个 bool 就够，不必塞进坐标数组。

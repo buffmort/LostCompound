@@ -123,13 +123,9 @@ namespace LostCompound.MapEnvironment.Environments
             _surgeAmount = 0;
             if (surge > 0)
             {
-                WaterLevel += surge;
-                if (WaterLevel > MaxWaterLevel) WaterLevel = MaxWaterLevel;
-                Console.WriteLine("水流轰然上涨，水位 +" + surge + "！");
-                if (WaterLevel >= MaxWaterLevel)
-                {
-                    Console.WriteLine("水流已经漫过了你的胸口——水位到达了极限！");
-                }
+                int previousLevel = WaterLevel;
+                RaiseWater(surge);
+                Console.WriteLine($"潮涌使水位上涨 {WaterLevel - previousLevel}！");
                 return;
             }
 
@@ -142,22 +138,23 @@ namespace LostCompound.MapEnvironment.Environments
             int plusTwo = DifficultyValues.WaterLevelPlusTwoPercent;
             if (roll < plusOne)
             {
-                WaterLevel += 1;
+                RaiseWater(1);
             }
             else if (roll < plusOne + plusTwo)
             {
-                WaterLevel += 2;
+                RaiseWater(2);
             }
 
-            // 夹到上限：到 15 就是「淹满」，后续由战斗循环负责判负，这里不再往上加。
-            if (WaterLevel > MaxWaterLevel)
-            {
-                WaterLevel = MaxWaterLevel;
-            }
+        }
 
-            if (WaterLevel >= MaxWaterLevel)
+        private void RaiseWater(int amount)
+        {
+            int warningLevel = MaxWaterLevel - 1;
+            int cap = !Difficulty.IsHard && WaterLevel < warningLevel ? warningLevel : MaxWaterLevel;
+            WaterLevel = Math.Min(WaterLevel + amount, cap);
+            if (WaterLevel == warningLevel && !Difficulty.IsHard)
             {
-                Console.WriteLine("水流已经漫过了你的胸口——水位到达了极限！");
+                Console.WriteLine("水位只差一格就到极限！趁这回合结束战斗，或用热硫堵住出水口。");
             }
         }
 
@@ -215,7 +212,9 @@ namespace LostCompound.MapEnvironment.Environments
         public override string DescribeStatus()
         {
             string s = $"水淹洞穴水位：{WaterLevel}/{MaxWaterLevel}";
-            if (WaterLevel >= 12)
+            if (WaterLevel == MaxWaterLevel - 1 && !Difficulty.IsHard)
+                s += "\n再涨一格就会淹没，热硫可堵水。";
+            else if (WaterLevel >= 12)
                 s += "\n水位逼近极限！";
             if (IsPlugged)
                 s += $"\n出水口已堵住 剩余 {_pluggedTurns} 回合";

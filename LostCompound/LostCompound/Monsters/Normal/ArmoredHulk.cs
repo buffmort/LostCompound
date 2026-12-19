@@ -9,7 +9,7 @@ namespace LostCompound.Monsters.Normal
     /// 设计（Hyberty 2026-11-22 设计书）：
     ///   · HP 60、DEF 8 + 开局额外 +15 = **23**、STR 3、ATK 13
     ///   · 每被玩家攻击命中 1 次，DEF −3
-    ///   · DEF 扣到 0 时，立刻反击一次，伤害 = ATK × 1.5 ≈ 19
+    ///   · DEF 扣到 0 时，立刻反击一次，伤害等于 ATK
     ///     —— **不吃玩家 DEF、不吃盾**，是机制伤
     ///   · 反击后 DEF 保持 0，不再触发（**每场仅 1 次**）
     ///
@@ -29,8 +29,6 @@ namespace LostCompound.Monsters.Normal
         /// <summary>每被命中一次掉多少 DEF。</summary>
         private const double ArmorLossPerHit = 3;
 
-        /// <summary>反击伤害 = ATK × 这个倍数（设计书 1.5 → 19.5，取整 19）。</summary>
-        private const double CounterMultiplier = 1.5;
 
         /// <summary>这一场是否已经反击过了（每场仅 1 次）。</summary>
         private bool _counterFired;
@@ -51,7 +49,14 @@ namespace LostCompound.Monsters.Normal
         /// 意图只有一种：普攻。它没有技能、也不会加盾；战局的变化全在「甲还剩几层」上，
         /// 那个信息在敌人框的 DEF 里，不在意图里 —— 所以意图写死就行。
         /// </summary>
-        public override string IntentText() => "打 " + Atk.ToString("F0");
+        public override string IntentText()
+        {
+            string attack = $"打 {Atk:F0}";
+            if (_counterFired) return attack;
+            return Def <= ArmorLossPerHit
+                ? $"近战慎！反刺 {Atk:F0}真 / {attack}"
+                : $"{attack} · 近战碎甲反刺";
+        }
 
         public override void PlanIntent(Player p) => SetPlannedOption(0);
 
@@ -108,16 +113,11 @@ namespace LostCompound.Monsters.Normal
 
             _counterFired = true;
 
-            // 设计书写「≈ 19」，而 13 × 1.5 = 19.5：
-            // 这里用 Math.Floor 而不是 Math.Round —— Math.Round 默认是**银行家舍入**
-            // （.5 向偶数靠拢），19.5 会变成 20，与设计书的 19 对不上。
-            // 向下取整也更符合「机制伤别比设计再狠一点」的口径。
-            double counter = Math.Floor(Atk * CounterMultiplier);
             Console.WriteLine("装甲的外壳整个碎裂 —— 里面伸出一根骨刺，顺着裂缝狠狠反刺回来！");
 
             // 机制伤：无视 DEF 与护盾，也**不触发斗篷的「受伤」计数**（设计书要求）。
             // 用 TakeMechanicDamage 而不是 TakeDamage，正是因为它跳过 DEF 减免与 IOnDamaged。
-            player.TakeMechanicDamage(counter);
+            player.TakeMechanicDamage(Atk);
         }
 
         protected override int RollIndex(int count) => count <= 0 ? 0 : Random.Shared.Next(count);

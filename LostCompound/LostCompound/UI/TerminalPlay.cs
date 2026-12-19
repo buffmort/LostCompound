@@ -1,0 +1,25 @@
+namespace LostCompound.UI;
+
+internal static class TerminalPlay
+{
+    internal static string SaveDirectory { get; } =
+        System.Environment.GetEnvironmentVariable("LOSTCOMPOUND_TERMINAL_SAVE") is { Length: > 0 } path
+            ? Path.GetFullPath(path)
+            : null;
+
+    internal static bool Enabled => SaveDirectory != null;
+
+    internal static string ReadLine()
+    {
+        if (Enabled) Console.WriteLine("[INPUT]");
+        return Console.ReadLine();
+    }
+
+    internal static bool Report(string category, string text)
+    {
+        if (!Enabled) return false;
+        Console.WriteLine($"[{category}] {text}");
+        return true;
+    }
+}
+

@@ -30,7 +30,7 @@ namespace LostCompound.Monsters.Normal
 
             Name = "骷髅";
             Hp = 40;   // 生命值（设计文档 §6.2）
-            Atk = 10;  // 攻击力（设计文档 §6.2）
+            Atk = 8;
             Str = 2;   // 力量（设计文档 §6.2，参与攻击力公式）
             Def = 1;   // 防御（设计文档 §6.2）
         }

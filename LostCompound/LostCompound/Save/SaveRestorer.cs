@@ -167,6 +167,13 @@ namespace LostCompound.Save
                 map[index / cols][index % cols].IsCleaned = true;
             }
 
+            foreach (int index in data.UsedPickaxeCaches ?? [])
+            {
+                if (index >= 0 && index < total &&
+                    map[index / cols][index % cols] is LostCompound.Rooms.Types.BossRoom boss)
+                    boss.PickaxeCacheUsed = true;
+            }
+
             foreach (int index in data.ConsumedOreVeins ?? [])
             {
                 if (index < 0 || index >= total) { skipped++; continue; }

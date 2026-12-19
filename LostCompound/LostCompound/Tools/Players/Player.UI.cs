@@ -358,7 +358,7 @@ namespace LostCompound.Tools.Players
                 // 输入框现在只画 ">"：提示文字 + 终端回显叠在同一个框里，输入次数一多就会错位
                 // （提示与词条重叠 / 上一句的残影），详见 ConsoleScreen.RedrawInputBox。
                 Console.WriteLine(prompt);
-                string line = Console.ReadLine();
+                string line = LostCompound.UI.TerminalPlay.ReadLine();
                 if (line == null)
                 {
                     // EOF：再循环一次 ReadLine 还是立刻返回 null，重问就是不读输入的 CPU 空转 + 刷屏。
@@ -805,7 +805,7 @@ namespace LostCompound.Tools.Players
                         Console.WriteLine("输 -1 离开这一层。");
                         while (true)
                         {
-                            string? answer = Console.ReadLine();
+                            string? answer = LostCompound.UI.TerminalPlay.ReadLine();
                             if (answer == null)
                             {
                                 // EOF：没有玩家了，直接换（存档钩子那边也不会有交互了）。
@@ -871,7 +871,7 @@ namespace LostCompound.Tools.Players
                     string line;
                     try
                     {
-                        line = Console.ReadLine();
+                        line = LostCompound.UI.TerminalPlay.ReadLine();
                     }
                     finally
                     {
@@ -1135,6 +1135,18 @@ namespace LostCompound.Tools.Players
             Console.WriteLine();
             Console.WriteLine("===== 第 " + GameProgress.Layer + " 层 · " + envName + " =====");
             Console.WriteLine("你恢复了 " + actualHeal + " 点生命。");
+            if (GameProgress.Layer == 2 && !Difficulty.IsHard)
+            {
+                int choice = ReadInt("阶梯旁还有一份补给。0.跳过  1.药×1  2.水瓶×1  3.木头×3");
+                Item supply = choice switch
+                {
+                    1 => new Medicine(1),
+                    2 => new WaterBottle(1),
+                    3 => new Wood(3),
+                    _ => null
+                };
+                if (supply != null && IsAlive) AddItem(supply);
+            }
 
             // 不在这里 RefreshStatus()：状态栏首行用的是 _lastRoomType，此刻它还是**上一层**的房间
             // （新图刚重建、还没走 DrawScreen）。主循环紧接着就会 DrawScreen，一并刷对。

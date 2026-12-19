@@ -129,7 +129,7 @@ namespace LostCompound.Save
         }
 
         /// <summary>存档所在目录（`%APPDATA%\LostCompound`）。</summary>
-        public static string DirectoryPath => Path.Combine(
+        public static string DirectoryPath => LostCompound.UI.TerminalPlay.SaveDirectory ?? Path.Combine(
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
             "LostCompound");
 

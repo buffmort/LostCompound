@@ -160,7 +160,7 @@ namespace LostCompound.Rooms.Types
                 while (!valid)
                 {
                     Console.Write("输入你的选择: ");
-                    string input = Console.ReadLine();
+                    string input = LostCompound.UI.TerminalPlay.ReadLine();
                     if (input == null)
                     {
                         // 输入流结束（管道关闭 / 重定向读完 / Ctrl+Z）：ReadLine 之后每次都返回 null，

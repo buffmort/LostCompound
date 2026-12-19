@@ -329,7 +329,7 @@ namespace LostCompound.UI
             // 幂等：装着的时候再装一次等于什么都没做。
             // 重复 Install 会让 Console.Out 层层套着自己的重定向器，
             // 每层都往日志里塞一份光标码 —— 比花屏更难查的「日志自己变长」。
-            if (Console.Out == _writer) return;
+            if (TerminalPlay.Enabled || Console.Out == _writer) return;
             _installed = true;
 
             _raw.Write("\u001b[2J");
@@ -387,7 +387,7 @@ namespace LostCompound.UI
 
             // 输出被重定向（> file / 管道）时不要跑：那种场合没有「屏幕」，画了也没人看，
             // 反而会让日志文件里混进一堆光标转义序列。
-            if (Console.IsOutputRedirected) return;
+            if (TerminalPlay.Enabled || Console.IsOutputRedirected) return;
             if (_liveRunning) return;
 
             _liveRunning = true;
@@ -460,6 +460,7 @@ namespace LostCompound.UI
             // 所以这里可以直接写 ==，不需要像 Java 那样写 .equals()。
             if (mapText == _lastMap) return;
             _lastMap = mapText;
+            if (TerminalPlay.Report("MAP", mapText)) return;
 
             string[] lines = SplitLines(mapText);
 
@@ -514,7 +515,7 @@ namespace LostCompound.UI
         private void Relayout()
         {
             DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(_lastEnemies));
-            RedrawLogFrame();
+            if (!TerminalPlay.Enabled) RedrawLogFrame();
             DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, "信息", InfoRows, SplitLines(_lastInfo ?? ""));
             RedrawInputFrame();
             RedrawLog();
@@ -547,6 +548,7 @@ namespace LostCompound.UI
         /// </summary>
         public void SetEnemyRows(int desiredRows)
         {
+            if (TerminalPlay.Enabled) return;
             int maxFit = Math.Max(1, Math.Min(MaxEnemyRows,
                 _terminalHeight - LeftColumnFixedHeight - MinimumLogRows));
             int target = Math.Clamp(desiredRows, 1, maxFit);
@@ -570,6 +572,7 @@ namespace LostCompound.UI
         {
             if (enemyText == _lastEnemies) return;
             _lastEnemies = enemyText;
+            if (TerminalPlay.Report("ENEMIES", enemyText)) return;
 
             // 整个框重画一遍（含标题栏）：DrawBox 会按 EnemyRows 把不足的行补空、
             // 把多余的行丢掉，正好满足「行数可变、不足补空」的语义，不需要单独维护边框。
@@ -587,6 +590,7 @@ namespace LostCompound.UI
         {
             if (statusText == _lastStatus) return;
             _lastStatus = statusText;
+            if (TerminalPlay.Report("STATUS", statusText)) return;
 
             DrawBox(StatusBoxTop, MapBoxLeft, MapWidth, "状态", StatusRows, SplitLines(statusText));
         }
@@ -606,6 +610,7 @@ namespace LostCompound.UI
             // 与 DrawStatus / DrawEnemies 同一口径：内容没变就不重画，避免每回合整框闪烁
             if (buffText == _lastBuffs) return;
             _lastBuffs = buffText;
+            if (TerminalPlay.Report("BUFFS", buffText)) return;
 
             DrawBox(BuffBoxTop, MapBoxLeft, MapWidth, "Buff", BuffRows, SplitLines(buffText));
         }
@@ -657,7 +662,7 @@ namespace LostCompound.UI
             if (title == LogTitle) return;
 
             LogTitle = title;
-            RedrawLogFrame();
+            if (!TerminalPlay.Enabled) RedrawLogFrame();
         }
 
         public void ClearLog()
@@ -669,6 +674,7 @@ namespace LostCompound.UI
 
         public void AppendLog(string line)
         {
+            if (TerminalPlay.Report("LOG", line)) return;
             _log.Add(line);
 
             // 多留一行余量，避免边界上差一行闪烁。
@@ -689,6 +695,7 @@ namespace LostCompound.UI
         /// </summary>
         public void PushInfo(string line)
         {
+            if (TerminalPlay.Report("INFO", line)) return;
             _info.Add(line);
             while (_info.Count > InfoRows) _info.RemoveAt(0);
 

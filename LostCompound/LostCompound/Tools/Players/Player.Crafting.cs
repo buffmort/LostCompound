@@ -224,7 +224,7 @@ namespace LostCompound.Tools.Players
                     : "  " + MenuBack + "=返回");
 
                 Console.WriteLine("请选择:");
-                string line = Console.ReadLine();
+                string line = LostCompound.UI.TerminalPlay.ReadLine();
                 if (line == null)
                 {
                     _inputClosed = true;
@@ -270,8 +270,20 @@ namespace LostCompound.Tools.Players
         /// 列表口径与徒手合成一致：**只列材料够的**（Hyberty 2026-11-01 明确）。
         /// 合完回到菜单，可以连续合。
         /// </summary>
+        private static Recipe GetPickaxeRecipe()
+        {
+            var recipe = RecipeBook.All.First(entry => entry.Name == "镐子");
+            return new Recipe(recipe.Name, recipe.Materials, recipe.Create);
+        }
+
         public void CraftWithStation()
         {
+            Recipe pickaxe = GetPickaxeRecipe();
+            foreach (int[] material in pickaxe.Materials)
+            {
+                int owned = CountItemById(material[0]);
+                Console.WriteLine($"镐子材料 · {ItemFactory.NameOf(material[0])} {owned}/{material[1]}，还缺 {Math.Max(0, material[1] - owned)}");
+            }
             while (true)
             {
                 Console.WriteLine("====标准合成（合成台）====");

@@ -125,11 +125,29 @@ namespace LostCompound.Tools.Players
                 return false;
             }
 
-            if (_map[newRow][newCol] is BossRoom { IsCleaned: false, EnvKind: EnvType.RadioactiveArea }
+            if (_map[newRow][newCol] is BossRoom { IsCleaned: false, EnvKind: EnvType.RadioactiveArea } bossRoom
                 && Hyberty.CanUseWindowEnding && !Hyberty.HasUsablePickaxe(this))
             {
                 Console.WriteLine("你没有能破窗的镐子。");
-                if (ReadInt("0.折返准备  1.继续进门") != 1 || !IsAlive) return false;
+                bool canSearch = !Difficulty.IsHard && !bossRoom.PickaxeCacheUsed;
+                int choice = ReadInt(canSearch
+                    ? "0.折返准备  1.继续进门  2.搜查维修箱并在门外组装镐子"
+                    : "0.折返准备  1.继续进门");
+                if (!IsAlive) return false;
+                if (choice == 2 && canSearch)
+                {
+                    bossRoom.PickaxeCacheUsed = true;
+                    Recipe recipe = GetPickaxeRecipe();
+                    foreach (int[] material in recipe.Materials)
+                    {
+                        int missing = material[1] - CountItemById(material[0]);
+                        if (missing > 0) AddItem(ItemFactory.Create(material[0], missing));
+                    }
+                    CraftAndSettle(recipe);
+                    Console.WriteLine("你在门外组装好了镐子。准备好后再进门。");
+                    return false;
+                }
+                if (choice != 1) return false;
             }
 
             // 离开旧房间（清除玩家标记，触发 OnLeave）

@@ -94,13 +94,10 @@ namespace LostCompound.Monsters.Normal
         {
             p.TakeDamage(Atk);
 
-            // 4. 50% 概率附加灼烧（持续 2 回合，每回合 3 点伤害）
-            // 原先写法是「p.DotDamage = 3（直接赋值，再次点燃覆盖伤害）+ AddDotDuration(2)（累加）」；
-            // DOT 机制已删除，改为挂等值的流血。注意叠加口径随之统一为流血的
-            // 「伤害 min(现有+3, 10)、剩余回合相加」—— 多次点燃现在会比原来更疼（原来伤害恒定 3）。
+            // 50% 概率附加 1 回合流血，每回合 2 点伤害。
             if (Random.Shared.NextDouble() < 0.5)
             {
-                p.AddBuff(new BleedBuff(3, 2));
+                p.AddBuff(new BleedBuff(2, 1));
                 Console.WriteLine(Name + " 点燃了你，造成流血效果！");
             }
         }

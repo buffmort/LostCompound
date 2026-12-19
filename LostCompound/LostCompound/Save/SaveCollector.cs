@@ -80,6 +80,8 @@ namespace LostCompound.Save
                     {
                         data.Visited.Add(index);
                     }
+                    if (room is LostCompound.Rooms.Types.BossRoom { PickaxeCacheUsed: true })
+                        data.UsedPickaxeCaches.Add(index);
                     if (room.IsCleaned)
                     {
                         data.Cleaned.Add(index);
