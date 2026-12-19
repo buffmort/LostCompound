@@ -24,7 +24,7 @@ namespace LostCompound.Items.Consumables
     ///      这样非堆叠道具「Count 恒为 1」的不变量不会被破坏。
     ///   ③ 镜子**先把自己从背包移除，再轮换** —— 它不占位、也不会把数量转给别人。
     ///
-    /// 为什么「移除」直接写 <c>p.Inventory.Remove(this)</c> 而不走 IChangeable 的收尸通路：
+    /// 为什么直接从背包移除自身，而不走 IChangeable 的收尸通路：
     ///   收尸发生在 Use 返回**之后**（OpenItems 里那句 RemoveConsumedItems），
     ///   而轮换必须发生在它之前 —— 否则镜子还占着格子，轮换会把别的道具的数量搬到镜子上，
     ///   然后镜子连同那个数量一起消失（数量凭空少了）。所以这里当场移除。
@@ -37,7 +37,7 @@ namespace LostCompound.Items.Consumables
         public void Use(Player p, List<Monster> m)
         {
             // ① 先把自己拿走（裁定③）。不从背包里移除的话，它会参与下面的数量轮换。
-            p.Inventory.Remove(this);
+            p.RemoveInventoryItem(this);
 
             // ② 两组基础属性对换（裁定：只动 Base，Hp 超上限就夹住）。
             p.SwapBaseStats();

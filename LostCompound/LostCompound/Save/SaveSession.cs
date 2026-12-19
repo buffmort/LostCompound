@@ -25,7 +25,7 @@ namespace LostCompound.Save
         private static Room[][] _map;
         private static IsaacMazeGenerator _tmg;
 
-        /// <summary>当前是否处在「可以安全存档」的瞬间（方向菜单等输入时）。</summary>
+        /// <summary>玩家是否仍在方向菜单等待输入，用于区分退出提示。</summary>
         private static volatile bool _safe;
 
         /// <summary>0 = 空闲，1 = 正在存。用 Interlocked 防重入（Ctrl+C 可能连按两下）。</summary>
@@ -41,7 +41,7 @@ namespace LostCompound.Save
         ///
         /// 代价：每个回合多一次 1 KB 的对象分配。换来的是一条永远不会丢整局的退出路径。
         /// </summary>
-        private static SaveData _lastSafeSnapshot;
+        private static volatile SaveData _lastSafeSnapshot;
 
         /// <summary>进入对局：登记当前玩家 / 地图 / 生成器。</summary>
         public static void Begin(Player player, Room[][] map, IsaacMazeGenerator tmg)
@@ -101,34 +101,22 @@ namespace LostCompound.Save
             // 那里抛出去是未定义行为（进程可能直接崩个错误框出来，而玩家只是点了关闭）。
             try
             {
-                // 先把引用抓到局部变量：回调可能跑在别的线程上，
-                // 万一此时主线程正在 End()，局部快照保证我们不会拿着半空的对象去用。
                 Player player = _player;
-                Room[][] map = _map;
-                IsaacMazeGenerator tmg = _tmg;
+                if (player == null || !player.IsAlive || player.GameCleared) return;
 
-                if (player == null || map == null || tmg == null) return;   // 不在对局里
-                if (!player.IsAlive) return;                               // 死人不存档
-
-                // 在安全点 → 现拍一张（最新）；不在安全点 → 存最近一次安全点的快照。
-                // 后者是「回到本回合开始」的语义：战斗里按 × 不会再丢掉整局进度。
-                //
-                // ⚠️ 顺序：**先取数据、再上防重入锁**。反过来写的话，
-                // 「没有快照」这条早退路径会把 _saving 永久留在 1，
-                // 之后任何一次 TrySaveOnExit 都会被当成「正在存」而直接返回
-                // （探针 probe_exitsave 抓到过：第一次无快照 → 第二次再也存不出来）。
-                bool fresh = _safe;
-                SaveData data = fresh ? SaveCollector.Capture(player, map, tmg) : _lastSafeSnapshot;
+                // 退出回调可能与主线程的合成、移动或掉落结算同时执行。
+                SaveData data = _lastSafeSnapshot;
                 if (data == null) return;   // 从来没到过安全点（例如刚开局就关窗口）
+                bool waitingForInput = _safe;
 
                 // 连按 Ctrl+C 会触发两次回调，第二次直接放弃
                 if (Interlocked.Exchange(ref _saving, 1) == 1) return;
 
                 if (SaveFile.Save(data))
                 {
-                    Console.WriteLine(fresh
-                        ? $"[存档] 检测到{reason}，已自动保存本局进度。"
-                        : $"[存档] 检测到{reason}，已保存到**最近的安全点**（本回合开始时）。");
+                    Console.WriteLine(waitingForInput
+                        ? $"[存档] 检测到{reason}，已自动保存最近的安全点。"
+                        : $"[存档] 检测到{reason}，已回存到本次操作之前。");
                 }
             }
             catch

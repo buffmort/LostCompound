@@ -120,7 +120,15 @@ namespace LostCompound.Tools.Players
         {
             if (dmg <= 0) return 0;
 
-            Hp = Math.Max(0, Hp - dmg);
+            // ⚠️ 扣血必须进同一把锁（与 ApplyRadiationDamage 共用 _radiationGate）。
+            //    `Hp = Math.Max(0, Hp - dmg)` 是读-改-写，不是原子操作：
+            //    放射性区域有一个后台线程每 100ms 也在减 Hp，两边同时改就会丢一次扣血。
+            //    打印与刷新留在锁外 —— 那些操作会往控制台写，圈进锁里没有意义还容易死锁。
+            lock (_radiationGate)
+            {
+                Hp = Math.Max(0, Hp - dmg);
+            }
+
             Console.WriteLine("你受到{0:F1}点伤害!", dmg);
 
             RefreshStatus();
@@ -142,40 +150,26 @@ namespace LostCompound.Tools.Players
         /// 放射线**无视 DEF 与护盾**（它不是"攻击"，躲不掉也挡不住），
         /// 这也顺带避开了「盾被后台线程改掉」的竞态。
         ///
-        /// ⚠️ 已知取舍：主线程在 `ApplyIncomingDamage` 里改 Hp 时**不拿这把锁**。
-        ///    实际风险极小（那边一次只减一个数，最坏是两边各扣一次、血少扣一次），
-        ///    真要彻底解决得把整个受伤结算也搬进锁里，而那会把打印语句一起圈进去 —— 得不偿失。
         ///   ⚠️ **扣血前先问碘片**（<see cref="TryBlockRadiation"/>）：连挡下也算在
         ///      这把锁里，否则「后台线程已经决定扣血、主线程同时把碘片吃了」会两件事都发生。
         /// </summary>
-        internal double ApplyRadiationDamage(double amount)
+        internal (double RemainingHp, int? IodineUsesLeft, bool Damaged) ApplyRadiationDamage(double amount)
         {
             lock (_radiationGate)
             {
-                if (Hp <= 0) return Hp;
+                if (Hp <= 0) return (Hp, null, false);
 
                 // 碘片免疫：吃掉一次耐久，这次就不扣了。
-                // _radiationBlocked 是给调用方（RadioactiveArea 的后台线程）看的，
-                // 它据此决定播报「挡下了」而不是「受到 N 点伤害」。
                 if (TryBlockRadiation())
                 {
-                    _radiationBlocked = true;
-                    return Hp;
+                    int usesLeft = Inventory.OfType<IodineTablet>().Sum(tablet => tablet.RemainingUses);
+                    return (Hp, usesLeft, false);
                 }
 
-                _radiationBlocked = false;
                 Hp = Math.Max(0, Hp - amount);
-                return Hp;
+                return (Hp, null, true);
             }
         }
-
-        /// <summary>
-        /// 上一次 <see cref="ApplyRadiationDamage"/> 是不是被碘片挡下了。
-        /// 后台线程在同一个调用里紧接着读它，所以没有跨调用的竞态。
-        /// </summary>
-        internal bool RadiationBlocked => _radiationBlocked;
-
-        private bool _radiationBlocked;
 
         /// <summary>
         /// 背包里有没有还没用完的碘片；有就吃掉一次耐久并返回 true。
@@ -204,6 +198,25 @@ namespace LostCompound.Tools.Players
 
         /// <summary>辐射扣血的锁。见 <see cref="ApplyRadiationDamage"/>。</summary>
         private readonly object _radiationGate = new();
+
+        private void RemoveSpentIodine()
+        {
+            lock (_radiationGate)
+            {
+                Inventory.RemoveAll(item => item is IodineTablet && item.Count <= 0);
+            }
+        }
+
+        internal double Heal(double amount)
+        {
+            lock (_radiationGate)
+            {
+                double before = Hp;
+                if (before <= 0) return 0;
+                Hp = Math.Min(BaseHp, before + amount);
+                return Hp - before;
+            }
+        }
 
         /// <summary>
         /// 受伤的统一结算入口。<see cref="TakeDamage"/> 与
@@ -257,7 +270,10 @@ namespace LostCompound.Tools.Players
             {
                 Shield = 0;
             }
-            Hp -= remaining;
+            lock (_radiationGate)
+            {
+                Hp -= remaining;
+            }
             // 明细只在「真的有减免」时才写，否则就是一串 0 —— 那比不写还吵。
             double defSave = ignoreDefenseAndShield ? 0 : dmg - realDmg;
             double shieldSave = ignoreDefenseAndShield ? 0 : (shieldAtEntry - Shield);

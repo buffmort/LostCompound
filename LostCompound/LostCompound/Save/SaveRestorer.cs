@@ -129,6 +129,18 @@ namespace LostCompound.Save
             // 重算是幂等的（每次都从 BaseXxx 重新加起），ContinueGame 里那次可以保留，不会叠加。
             player.RecomputeStats();
 
+            // ⚠️ 非环境辐射的账必须**读档后重建一次**（审计 2026-12-13 抓到的真 bug）。
+            //    NonEnvRadioactive 的每条来源账（间隔 / 伤害 / 倒计时）只存在内存里，
+            //    不在 BuffData 里 —— RestoreFromSave 只恢复了 Id/Stacks/Turns，
+            //    于是 _sources 是空的 → IsExpired 为 true → 下一场战斗第一步就被删掉，
+            //    玩家背包里明明还带着放射矿，却一滴血都不掉。
+            //
+            //    放在这里（而不是 SaveData 里加一个字典）的理由：
+            //      账本来就能从背包**推导**出来，存一份反而多一个可能与背包不一致的状态源；
+            //      重建的唯一代价是倒计时复位，而读档本身就是换了个进程，复位是合理的。
+            //    顺序要求：必须在 RestoreFromSave 之后（那时背包/饰品栏才就位）。
+            player.SyncRadiationBuff();
+
             return true;
         }
 
@@ -153,6 +165,12 @@ namespace LostCompound.Save
             {
                 if (index < 0 || index >= total) { skipped++; continue; }
                 map[index / cols][index % cols].IsCleaned = true;
+            }
+
+            foreach (int index in data.ConsumedOreVeins ?? [])
+            {
+                if (index < 0 || index >= total) { skipped++; continue; }
+                map[index / cols][index % cols].ConsumeOreVein();
             }
 
             // 起始房间的「开局道具已发放」：不恢复的话，读档后再回起点会再发一轮三选一

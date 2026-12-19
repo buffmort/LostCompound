@@ -8,7 +8,7 @@ using LostCompound.Tools.Players;
 namespace LostCompound.Items.Containers
 {
     /// <summary>
-    /// 热硫罐（ID 19，容器，堆叠 10）：<b>继承热硫（ID 4）的全部效果，只重写「消失」</b>
+    /// 热硫罐（ID 19，容器，堆叠 5）：<b>继承热硫（ID 4）的全部效果，只重写「消失」</b>
     /// —— 装进罐子里的热硫不会在 3 回合后自行消失。
     ///
     /// 文档依据：DESIGN 第九章「19 热硫罐 容器 10 热硫 + 玻璃罐 | 继承 4，重写消失 → 不消失」。
@@ -30,7 +30,7 @@ namespace LostCompound.Items.Containers
     /// 必须同时实现 IChangeable：<see cref="Use"/> 里会 <c>Count -= 1</c>，
     /// 归零后不移出背包就会留下一个「热硫罐 x0」永远占着背包格（Metal 上踩过的坑）。
     /// </summary>
-    public sealed class HeatSulphurCan(int count) : Item(ItemIds.HeatSulphurCan, "热硫罐", 10, true, count), IUseable, IChangeable
+    public sealed class HeatSulphurCan(int count) : Item(ItemIds.HeatSulphurCan, "热硫罐", 5, true, count), IUseable, IChangeable
     {
         public override ItemType? Type => ItemType.HeatSulphurCan;
 

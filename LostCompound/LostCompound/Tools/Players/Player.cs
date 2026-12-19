@@ -80,7 +80,13 @@ namespace LostCompound.Tools.Players
         /// <summary>
         /// 当前血量（**资源**：会被扣，不参与重算 —— 见本区块开头的说明）。
         /// </summary>
-        public double Hp { get; set; }
+        public double Hp
+        {
+            get { lock (_radiationGate) return _hp; }
+            set { lock (_radiationGate) _hp = value; }
+        }
+
+        private double _hp;
 
         /// <summary>
         /// 构造函数：给出资源与派生值的初值。
@@ -143,8 +149,11 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public void GrowBaseHp(double amount)
         {
-            BaseHp += amount;
-            Hp += amount;
+            lock (_radiationGate)
+            {
+                BaseHp += amount;
+                if (Hp > 0) Hp += amount;
+            }
         }
 
         /// <summary>直接把基础 STR 设成某个值（调试用，避免写 GrowBaseStr(目标 - BaseStr) 这种别扭算式）。</summary>
@@ -169,11 +178,10 @@ namespace LostCompound.Tools.Players
         {
             // 元组解构交换：先整体取值再赋回，不会出现「a 被覆盖后 b 拿到新 a」的经典错误
             (BaseStr, BaseAtk) = (BaseAtk, BaseStr);
-            (BaseDef, BaseHp) = (BaseHp, BaseDef);
-
-            if (Hp > BaseHp)
+            lock (_radiationGate)
             {
-                Hp = BaseHp;
+                (BaseDef, BaseHp) = (BaseHp, BaseDef);
+                if (Hp > BaseHp) Hp = BaseHp;
             }
 
             RecomputeStats();

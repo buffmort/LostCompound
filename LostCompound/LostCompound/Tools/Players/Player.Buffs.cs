@@ -286,7 +286,7 @@ namespace LostCompound.Tools.Players
             RefreshStatus();               // 战斗中让状态栏显示血量/防御/护盾
             RefreshBuffBox();              // Buff 框：进新回合时剩余回合已经 -1，必须重画
             HandleChangeableItems(envType);
-            Inventory.AddRange(PendingItems);
+            lock (_radiationGate) Inventory.AddRange(PendingItems);
             PendingItems.Clear();
             // ⚠️ 血量 / 防御 / 护盾这三行**已删除**（Hyberty 2026-11-21 的信息化简）。
             // 理由：右列状态框本来就常驻显示它们，日志里每回合再打一遍是纯噪音 ——

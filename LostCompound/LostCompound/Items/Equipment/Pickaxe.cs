@@ -1,4 +1,5 @@
 using LostCompound.Monsters;
+using LostCompound.Monsters.Boss;
 using LostCompound.Tools;
 using LostCompound.Items;
 using LostCompound.Items.Capabilities;
@@ -13,7 +14,7 @@ namespace LostCompound.Items.Equipment
     ///
     /// 现状：采掘(2) 已接上 —— 在可开采的环境（<see cref="LostCompound.MapEnvironment.Environment.CanMine"/>）
     /// 走 <see cref="Mining.Mine"/>，不在可开采环境里不消耗耐久。
-    /// TODO 逃离(1)：需要地图逃逸机制（尚未实现，且和「离开地图」的语义要一起定）。
+    /// 初次遭遇 Hyberty 时可消耗 1 点耐久破窗脱身。
     /// TODO 打破二叉树：需要二叉树地图（尚未实现），届时本道具要能直接损坏并触发地图重置。
     /// </summary>
     public sealed class Pickaxe(int count) : Item(ItemIds.Pickaxe, "镐子", 1, false, count), IUseable, IChangeable, IItemState, IOutsideBattleUsable
@@ -25,12 +26,20 @@ namespace LostCompound.Items.Equipment
 
         /// <summary>采掘一次消耗的耐久（设计文档第九章：采掘(2)）。</summary>
         private const int MineDurabilityCost = 2;
+        private const int WindowDurabilityCost = 1;
 
         public void Use(Player p, List<Monster> m)
         {
             if (Durability <= 0)
             {
                 Console.WriteLine("镐子已经损坏了。");
+                return;
+            }
+
+            Hyberty hyberty = m.OfType<Hyberty>().FirstOrDefault(boss => boss.WindowCanBeBroken);
+            if (hyberty != null)
+            {
+                if (hyberty.TryEscape(p)) Durability -= WindowDurabilityCost;
                 return;
             }
 

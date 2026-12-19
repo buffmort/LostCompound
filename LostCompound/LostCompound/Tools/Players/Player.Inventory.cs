@@ -22,6 +22,16 @@ namespace LostCompound.Tools.Players
 
         // 玩家背包 / 待入包 / 已解锁配方
         public List<Item> Inventory { get; } = [];
+
+        internal void RemoveInventoryItemAt(int index)
+        {
+            lock (_radiationGate) Inventory.RemoveAt(index);
+        }
+
+        internal void RemoveInventoryItem(Item item)
+        {
+            lock (_radiationGate) Inventory.Remove(item);
+        }
         public List<Item> PendingItems { get; } = [];
 
         /// <summary>
@@ -50,6 +60,7 @@ namespace LostCompound.Tools.Players
 
         public void AddItem(Item newItem)
         {
+            RemoveSpentIodine();
             if (newItem == null) return;
 
             if (!newItem.IsStackable)
@@ -60,7 +71,7 @@ namespace LostCompound.Tools.Players
                     NotifyInfo($"背包已满，{newItem.Name} x{newItem.Count} 被丢弃了！");
                     return;
                 }
-                Inventory.Add(newItem);
+                lock (_radiationGate) Inventory.Add(newItem);
                 NotifyInfo($"获得 {newItem.Name} x{newItem.Count}");
                 SyncRadiationBuff();
                 return;
@@ -85,7 +96,7 @@ namespace LostCompound.Tools.Players
                 if (space <= 0) continue;
 
                 int move = Math.Min(space, remaining);
-                existItem.Count += move;
+                lock (_radiationGate) existItem.Count += move;
                 remaining -= move;
                 added += move;
             }
@@ -100,7 +111,7 @@ namespace LostCompound.Tools.Players
                 else
                 {
                     newItem.Count = remaining;
-                    Inventory.Add(newItem);
+                    lock (_radiationGate) Inventory.Add(newItem);
                     added += remaining;
                 }
             }
@@ -389,10 +400,10 @@ namespace LostCompound.Tools.Players
 
             if (!ConfirmDiscard(item.Name, amount)) return;
 
-            item.Count -= amount;
-            if (item.Count <= 0)
+            lock (_radiationGate)
             {
-                Inventory.RemoveAt(choice);
+                item.Count = Math.Max(0, item.Count - amount);
+                if (item.Count == 0) Inventory.RemoveAt(choice);
             }
 
             Console.WriteLine("丢弃了 " + item.Name + " x" + amount + "。");
@@ -474,7 +485,7 @@ namespace LostCompound.Tools.Players
         /// 三条收尸通路（回合末 / 用完一次 / 装备在受伤通知里用坏自己）走同一个判定，
         /// 正是因为收尸条件只有一处定义。
         /// </summary>
-        private static bool TryRemoveIfConsumed(List<Item> list, int index, List<Item> toAdd)
+        private bool TryRemoveIfConsumed(List<Item> list, int index, List<Item> toAdd)
         {
             Item item = list[index];
             if (item is not IChangeable c || !c.ShouldRemove()) return false;
@@ -484,7 +495,7 @@ namespace LostCompound.Tools.Players
             {
                 toAdd.Add(replacement);
             }
-            list.RemoveAt(index);
+            lock (_radiationGate) list.RemoveAt(index);
             return true;
         }
 
@@ -493,7 +504,7 @@ namespace LostCompound.Tools.Players
         /// 产物（<c>Become()</c>）只收集、不入包 —— 由调用方在遍历结束后统一处理，
         /// 免得边遍历边改列表。返回是否收过东西（调用方据此决定要不要重算派生值）。
         /// </summary>
-        private static bool SweepConsumed(List<Item> list, List<Item> toAdd)
+        private bool SweepConsumed(List<Item> list, List<Item> toAdd)
         {
             bool removed = false;
             for (int i = 0; i < list.Count; i++)
@@ -592,7 +603,7 @@ namespace LostCompound.Tools.Players
                     remaining -= deduct;
                     if (item.Count <= 0)
                     {
-                        Inventory.RemoveAt(i);
+                        RemoveInventoryItemAt(i);
                         i--;
                     }
                 }

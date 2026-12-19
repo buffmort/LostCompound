@@ -59,8 +59,11 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private void ForEachEquippedItem(Action<Item> action)
         {
-            foreach (Item item in Inventory) action(item);
-            foreach (Item item in Accessories) action(item);
+            HashSet<int> activeIds = [];
+            foreach (Item item in Accessories.Concat(Inventory))
+            {
+                if (item is IEquippable && activeIds.Add(item.Id)) action(item);
+            }
         }
 
         // ==================== 饰品栏（设计文档 8.2） ====================
@@ -208,7 +211,7 @@ namespace LostCompound.Tools.Players
                 return false;
             }
 
-            Inventory.RemoveAt(index);
+            RemoveInventoryItemAt(index);
             Accessories.Add(item);
             NotifyInfo("装备 " + item.Name + " → 饰品栏");
 
@@ -253,7 +256,7 @@ namespace LostCompound.Tools.Players
 
             Item item = Accessories[index];
             Accessories.RemoveAt(index);
-            Inventory.Add(item);
+            lock (_radiationGate) Inventory.Add(item);
             NotifyInfo("卸下 " + item.Name + " → 背包");
 
             ApplyEquipmentPassives();

@@ -3,6 +3,7 @@ using LostCompound.MapEnvironment;
 using LostCompound.Rooms;
 using LostCompound.Items;
 using LostCompound.Monsters;
+using LostCompound.Monsters.Boss;
 using LostCompound.Maps;
 using LostCompound.UI;
 using LostCompound.Buffs;
@@ -122,6 +123,13 @@ namespace LostCompound.Tools.Players
             {
                 Console.WriteLine("撞墙了！");
                 return false;
+            }
+
+            if (_map[newRow][newCol] is BossRoom { IsCleaned: false, EnvKind: EnvType.RadioactiveArea }
+                && Hyberty.CanUseWindowEnding && !Hyberty.HasUsablePickaxe(this))
+            {
+                Console.WriteLine("你没有能破窗的镐子。");
+                if (ReadInt("0.折返准备  1.继续进门") != 1 || !IsAlive) return false;
             }
 
             // 离开旧房间（清除玩家标记，触发 OnLeave）

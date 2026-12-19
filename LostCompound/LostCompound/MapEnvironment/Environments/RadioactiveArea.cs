@@ -30,7 +30,7 @@ namespace LostCompound.MapEnvironment.Environments
     /// ⚠️ 线程安全的三条纪律：
     ///   · 线程只做「累加时间 + 到点扣血 + 往队列塞一句播报」，不碰控制台、不碰盾；
     ///   · 主线程在 <see cref="OnScreenRefresh"/> 里把队列排空、画进信息框；
-    ///   · 共享字段全部在 `_gate` 锁里读写（`_running` 用 volatile）。
+    ///   · 计时与环境辐射结算共用 `_gate`，保证停表后没有待扣的伤害。
     /// </summary>
     public sealed class RadioactiveArea : Environment
     {
@@ -70,7 +70,7 @@ namespace LostCompound.MapEnvironment.Environments
         private readonly ConcurrentQueue<string> _pendingInfo = new();
 
         private Thread _clock;
-        private volatile bool _running;
+        private bool _stopped;
         private Player _player;
 
         /// <summary>当前房间的辐射间隔（秒，已乘过盖革）。0 = 这一格不辐射。</summary>
@@ -132,8 +132,7 @@ namespace LostCompound.MapEnvironment.Environments
         /// </summary>
         public override void ConsumeOreVein(Player p)
         {
-            Rooms.Room room = p?.CurrentRoom;
-            if (room != null) room.HasOreVein = false;
+            p?.CurrentRoom?.ConsumeOreVein();
         }
 
         // ─────────────────────────── 主线程入口 ───────────────────────────
@@ -147,7 +146,7 @@ namespace LostCompound.MapEnvironment.Environments
             if (p == null) return;
 
             UpdateTracking(p);
-            EnsureThreadRunning(p);
+            EnsureThreadRunning();
             DrainPendingInfo(p);
         }
 
@@ -166,7 +165,7 @@ namespace LostCompound.MapEnvironment.Environments
                 seconds *= DifficultyValues.RadiationIntervalMultiplier;
 
                 // 盖革计数器：戴了就乘 1.25（只乘一次，不可堆叠）
-                if (HasGeigerCounter(p)) seconds *= GeigerMultiplier;
+                if (p.Accessories.Any(item => item.Id == Items.ItemIds.GeigerCounter)) seconds *= GeigerMultiplier;
 
                 // 秒针虫（Hyberty 2026-11-22）：只要它活着，interval **减半**。
                 //   乘在盖革之后、夹下限之前 —— 两个加成互不覆盖，最毒的房间戴表 + 虫
@@ -179,6 +178,7 @@ namespace LostCompound.MapEnvironment.Environments
 
             lock (_gate)
             {
+                if (_stopped || _bossDefeated) return;
                 _player = p;
                 _hasGeigerCounter = HasGeigerCounter(p);
 
@@ -252,17 +252,32 @@ namespace LostCompound.MapEnvironment.Environments
         }
 
         /// <summary>第一次调用时起线程；已经起来就什么都不做。</summary>
-        private void EnsureThreadRunning(Player p)
+        private void EnsureThreadRunning()
         {
-            if (_running) return;
-
-            _running = true;
-            _clock = new Thread(ClockLoop)
+            lock (_gate)
             {
-                IsBackground = true,   // 进程退出时不被它拖住
-                Name = "RadioactiveClock",
-            };
-            _clock.Start();
+                if (_stopped || _bossDefeated || _clock != null) return;
+                _clock = new Thread(ClockLoop)
+                {
+                    IsBackground = true,
+                    Name = "RadioactiveClock",
+                };
+                _clock.Start();
+            }
+        }
+
+        public override void OnLeaveLayer()
+        {
+            Thread clock;
+            lock (_gate)
+            {
+                _stopped = true;
+                _player = null;
+                _intervalSeconds = 0;
+                _elapsedSeconds = 0;
+                clock = _clock;
+            }
+            clock?.Join();
         }
 
         /// <summary>把后台排队的播报画进信息框（主线程）。</summary>
@@ -284,16 +299,15 @@ namespace LostCompound.MapEnvironment.Environments
         {
             double sliceSeconds = PollIntervalMs / 1000.0;
 
-            while (_running)
+            while (true)
             {
                 Thread.Sleep(PollIntervalMs);
 
-                Player p;
-                double interval;
                 lock (_gate)
                 {
-                    p = _player;
-                    interval = _intervalSeconds;
+                    if (_stopped || _bossDefeated) return;
+                    Player p = _player;
+                    double interval = _intervalSeconds;
 
                     // 间隔 0 = 这个格子不辐射（例如还没进图 / 站到空地）
                     if (p == null || interval <= 0)
@@ -307,36 +321,21 @@ namespace LostCompound.MapEnvironment.Environments
                     // 攒够了：扣一次。用减法而不是清零，避免长时间卡顿后少算；
                     // 但这意味着如果主线程被挂住很久，会连扣好几次 —— 那是对的（辐射不等你）。
                     _elapsedSeconds -= interval;
+                    var (remainingHp, iodineUsesLeft, damaged) = p.ApplyRadiationDamage(DamagePerTick);
+                    if (iodineUsesLeft is int usesLeft)
+                    {
+                        string iodineInfo = usesLeft > 0 ? "碘片还能挡 " + usesLeft + " 次" : "碘片用完了";
+                        _pendingInfo.Enqueue("辐射：碘片挡下了一次（" + iodineInfo + "）");
+                    }
+                    else if (damaged)
+                    {
+                        _ticksTaken++;
+                        _pendingInfo.Enqueue(
+                            "辐射：你受到 " + DamagePerTick.ToString("F0") + " 点伤害（剩余 "
+                            + remainingHp.ToString("F1") + "）");
+                    }
                 }
-
-                double remainingHp = p.ApplyRadiationDamage(DamagePerTick);
-
-                // 碘片挡下时不累计次数、不报「受到伤害」，只报「挡下了」——
-                // 否则玩家会看到「受到 1 点伤害（剩余 100.0）」这种自相矛盾的播报。
-                if (p.RadiationBlocked)
-                {
-                    _pendingInfo.Enqueue("辐射：碘片挡下了一次（" + IodineLeftText(p) + "）");
-                    continue;
-                }
-
-                lock (_gate) _ticksTaken++;
-
-                _pendingInfo.Enqueue(
-                    "辐射：你受到 " + DamagePerTick.ToString("F0") + " 点伤害（剩余 "
-                    + remainingHp.ToString("F1") + "）");
             }
-        }
-
-        /// <summary>播报里那句「还剩几片碘片」。</summary>
-        private static string IodineLeftText(Player p)
-        {
-            int left = 0;
-            foreach (Items.Item item in p.Inventory)
-            {
-                if (item is Items.Consumables.IodineTablet tablet) left += tablet.Durability;
-            }
-
-            return left > 0 ? "碘片还能挡 " + left + " 次" : "碘片用完了";
         }
 
         // ─────────────────────────── Boss 死亡（§7.4）───────────────────────────

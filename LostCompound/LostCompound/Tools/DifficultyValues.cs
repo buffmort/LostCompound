@@ -22,6 +22,13 @@ namespace LostCompound.Tools
     /// </summary>
     public static class DifficultyValues
     {
+        // DESIGN 3.1-3.2: Hyberty.
+        public static double HybertyDuelHp => Difficulty.IsHard ? 400 : 320;
+        public static double HybertyDuelStr(double playerHpRatio) =>
+            Difficulty.IsHard ? 3.5 + 1.5 * playerHpRatio : 3.5;
+        public static double HybertyDamageCapBypassRatio => Difficulty.IsHard ? 0.10 : 0.20;
+        public static double HybertyLifeDrainRatio => Difficulty.IsHard ? 0.10 : 0.05;
+
         /// <summary>
         /// 伤害结算时的 DEF 减免系数（设计文档 §7.2：`RealDmg = Basic - 0.5（困难 1）× def`）。
         ///
@@ -76,7 +83,7 @@ namespace LostCompound.Tools
         /// <summary>
         /// 每回合水位**原地不动**的权重百分比（§5.2：普通 40%、困难 40%）。
         ///
-        /// ⚠️ 这一档两档相同，**不是**普通 50 —— 原文是「50%（困难 40%）涨 1，
+        /// ⚠️ 这一档两档相同，**不是**普通 50 —— 原文是「固定 3 点涨 1，
         /// 10%（困难 20%）涨 2，40% 不变」：涨 1 的份额从 50 让给了涨 2 的 10，
         /// 「不变」那一档始终是 40。（写成 50 的话三段会加起来 110%。）
         /// </summary>
@@ -136,43 +143,46 @@ namespace LostCompound.Tools
 
         // ==================== 道具 · 白磷(5)（§11） ====================
 
-        /// <summary>白磷 DOT 每回合伤害（§11：「DOT 30（困难 20）」）。</summary>
+        /// <summary>白磷 DOT 每回合伤害（§11：「DOT 4（困难 3）」）。</summary>
         public static int WhitePhosphorusDot =>
-            Difficulty.IsHard ? 20 : 30;
+            Difficulty.IsHard ? 3 : 4;
 
-        /// <summary>白磷 DOT 持续回合（§11：3 回合，两档相同）。</summary>
-        public const int WhitePhosphorusDotTurns = 3;
+        /// <summary>白磷 DOT 持续回合（§11：2 回合，两档相同）。</summary>
+        public const int WhitePhosphorusDotTurns = 2;
 
-        /// <summary>白磷对非主目标的溅射伤害（§11：「全体溅射 10（困难 7）」）。</summary>
+        public static int WhitePhosphorusHit => Difficulty.IsHard ? 10 : 12;
+
+        /// <summary>白磷对非主目标的溅射伤害（§11：「溅射 3（困难 2）」）。</summary>
         public static int WhitePhosphorusSplash =>
-            Difficulty.IsHard ? 7 : 10;
+            Difficulty.IsHard ? 2 : 3;
 
         // ==================== 道具 · 毒气弹(26)（§11） ====================
 
-        /// <summary>毒气弹 AOE 流血每回合伤害（§11：「25（困难 20）」）。</summary>
+        /// <summary>毒气弹 AOE 流血每回合伤害（§11：「两档均为 3」）。</summary>
         public static int GasBombBleedDamage =>
-            Difficulty.IsHard ? 20 : 25;
+            3;
 
-        /// <summary>毒气弹 AOE 流血持续回合（§11：「1（困难 2）回合」）。</summary>
+        public static int GasBombHit => Difficulty.IsHard ? 8 : 10;
+
+        /// <summary>毒气弹 AOE 流血持续回合（§11：「两档均为 2 回合」）。</summary>
         public static int GasBombBleedTurns =>
-            Difficulty.IsHard ? 2 : 1;
+            2;
 
-        /// <summary>毒气弹使用后的自伤（§11：「自伤 1（困难 2）」）。</summary>
+        /// <summary>毒气弹使用后的自伤（§11：「自伤 2（困难 3）」）。</summary>
         public static double GasBombSelfDamage =>
-            Difficulty.IsHard ? 2 : 1;
+            Difficulty.IsHard ? 3 : 2;
 
         // ==================== 道具 · 红磷(31)（§11） ====================
 
-        /// <summary>红磷挂给全体怪物的每回合伤害（§11：「流血 10（困难 7）」）。</summary>
+        /// <summary>红磷挂给全体怪物的每回合伤害（§11：「两档均为 3」）。</summary>
         public static int RedPhosphorusBleedDamage =>
-            Difficulty.IsHard ? 7 : 10;
+            3;
 
         /// <summary>红磷烟雾持续回合（§11：2 回合，两档相同）。</summary>
         public const int RedPhosphorusBleedTurns = 2;
 
         /// <summary>红磷给玩家加盾的概率（§11：「50%（困难 40%）」）。</summary>
-        public static double RedPhosphorusShieldChance =>
-            Difficulty.IsHard ? 0.40 : 0.50;
+        public const int RedPhosphorusShield = 3;
 
         // ==================== buff · 流血（§4 技能 6） ====================
 

@@ -84,6 +84,10 @@ namespace LostCompound.Save
                     {
                         data.Cleaned.Add(index);
                     }
+                    if (room.OreVeinConsumed)
+                    {
+                        data.ConsumedOreVeins.Add(index);
+                    }
                     // 全图只有一个 StartRoom，命中即记
                     if (room is StartRoom start && start.StartItemsGiven)
                     {

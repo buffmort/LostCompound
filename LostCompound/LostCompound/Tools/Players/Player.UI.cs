@@ -3,6 +3,7 @@ using LostCompound.MapEnvironment;
 using LostCompound.Rooms;
 using LostCompound.Items;
 using LostCompound.Monsters;
+using LostCompound.Monsters.Boss;
 using LostCompound.Maps;
 using LostCompound.UI;
 using LostCompound.Buffs;
@@ -653,6 +654,7 @@ namespace LostCompound.Tools.Players
             }
             finally
             {
+                env?.OnLeaveLayer();
                 // 与 RunMainLoop 同一顺序：先落标记，再还原输出
                 _screen = null;
                 screen.Uninstall();
@@ -683,6 +685,7 @@ namespace LostCompound.Tools.Players
             // 直接落在存档那一格：地图是刚用种子重建的空地图（没有任何 * 标记），
             // 所以不需要「先清标记再补一个」那套麻烦事。
             JoinMap(map, row, col);
+            if (CurrentRoom is CraftRoom station) station.RestoreStationRecipes(this);
 
             // 派生值按「基础值 + 当前环境」重算一次（CONVENTIONS 2.3 的重算制）
             RecomputeStats();
@@ -831,6 +834,12 @@ namespace LostCompound.Tools.Players
                     //   而战斗发生在这一轮的中段 —— 不判的话死后还会再画一屏
                     //   「可行动方向 + 4.退出 5.使用道具…」，让玩家对着菜单发呆。
                     if (!IsAlive) break;
+                    RemoveSpentIodine();
+
+                    if (Hyberty.CanUseWindowEnding && CurrentEnvironment?.Type == EnvType.RadioactiveArea)
+                    {
+                        Console.WriteLine("墙上刻着：带上镐子，窗框有裂缝。");
+                    }
 
                     ShowAvailableDirections();
 
@@ -857,26 +866,25 @@ namespace LostCompound.Tools.Players
                     // 可走方向已经由 ShowAvailableDirections 写进日志了，这里再写一遍只会每回合刷屏；
                     // 「4 退出」这个提示改由进入地图时的开场白说明（见 RunMainLoop 开头）。
 
-                    // 把「现在可以安全存档」的窗口打开，只包住这一次 ReadLine：
-                    // 此刻房间事件已结算完、没有进行中的战斗，是整局里唯一能完整恢复的状态。
-                    // 关窗口 / Ctrl+C 的钩子（ExitSaveHook）会来问这个标记。
+                    // 方向菜单前由主线程保存完整快照，退出钩子只读这份数据。
                     SaveSession.MarkSafe(true);
-                    string line = Console.ReadLine();
+                    string line;
+                    try
+                    {
+                        line = Console.ReadLine();
+                    }
+                    finally
+                    {
+                        SaveSession.MarkSafe(false);
+                    }
 
                     if (line == null)
                     {
-                        SaveSession.MarkSafe(false);
                         _inputClosed = true;
                         Console.WriteLine("游戏结束，感谢游玩！");
                         break;
                     }
 
-                    // ⚠️ 安全窗口一直开到**这一轮动作处理完**（用 finally 保证无论走哪条
-                    //    continue/break 分支都会关掉）。原先是在 ReadLine 之后立刻关，
-                    //    那样 5/6/7（改背包 / 配方 / 饰品栏）之后的改动**进不了快照** ——
-                    //    玩家按 × 退出时读档会回到"按之前"的状态，看起来像刚合成的道具丢了。
-                    //    包住整轮而不是只包 ReadLine，就等于「这一轮的任何改动都进快照」。
-                    try
                     {
                         if (!int.TryParse(line, out int direction))
                         {
@@ -964,15 +972,11 @@ namespace LostCompound.Tools.Players
                             justMoved = true;
                         }
                     }
-                    finally
-                    {
-                        // 动作做完 → 不再是安全点。下一轮 ReadLine 之前会重新打开。
-                        SaveSession.MarkSafe(false);
-                    }
                 }
             }
             finally
             {
+                tmg.LayerEnvironment?.OnLeaveLayer();
                 // 先把「当前对局」注销掉，再还原输出：
                 // 顺序反过来的话，Uninstall 期间若恰好触发退出钩子，会拿一局已结束的游戏去存档。
                 SaveSession.End();
@@ -1066,6 +1070,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private void AdvanceLayer(ref Room[][] map, ref IsaacMazeGenerator tmg, ref ConsoleScreen screen)
         {
+            tmg.LayerEnvironment?.OnLeaveLayer();
             GameProgress.EnterNextLayer();
 
             // 环境：默认**随机**；若这一层在「可自选」范围内（第十章第 1/3/5/7 次通关解锁，
@@ -1121,10 +1126,7 @@ namespace LostCompound.Tools.Players
 
             // 回血 70% 上限，不超过最大生命（Hyberty裁定）。
             // 报「实际回复量」而不是名义值：血满时会写出「你恢复了 140 点生命」但实际 +0。
-            double nominalHeal = BaseHp * NextLayerHealRatio;
-            double hpBefore = Hp;
-            Hp = Math.Min(BaseHp, Hp + nominalHeal);
-            double actualHeal = Hp - hpBefore;
+            double actualHeal = Heal(BaseHp * NextLayerHealRatio);
 
             // 存档会话里存的是「当前这一局的玩家 + 地图 + 生成器」，换图后必须重新登记，
             // 否则关窗口时钩子会拿着上一层的图去存档。

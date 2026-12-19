@@ -1,6 +1,7 @@
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
 using LostCompound.Monsters;
+using LostCompound.Monsters.Boss;
 using LostCompound.Buffs;
 
 using LostCompound.Tools.Players;
@@ -8,6 +9,14 @@ using LostCompound.Tools.Debug;
 
 namespace LostCompound.Tools
 {
+    internal enum BattleResult
+    {
+        Victory,
+        Escaped,
+        Defeat,
+        Interrupted,
+    }
+
     public static class Tools
     {
         /// <summary>额外回合那一步在清单里的名字（TurnPipeline 不预置它，因为它是玩法而非流程骨架）。</summary>
@@ -23,7 +32,10 @@ namespace LostCompound.Tools
          *   - 跳过检查统一走 TryConsumeSkipTurn()，避免各子类自己内联一份而漏写
          *     （LavaSlime 原先就漏了，导致热硫的 AddSkipTurn 对它无效）。
          */
-        public static void RunBattle(Player p, List<Monster> monsters, Environment env)
+        public static void RunBattle(Player p, List<Monster> monsters, Environment env) =>
+            RunBattleWithResult(p, monsters, env);
+
+        internal static BattleResult RunBattleWithResult(Player p, List<Monster> monsters, Environment env)
         {
             // ★ 跨战斗清理（Hyberty 2026-11-21）：上一场战斗的尾巴不能和新一场混在一起。
             //   日志区只有十几行，不清的话玩家会看到"上一场谁打了我"夹在"这一场开始"里。
@@ -43,6 +55,7 @@ namespace LostCompound.Tools
             // 所有怪物子类和所有调用点（含 BleedBuff），所以由战斗循环在开打前把
             // 「当前环境 → 怪物抗性」一次性写进怪物自身（见 LavaSlime._highTempImmunity 注释）。
             ApplyEnvironmentMonsterTraits(env, monsters);
+            Hyberty hyberty = monsters.OfType<Hyberty>().FirstOrDefault();
 
             // 战斗期间状态栏会显示血量/防御/护盾/攻击力；用 try/finally 保证异常退出也能恢复
             p.SetInBattle(true);
@@ -56,6 +69,7 @@ namespace LostCompound.Tools
             }
             try
             {
+                hyberty?.AnnounceEncounter(p);
                 // 意图编排者：整场战斗一个
                 MonsterIntents intents = new(monsters);
 
@@ -136,15 +150,22 @@ namespace LostCompound.Tools
                 p.SetInBattle(false);
             }
 
-            if (p.InputClosed)
+            if (!p.IsAlive)
             {
-                // EOF 收场：别报胜负 —— 这一场既没打赢也没打输，是输入没了
+                Console.WriteLine("你死了!");
+                return BattleResult.Defeat;
+            }
+
+            if (p.InputClosed || (monsters.Count > 0 && hyberty?.PlayerEscaped != true))
+            {
                 Console.WriteLine("输入已结束，战斗中止。");
+                return BattleResult.Interrupted;
             }
-            else
-            {
-                Console.WriteLine(p.IsAlive ? "战斗结束 你赢了!" : "你死了!");
-            }
+
+            if (hyberty?.PlayerEscaped == true) return BattleResult.Escaped;
+
+            Console.WriteLine("战斗结束 你赢了!");
+            return BattleResult.Victory;
         }
 
         /**
@@ -268,6 +289,7 @@ namespace LostCompound.Tools
 
             TimelineWindow.Write("     · 玩家行动");
             p.OnPlayerTurn(monsters, env?.Type ?? EnvType.None);
+            if (monsters.Any(monster => monster is Hyberty { PlayerEscaped: true })) return false;
             BattleDelay.Tick();      // 玩家这次行动之后停 100ms
             RemoveDeadMonsters(p, monsters);
 
@@ -325,6 +347,7 @@ namespace LostCompound.Tools
                 TimelineWindow.Write("     · " + m.Name + " 出手（意图：" + m.IntentText(p) + "）");
                 m.ResetShieldForTurn();   // 设计书要求「护盾每回合重置」的怪在这里清盾（默认恒等）
                 m.OnMonsterTurn(p);
+                m.MarkTurnTaken();
                 BattleDelay.Tick();      // 每只怪出手之后停一下
             }
 

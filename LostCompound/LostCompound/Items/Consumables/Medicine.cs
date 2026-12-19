@@ -61,8 +61,8 @@ namespace LostCompound.Items.Consumables
             Console.WriteLine("====你使用了药!====");
 
             // 先抬上限（同时抬 5 点当前血），再补 15 点当前血并夹到上限。
-            p.GrowBaseHp(MaxHpGain);
-            p.Hp = Math.Min(p.Hp + HealAmount, p.BaseHp);
+            if (Durability == UsesPerTablet) p.GrowBaseHp(MaxHpGain);
+            p.Heal(HealAmount);
             // ⚠️ 这里**不能**顺手刷新状态栏：Player.RefreshStatus() 是 private，
             //   而本项目没有「给道具用的公开刷新入口」。加一个 public 方法属于改 public API
             //   （CONVENTIONS 1.2「先问」），所以不做。
@@ -71,7 +71,7 @@ namespace LostCompound.Items.Consumables
             //   都会刷到新值，所以最多滞后一个动作，且下面这行日志已经把新血量打出来了。
 
             Durability -= 1;
-            Console.WriteLine("你服下了药：最大生命 +" + MaxHpGain + "，回复 " + HealAmount +
+            Console.WriteLine("你服下了药：最大生命 +" + (Durability == UsesPerTablet - 1 ? MaxHpGain : 0) + "，回复 " + HealAmount +
                               " 点血量（当前 " + p.Hp.ToString("F1") + "/" + p.BaseHp.ToString("F1") +
                               "，这颗药剩余 " + Durability + " 次）");
 

@@ -25,7 +25,7 @@ namespace LostCompound.MapEnvironment.Environments
         public override bool CanMineOre => true;
 
         /// <summary>硫酸在水淹洞穴腐蚀出的金属数量区间（含两端）。文档只写「开采金属矿」，未给数量，沿用 1-3。</summary>
-        private const int MinAcidMetal = 1;
+        private const int MinAcidMetal = 2;
         private const int MaxAcidMetal = 3;
 
         /// <summary>

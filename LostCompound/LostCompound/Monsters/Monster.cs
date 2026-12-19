@@ -41,7 +41,20 @@ namespace LostCompound.Monsters
 
         public int SkipTurn { get; set; }
 
-        public void AddSkipTurn(int count) => SkipTurn += count;
+        private bool _bossMustActBeforeNextSkip;
+
+        public void AddSkipTurn(int count)
+        {
+            if (Rank != MonsterRank.Boss)
+            {
+                SkipTurn += count;
+                return;
+            }
+
+            if (!_bossMustActBeforeNextSkip && count > 0) SkipTurn = 1;
+        }
+
+        internal void MarkTurnTaken() => _bossMustActBeforeNextSkip = false;
 
         // 从 Java 移植时枚举是引用类型，未赋值即为 null；C# 枚举是值类型，默认值是 0
         // （= Dragon），会改变掉落行为，所以这里用可空 MonsterType?。
@@ -465,6 +478,7 @@ namespace LostCompound.Monsters
         {
             if (SkipTurn <= 0) return false;
             SkipTurn--;
+            if (Rank == MonsterRank.Boss) _bossMustActBeforeNextSkip = true;
             Console.WriteLine(Name + " 被跳过回合！");
             return true;
         }

@@ -67,8 +67,11 @@ namespace LostCompound.Tools.Players
             IsDead = isDead;
 
             // 容器：先清空再整批塞回，不经过任何「合并 / 容量 / 播报」逻辑
-            Inventory.Clear();
-            Inventory.AddRange(inventory);
+            lock (_radiationGate)
+            {
+                Inventory.Clear();
+                Inventory.AddRange(inventory);
+            }
 
             Accessories.Clear();
             Accessories.AddRange(accessories);

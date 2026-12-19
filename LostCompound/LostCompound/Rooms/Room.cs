@@ -63,6 +63,15 @@ namespace LostCompound.Rooms
         /// </summary>
         public bool HasOreVein { get; set; }
 
+        internal bool OreVeinConsumed { get; private set; }
+
+        internal void ConsumeOreVein()
+        {
+            if (!HasOreVein) return;
+            HasOreVein = false;
+            OreVeinConsumed = true;
+        }
+
         // 便捷属性：原来需要枚举的地方（掉落表、怪物生成、环境相关结算等）用它取环境类型
         public EnvType EnvKind => Environment?.Type ?? EnvType.None;
 

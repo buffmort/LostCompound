@@ -36,7 +36,20 @@ namespace LostCompound.Rooms.Types
         public override void OnEnter(Player p)
         {
             Console.WriteLine("这里有一个合成台。");
+            RestoreStationRecipes(p);
 
+            if (_temporaryRecipes.Count == 0)
+            {
+                Console.WriteLine("（合成台上没有你还不会的配方。）");
+                return;
+            }
+
+            Console.WriteLine("合成台让你能做这些平时做不了的东西：" + string.Join("、", _temporaryRecipes.Select(r => r.Name)));
+            p.CraftWithStation();
+        }
+
+        internal void RestoreStationRecipes(Player p)
+        {
             // 先清掉上一轮可能残留的临时配方（例如存档读回来的半截状态）。
             // 不清的话反复进出会让同一个配方在列表里出现多份。
             RemoveTemporaryRecipes(p);
@@ -61,15 +74,6 @@ namespace LostCompound.Rooms.Types
                 p.Recipes.Add(recipe);
                 _temporaryRecipes.Add(recipe);
             }
-
-            if (_temporaryRecipes.Count == 0)
-            {
-                Console.WriteLine("（合成台上没有你还不会的配方。）");
-                return;
-            }
-
-            Console.WriteLine("合成台让你能做这些平时做不了的东西：" + string.Join("、", _temporaryRecipes.Select(r => r.Name)));
-            p.CraftWithStation();
         }
 
         public override void OnLeave(Player p)

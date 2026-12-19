@@ -45,6 +45,7 @@ namespace LostCompound.Maps
         /// 那时候已经拿不到构造参数了。
         /// </summary>
         private readonly Environment _env;
+        internal Environment LayerEnvironment => _env;
 
         /// <summary>
         /// 本局专用的随机源。**它是“种子 → 地形”这套存档方案的地基。**

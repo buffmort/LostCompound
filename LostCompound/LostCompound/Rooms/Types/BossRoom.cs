@@ -32,19 +32,19 @@ namespace LostCompound.Rooms.Types
                 // Boss 按**环境**选，而不是写死龙（Hyberty 2026-11-22：沙葬者是沙漠层专属 Boss）。
                 // 为什么放这里而不是 MobSpawner：Boss 是「这一层的主角」，与随机刷怪的池子不是一回事；
                 // 将来每张地图加专属 Boss，就在 CreateBoss 里加一条，别的地方都不用动。
-                List<Monster> monsters = new() { CreateBoss() };
-                monsters.AddRange(MobSpawner.SpawnExtras(EnvKind, currentLayer, p.FightCount));
+                Monster boss = CreateBoss(p);
+                List<Monster> monsters = [boss];
+                if (boss is not Hyberty)
+                {
+                    monsters.AddRange(MobSpawner.SpawnExtras(EnvKind, currentLayer, p.FightCount));
+                }
 
                 // 注意：类 Tools 与命名空间 LostCompound.Tools 同名，简单名 Tools 会被解析成
                 // 命名空间，因此这里必须写全限定名 LostCompound.Tools.Tools。
-                LostCompound.Tools.Tools.RunBattle(p, monsters, Environment);
-                IsCleaned = true;
-
-                // ── 打赢之后：要么通关，要么进下一层 ──
-                // 判据与战斗房一致：IsAlive（Hp > 0）且没 EOF —— 输掉 / 输入断了都不算赢。
-                // 输掉就算了：整局结束，RunMainLoop 的 finally 会走死亡那条路（删档 + 记死亡）。
-                if (p.IsAlive && !p.InputClosed)
+                BattleResult result = LostCompound.Tools.Tools.RunBattleWithResult(p, monsters, Environment);
+                if (result is BattleResult.Victory or BattleResult.Escaped)
                 {
+                    IsCleaned = true;
                     // Boss 死了 = 这一层的威胁解除。设计文档 §7.4 要求「击杀 Boss 后
                     // 删除 EnvRadioactive」—— 这里就是那个回调点。
                     //
@@ -56,7 +56,7 @@ namespace LostCompound.Rooms.Types
                     // 为什么环境要自己重写 OnBossDefeated 而不是这里直接清 buff：
                     //   只有放射性区域这一层有环境辐射 buff，别的环境什么都不做；
                     //   把「清哪个 buff」的知识留在环境里，BossRoom 不用认识未来的每一个环境状态。
-                    Environment?.OnBossDefeated(p);
+                    if (result == BattleResult.Victory) Environment?.OnBossDefeated(p);
 
                     if (GameProgress.Layer >= GameProgress.LastLayer)
                     {
@@ -93,12 +93,14 @@ namespace LostCompound.Rooms.Types
         /// 为什么默认是龙：龙是第 1 层（熔岩瀑布）的 Boss，也是其余所有还没配专属 Boss 的环境的兜底。
         ///   将来每张图加专属 Boss，在这里加一条 case 即可，别的地方不用动。
         /// </summary>
-        private Monster CreateBoss()
+        private Monster CreateBoss(Player player)
         {
             return EnvKind switch
             {
                 EnvType.Desert => new SandBurial(),
                 EnvType.FloodedCavern => new Tidecaller(),
+                EnvType.RadioactiveArea when GameProgress.Layer == GameProgress.LastLayer =>
+                    new Hyberty(player, Hyberty.CanUseWindowEnding),
                 _ => new Dragon(),
             };
         }

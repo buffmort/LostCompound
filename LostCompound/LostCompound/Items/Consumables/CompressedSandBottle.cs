@@ -62,7 +62,7 @@ namespace LostCompound.Items.Consumables
 
                 monster.AddSkipTurn(SkipTurns);
 
-                if (monster.Hp < threshold)
+                if (monster.Rank != MonsterRank.Boss && monster.Hp < threshold)
                 {
                     // 直接处死；收尸与掉落交给 Tools.RemoveDeadMonsters（统一通路）。
                     monster.Hp = 0;
@@ -71,8 +71,7 @@ namespace LostCompound.Items.Consumables
                 }
             }
 
-            Console.WriteLine("压缩沙尘爆开：全部敌人跳过 " + SkipTurns + " 回合，" +
-                              executed + " 只残血敌人被直接处死。");
+            Console.WriteLine("压缩沙尘爆开：" + executed + " 只残血敌人被直接处死。");
 
             Count -= 1;
         }

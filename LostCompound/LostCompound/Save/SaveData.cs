@@ -102,6 +102,9 @@ namespace LostCompound.Save
         /// </summary>
         public List<int> Visited { get; set; } = [];
 
+        /// <summary>已开采矿脉的格子编号，格式与 Visited 相同。</summary>
+        public List<int> ConsumedOreVeins { get; set; } = [];
+
         /// <summary>已搜刮 / 事件已触发的格子（同样是压平编号）。</summary>
         public List<int> Cleaned { get; set; } = [];
 
@@ -139,10 +142,13 @@ namespace LostCompound.Save
         //   读档时道具全丢）。所以初值必须与 `Player` 的默认值一致 —— 缺字段时退回到
         //   「一个刚出生的玩家」，而不是 0。改这些默认值时请同步 `Player` / `Player.Inventory` /
         //   `Player.Equipment` 里的字段初值。
-        public double Hp { get; set; } = 200;
+        //
+        //   2026-12-13 审计修正：这两个原本写的是 200（Player.BaseHp 早期确实曾是 200），
+        //   但 Player 早就改成 100 了 —— 于是缺字段的旧档一读进来就是满血 200/200。
+        public double Hp { get; set; } = 100;
         public double Shield { get; set; }
 
-        public double BaseHp { get; set; } = 200;
+        public double BaseHp { get; set; } = 100;
         public double BaseStr { get; set; } = 3.0;
         public double BaseAtk { get; set; } = 20;
         public double BaseDef { get; set; } = 5;

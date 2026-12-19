@@ -216,7 +216,7 @@ namespace LostCompound.Monsters.Boss
             {
                 if (p.Inventory[i].Id == ItemIds.Sand)
                 {
-                    p.Inventory.RemoveAt(i);
+                    p.RemoveInventoryItemAt(i);
                 }
             }
 

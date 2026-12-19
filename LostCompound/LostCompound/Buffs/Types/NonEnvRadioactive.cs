@@ -198,7 +198,17 @@ namespace LostCompound.Buffs
             //
             // 间隔仍取该来源自己的固定值（矿 5 / 罐 10）——
             // 「叠数量」叠的是**每次扣多少**，不是「扣得更勤」。
-            if (found.ContainsKey(item.Id)) return;
+            //
+            // ⚠️ 这里**不能**在已存在时直接 return（审计 2026-12-13 抓到）：
+            //    AddItem 通常会把同 Id 合并成一条 Count>1，那种情况下面按 Count 算就对了；
+            //    但背包里出现**多条同 Id**（不合并的材料、被拆开的堆叠、或一条在背包一条在饰品栏）时，
+            //    return 会把第二条整条丢掉 → 少算伤害，玩家看到「明明有两块矿却只掉 1 点」。
+            //    所以改成「已存在就把 Count 加上去」，两条路径得到同一个结果。
+            if (found.TryGetValue(item.Id, out Source source))
+            {
+                source.Damage += DamagePerItem(item) * item.Count;
+                return;
+            }
 
             switch (item.Id)
             {
@@ -207,7 +217,7 @@ namespace LostCompound.Buffs
                     {
                         ItemId = item.Id,
                         Interval = Items.Materials.RadioactiveOre.DamageInterval,
-                        Damage = Items.Materials.RadioactiveOre.DamagePerTick * item.Count,
+                        Damage = DamagePerItem(item) * item.Count,
                         TurnsLeft = Items.Materials.RadioactiveOre.DamageInterval,
                     };
                     break;
@@ -217,12 +227,20 @@ namespace LostCompound.Buffs
                     {
                         ItemId = item.Id,
                         Interval = Items.Equipment.RadioactiveMetalCan.DamageInterval,
-                        Damage = Items.Equipment.RadioactiveMetalCan.DamagePerTick * item.Count,
+                        Damage = DamagePerItem(item) * item.Count,
                         TurnsLeft = Items.Equipment.RadioactiveMetalCan.DamageInterval,
                     };
                     break;
             }
         }
+
+        /// <summary>一件该来源的道具每次扣多少血（普通难度）。不认识的道具返回 0。</summary>
+        private static int DamagePerItem(Item item) => item.Id switch
+        {
+            ItemIds.RadioactiveOre => Items.Materials.RadioactiveOre.DamagePerTick,
+            ItemIds.RadioactiveMetalCan => Items.Equipment.RadioactiveMetalCan.DamagePerTick,
+            _ => 0,
+        };
 
         /// <summary>
         /// 每大回合结算一次：每条账 +1，到点的按它自己的伤害扣血。

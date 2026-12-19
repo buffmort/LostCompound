@@ -318,6 +318,8 @@ namespace LostCompound.MapEnvironment
         /// </summary>
         public virtual void OnScreenRefresh(Player p) { }
 
+        public virtual void OnLeaveLayer() { }
+
         /// <summary>拼进玩家状态栏的一行环境状态。</summary>
         public abstract string DescribeStatus();
 
