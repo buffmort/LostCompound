@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using System.Runtime.InteropServices;
 using LostCompound.Save;
 using LostCompound.Tools;

@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 namespace LostCompound.Items
 {
     public abstract class Item(int id, string name, int maxStack, bool stackable, int count)

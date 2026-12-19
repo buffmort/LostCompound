@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using LostCompound.Items;
 using LostCompound.Monsters;   // GetDamageImmunity(Monster m)
 using LostCompound.Tools;   // Player：环境直接改玩家（见 Environment 类注释的「方案 A」）

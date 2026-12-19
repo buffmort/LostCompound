@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using LostCompound.Items.Capabilities;
 
 namespace LostCompound.Items.Consumables

@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.Items;
 using LostCompound.MapEnvironment;

@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using LostCompound.Items;
 using LostCompound.Items.Materials;
 using LostCompound.Tools;   // DifficultyValues：采沙数量按难度取

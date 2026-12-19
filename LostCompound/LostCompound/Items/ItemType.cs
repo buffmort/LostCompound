@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 namespace LostCompound.Items
 {
     // 成员名改为 PascalCase；原有成员的声明顺序保持不变，从而其整数值不变。

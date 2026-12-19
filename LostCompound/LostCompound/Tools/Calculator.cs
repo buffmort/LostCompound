@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 namespace LostCompound.Tools
 {
     public static class Calculator

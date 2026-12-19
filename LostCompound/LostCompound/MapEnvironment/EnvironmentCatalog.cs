@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using LostCompound.Tools;   // GameProgress.FinalLayer：最后一层是放射性区域
 
 namespace LostCompound.MapEnvironment

@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
 using LostCompound.Rooms;
@@ -124,7 +127,7 @@ namespace LostCompound.Tools.Players
             {
                 if (!firstShow)
                 {
-                    // 从面板回来：面板内容清掉，重新给一屏干净的战斗菜单
+                    // 关掉面板后，清掉里面的内容，再把战斗选项摆出来。
                     ClearLog();
                 }
                 firstShow = false;
@@ -163,175 +166,168 @@ namespace LostCompound.Tools.Players
             Console.WriteLine("133, 改层数   134, 切难度");
                 }
                 int option = ReadInt("请选择操作");
-            if (option == -1 && _inputClosed)
-            {
-                // 输入流已结束：本回合没法行动，直接放弃这次行动返回。
-                // 不落到下面的 default —— 那句「你输入的类型不正确！」是给手输错的玩家看的，
-                // EOF 不是玩家输错。战斗循环会在这一回合之后看到 InputClosed 并收场（见 Tools.RunBattle）。
-                return;
-            }
-            // ⚠️ 清屏**不在这里**做（Hyberty 2026-11-22）。
-            //   放在 switch 之前会把「请选择怪物攻击: 0.沙葬者」这类选目标提示一起擦掉，
-            //   玩家正在看着那行选，屏幕先空了一下才反应 —— 那不是我们要的节奏。
-            //   清屏由每个动作在**真正生效的那一刻**自己做（见 Player.Attack 的
-            //   `ClearLog(); target.TakeDamage(dmg);`，防御与采沙同理）。
-            switch (option)
-            {
-                case 1:
-                    Attack(monsters);
-                    turnConsumed = true;
-                    break;
-                case 2:
-                    // 原为 Block += 1（次数制，一次全免）；改为加 5 点护盾值。
-                    // 数值理由：这是玩家唯一稳定可控的「攒盾」手段，而玩家面对的单次
-                    // 最高伤害是龙的 10 点、双子技能的 5 点 —— 5 点盾大致等于「挡掉半刀」，
-                    // 一回合换半刀比旧机制「一回合换一整刀」弱得多，符合「旧机制太超模」的裁定。
-                    // 清屏放在真正生效这一刻，理由同 Player.Attack。
-                    ClearLog();
-                    AddShield(5);
-                    Console.WriteLine("你进行了防御!");
-                    turnConsumed = true;
-                    break;
-                case 3:
-                    // 只有真的用掉道具才算一次行动；只是翻了翻就退出的话回到菜单重选
-                    turnConsumed = OpenPanel("背包", () => OpenItems(monsters));
-                    break;
-                case 4:
-                    turnConsumed = OpenPanel("合成", () => CraftMenu());
-                    break;
-                case 5:
-                    turnConsumed = OpenPanel("饰品", () => OpenAccessoryMenu());
-                    break;
-                case 6 when CurrentEnvironment?.CanDigSand == true:
-                    // 采沙：一次行动换一堆沙子（DESIGN §5.3「花费 1 回合获得 5 沙子」）。
+                if (option == -1 && _inputClosed)
+                {
+                    // 输入流已结束：本回合没法行动，直接放弃这次行动返回。
+                    // 不落到下面的 default —— 那句「你输入的类型不正确！」是给手输错的玩家看的，
+                    // EOF 不是玩家输错。战斗循环会在这一回合之后看到 InputClosed 并收场（见 Tools.RunBattle）。
+                    return;
+                }
+                // 玩家选好了，先清掉刚才的菜单，再显示接下来要做的事。
+                ClearLog();
+                switch (option)
+                {
+                    case 1:
+                        Attack(monsters);
+                        turnConsumed = true;
+                        break;
+                    case 2:
+                        // 原为 Block += 1（次数制，一次全免）；改为加 5 点护盾值。
+                        // 数值理由：这是玩家唯一稳定可控的「攒盾」手段，而玩家面对的单次
+                        // 最高伤害是龙的 10 点、双子技能的 5 点 —— 5 点盾大致等于「挡掉半刀」，
+                        // 一回合换半刀比旧机制「一回合换一整刀」弱得多，符合「旧机制太超模」的裁定。
+                        AddShield(5);
+                        Console.WriteLine("你进行了防御!");
+                        turnConsumed = true;
+                        break;
+                    case 3:
+                        // 只有真的用掉道具才算一次行动；只是翻了翻就退出的话回到菜单重选
+                        turnConsumed = OpenPanel("背包", () => OpenItems(monsters));
+                        break;
+                    case 4:
+                        turnConsumed = OpenPanel("合成", () => CraftMenu());
+                        break;
+                    case 5:
+                        turnConsumed = OpenPanel("饰品", () => OpenAccessoryMenu());
+                        break;
+                    case 6 when CurrentEnvironment?.CanDigSand == true:
+                        // 采沙：一次行动换一堆沙子（DESIGN §5.3「花费 1 回合获得 5 沙子」）。
+                        //
+                        // 为什么**留在 switch 里**、不做成「环境自己提供一串动作」的通用槽位
+                        // （Hyberty 2026-11-22 的裁定）：
+                        //   菜单是靠**玩家输入固定数字**来选的，「6」这个编号就是协议的一部分。
+                        //   一旦改成环境返回动作列表、编号由列表动态分配，同一局里换个房间
+                        //   第 6 项就可能变成别的东西（甚至不存在）—— 玩家按的 6 到底指什么，
+                        //   取决于他站在哪，那才是真正的歧义。编号写死、环境只决定「这一项显不显示」，
+                        //   按 6 的含义在任何环境里都是同一个。
+                        //   用 when 守卫而不是在 case 里 if：不满足时这条 case 不匹配，
+                        //   与「乱输一个数字」走完全相同的 default 分支（不新增任何提示）。
+                        foreach (Item dug in CurrentEnvironment.DigSand())
+                        {
+                            AddItem(dug);
+                        }
+                        Console.WriteLine("你花了些力气，从沙丘里筛出一堆沙子。");
+                        // 采沙是「行动」不是「攻击」：它对怪物本身不造成伤害，
+                        // 但它会把遁在沙里的怪（沙虫）翻出来 —— 通用循环只喊一声，
+                        // 具体反应由怪物自己决定（见 Monster.OnSandDug）。
+                        foreach (Monster monster in monsters)
+                        {
+                            monster.OnSandDug();
+                        }
+                        turnConsumed = true;
+                        break;
+                    // 127 / 128 / 129 / 130 是调试指令，必须**先开开关**（255）才可用。
                     //
-                    // 为什么**留在 switch 里**、不做成「环境自己提供一串动作」的通用槽位
-                    // （Hyberty 2026-11-22 的裁定）：
-                    //   菜单是靠**玩家输入固定数字**来选的，「6」这个编号就是协议的一部分。
-                    //   一旦改成环境返回动作列表、编号由列表动态分配，同一局里换个房间
-                    //   第 6 项就可能变成别的东西（甚至不存在）—— 玩家按的 6 到底指什么，
-                    //   取决于他站在哪，那才是真正的歧义。编号写死、环境只决定「这一项显不显示」，
-                    //   按 6 的含义在任何环境里都是同一个。
-                    //   用 when 守卫而不是在 case 里 if：不满足时这条 case 不匹配，
-                    //   与「乱输一个数字」走完全相同的 default 分支（不新增任何提示）。
-                    // 清屏放在真正生效这一刻，理由同 Player.Attack。
-                    ClearLog();
-                    foreach (Item dug in CurrentEnvironment.DigSand())
-                    {
-                        AddItem(dug);
-                    }
-                    Console.WriteLine("你花了些力气，从沙丘里筛出一堆沙子。");
-                    // 采沙是「行动」不是「攻击」：它对怪物本身不造成伤害，
-                    // 但它会把遁在沙里的怪（沙虫）翻出来 —— 通用循环只喊一声，
-                    // 具体反应由怪物自己决定（见 Monster.OnSandDug）。
-                    foreach (Monster monster in monsters)
-                    {
-                        monster.OnSandDug();
-                    }
-                    turnConsumed = true;
-                    break;
-                // 127 / 128 / 129 / 130 是调试指令，必须**先开开关**（255）才可用。
-                //
-                // 为什么写成 case ... when 而不是在 case 里 if：
-                //   守卫不成立时这条 case 标签就不匹配，switch 会继续往下找，
-                //   最后落到 default —— 也就是和「乱输一个数字」走**完全相同**的分支
-                //   （同一句「你输入的类型不正确！ 已自动跳过回合」，同样不消耗额外的东西）。
-                //   刻意不为这种情况新增任何提示：否则玩家一乱按就能发现「这里藏着东西」，
-                //   而改造前它们是无条件生效的（127/128/129 一个守卫生效都没有）。
-                case 127 when DebugState.Enabled:
-                    // ⚠️ 时长必须传 Buff.Permanent（-1 这个哨兵），**不能传负数回合**：
-                    //   Buff 构造函数里是 `turns == Permanent ? Permanent : Math.Max(turns, 0)`，
-                    //   所以 -12 会被夹成 0 → IsExpired 立刻为真 → buff 挂上就被回合管线清掉。
-                    //   原先这里写的是 -12，超雄模式其实一直是「挂上即消失」（Hyberty反馈「buff 没了」）。
-                    //   SurvivesBattleEnd 仍然为 true：这个调试 buff 本来就是常驻的。
-                    AddBuff(new SuperMaleBuff(1, Buff.Permanent, true));
-                    // 报「当前 STR」而不是 BaseStr：这个 buff 走的是修正量通道（StrBonus +1000），
-                    // 并不改 BaseStr —— 原先那句「基础 STR 已设为 X」与事实不符。
-                    Console.WriteLine($"超雄模式：STR +1000（永久，跨战斗保留）。当前 STR {Str}");
-                    break;
-                case 128 when DebugState.Enabled:
-                    UnlockAllRecipes();
-                    break;
-                case 129 when DebugState.Enabled:
-                    // 定量发放任意道具（ID → 名称 → 数量）。
-                    // 复用 DebugMenu 的那张 ItemFactory 表，不在这里再抄一份 ID 列表。
-                    DebugMenu.GiveItems(this);
-                    break;
-                case 130 when DebugState.Enabled:
-                    // 战斗内挂任意 buff（ID → 效果量 → 剩余回合）。
-                    // 与 129 同一结构：清单、选择、容错全在 DebugMenu 里，这里只转发一行，
-                    // 免得「主菜单能挂、战斗中不能挂」两套逻辑各写一遍（CONVENTIONS 2.5）。
-                    DebugMenu.AddBuffTo(this);
-                    break;
-                case 132 when DebugState.Enabled:
-                    // 行为计数（1 = 一回合一次行动，2 = 城市双动）。
-                    // 做成指令而不是只留一个属性：没有入口的机制没法验，
-                    // 「计数 2 时额外回合还能不能叠加」这种问题只能靠实机打一遍。
-                    Console.WriteLine("行为计数改为几次？(1-3)");
-                    int actions = ReadInt("输入次数(回车取消)");
-                    if (actions >= 1 && actions <= 3)
-                    {
-                        ActionCount = actions;
-                        // 注意是**下一回合**起：本回合的次数已在「玩家行动」那一步开始时读走了，
-                        // 这里改的是下一次进来时读到的值。
-                        Console.WriteLine("行为计数 = " + ActionCount + "（下一回合起生效）");
-                    }
-                    else
-                    {
-                        Console.WriteLine("已取消，行为计数仍是 " + ActionCount + "。");
-                    }
-                    break;
-                case 133 when DebugState.Enabled:
-                    // 层数现在是每局随机的（普通 10-12 / 困难 7-11），光靠打是测不到
-                    // 「第 11 层会长到多大」「第 12 层还是不是放射地」这些事的。
-                    //
-                    // 注意它**只改 GameProgress.Layer**，不重建地图 —— 地图是建图时按层数
-                    // 定型的。要真正跳到那一层看，得配合主循环的换层流程；
-                    // 这里给的是「下一个换层动作从第 N 层开始」。
-                    Console.WriteLine("当前：第 " + GameProgress.Layer + " / " + GameProgress.LastLayer + " 层"
-                        + "（" + Difficulty.NameOf(Difficulty.Current) + "）");
-                    Console.WriteLine("跳到第几层？");
-                    int wantLayer = ReadInt("(回车取消)");
-                    if (wantLayer >= GameProgress.FirstLayer && wantLayer <= GameProgress.LastLayer)
-                    {
-                        GameProgress.SetLayerForDebug(wantLayer);
-                        PlayerRow = 0;
-                        PlayerCol = 0;
-                        Console.WriteLine("层数已设为 " + GameProgress.Layer + "。");
-                    }
-                    else if (wantLayer != -1)
-                    {
-                        Console.WriteLine("只能填 " + GameProgress.FirstLayer + "-" + GameProgress.LastLayer + "。");
-                    }
-                    break;
-                case 134 when DebugState.Enabled:
-                    // 难度：现在只有普通/困难两个真档（fatal 只占位）。
-                    // 切完之后**要重新开一局才看得出区别** —— 环境秒数、矿脉数都是建图时定的。
-                    Console.WriteLine("当前难度：" + Difficulty.NameOf(Difficulty.Current));
-                    Console.WriteLine("1. 普通   2. 困难");
-                    int wantDiff = ReadInt("(回车取消)");
-                    if (wantDiff == 1 || wantDiff == 2)
-                    {
-                        Difficulty.SetForDebug(wantDiff == 2 ? GameDifficulty.Hard : GameDifficulty.Normal);
-                        Console.WriteLine("难度 = " + Difficulty.NameOf(Difficulty.Current) + "（重开一局才看得完整）。");
-                    }
-                    else if (wantDiff != -1)
-                    {
-                        Console.WriteLine("已取消。");
-                    }
-                    break;
-                case 255:
-                    // 255 只负责开开关（并打印提示）—— 现在它真的有意义了：
-                    // 127/128/129/130 与主菜单的调试项都读同一个 DebugState。
-                    DebugState.Enable();
-                    Console.WriteLine("你已进入debug模式!");
-                    break;
-                default:
-                    // 乱输仍然当作"放弃这次行动"（保持改造前的行为，不因为面板可取消而变成无限重问）
-                    Console.WriteLine("你输入的类型不正确！ 已自动跳过回合");
-                    turnConsumed = true;
-                    break;
-            }
+                    // 为什么写成 case ... when 而不是在 case 里 if：
+                    //   守卫不成立时这条 case 标签就不匹配，switch 会继续往下找，
+                    //   最后落到 default —— 也就是和「乱输一个数字」走**完全相同**的分支
+                    //   （同一句「你输入的类型不正确！ 已自动跳过回合」，同样不消耗额外的东西）。
+                    //   刻意不为这种情况新增任何提示：否则玩家一乱按就能发现「这里藏着东西」，
+                    //   而改造前它们是无条件生效的（127/128/129 一个守卫生效都没有）。
+                    case 127 when DebugState.Enabled:
+                        // ⚠️ 时长必须传 Buff.Permanent（-1 这个哨兵），**不能传负数回合**：
+                        //   Buff 构造函数里是 `turns == Permanent ? Permanent : Math.Max(turns, 0)`，
+                        //   所以 -12 会被夹成 0 → IsExpired 立刻为真 → buff 挂上就被回合管线清掉。
+                        //   原先这里写的是 -12，超雄模式其实一直是「挂上即消失」（Hyberty反馈「buff 没了」）。
+                        //   SurvivesBattleEnd 仍然为 true：这个调试 buff 本来就是常驻的。
+                        AddBuff(new SuperMaleBuff(1, Buff.Permanent, true));
+                        // 报「当前 STR」而不是 BaseStr：这个 buff 走的是修正量通道（StrBonus +1000），
+                        // 并不改 BaseStr —— 原先那句「基础 STR 已设为 X」与事实不符。
+                        Console.WriteLine($"超雄模式：STR +1000（永久，跨战斗保留）。当前 STR {Str}");
+                        break;
+                    case 128 when DebugState.Enabled:
+                        UnlockAllRecipes();
+                        break;
+                    case 129 when DebugState.Enabled:
+                        // 定量发放任意道具（ID → 名称 → 数量）。
+                        // 复用 DebugMenu 的那张 ItemFactory 表，不在这里再抄一份 ID 列表。
+                        DebugMenu.GiveItems(this);
+                        break;
+                    case 130 when DebugState.Enabled:
+                        // 战斗内挂任意 buff（ID → 效果量 → 剩余回合）。
+                        // 与 129 同一结构：清单、选择、容错全在 DebugMenu 里，这里只转发一行，
+                        // 免得「主菜单能挂、战斗中不能挂」两套逻辑各写一遍（CONVENTIONS 2.5）。
+                        DebugMenu.AddBuffTo(this);
+                        break;
+                    case 132 when DebugState.Enabled:
+                        // 行为计数（1 = 一回合一次行动，2 = 城市双动）。
+                        // 做成指令而不是只留一个属性：没有入口的机制没法验，
+                        // 「计数 2 时额外回合还能不能叠加」这种问题只能靠实机打一遍。
+                        Console.WriteLine("行为计数改为几次？(1-3)");
+                        int actions = ReadInt("输入次数(回车取消)");
+                        if (actions >= 1 && actions <= 3)
+                        {
+                            ActionCount = actions;
+                            // 注意是**下一回合**起：本回合的次数已在「玩家行动」那一步开始时读走了，
+                            // 这里改的是下一次进来时读到的值。
+                            Console.WriteLine("行为计数 = " + ActionCount + "（下一回合起生效）");
+                        }
+                        else
+                        {
+                            Console.WriteLine("已取消，行为计数仍是 " + ActionCount + "。");
+                        }
+                        break;
+                    case 133 when DebugState.Enabled:
+                        // 层数现在是每局随机的（普通 10-12 / 困难 7-11），光靠打是测不到
+                        // 「第 11 层会长到多大」「第 12 层还是不是放射地」这些事的。
+                        //
+                        // 注意它**只改 GameProgress.Layer**，不重建地图 —— 地图是建图时按层数
+                        // 定型的。要真正跳到那一层看，得配合主循环的换层流程；
+                        // 这里给的是「下一个换层动作从第 N 层开始」。
+                        Console.WriteLine("当前：第 " + GameProgress.Layer + " / " + GameProgress.LastLayer + " 层"
+                            + "（" + Difficulty.NameOf(Difficulty.Current) + "）");
+                        Console.WriteLine("跳到第几层？");
+                        int wantLayer = ReadInt("(回车取消)");
+                        if (wantLayer >= GameProgress.FirstLayer && wantLayer <= GameProgress.LastLayer)
+                        {
+                            GameProgress.SetLayerForDebug(wantLayer);
+                            PlayerRow = 0;
+                            PlayerCol = 0;
+                            Console.WriteLine("层数已设为 " + GameProgress.Layer + "。");
+                        }
+                        else if (wantLayer != -1)
+                        {
+                            Console.WriteLine("只能填 " + GameProgress.FirstLayer + "-" + GameProgress.LastLayer + "。");
+                        }
+                        break;
+                    case 134 when DebugState.Enabled:
+                        // 难度：现在只有普通/困难两个真档（fatal 只占位）。
+                        // 切完之后**要重新开一局才看得出区别** —— 环境秒数、矿脉数都是建图时定的。
+                        Console.WriteLine("当前难度：" + Difficulty.NameOf(Difficulty.Current));
+                        Console.WriteLine("1. 普通   2. 困难");
+                        int wantDiff = ReadInt("(回车取消)");
+                        if (wantDiff == 1 || wantDiff == 2)
+                        {
+                            Difficulty.SetForDebug(wantDiff == 2 ? GameDifficulty.Hard : GameDifficulty.Normal);
+                            Console.WriteLine("难度 = " + Difficulty.NameOf(Difficulty.Current) + "（重开一局才看得完整）。");
+                        }
+                        else if (wantDiff != -1)
+                        {
+                            Console.WriteLine("已取消。");
+                        }
+                        break;
+                    case 255:
+                        // 255 只负责开开关（并打印提示）—— 现在它真的有意义了：
+                        // 127/128/129/130 与主菜单的调试项都读同一个 DebugState。
+                        DebugState.Enable();
+                        Console.WriteLine("你已进入debug模式!");
+                        break;
+                    default:
+                        // 乱输仍然当作"放弃这次行动"（保持改造前的行为，不因为面板可取消而变成无限重问）
+                        Console.WriteLine("你输入的类型不正确！ 已自动跳过回合");
+                        turnConsumed = true;
+                        break;
+                }
             }   // while (!turnConsumed)
         }
 
@@ -511,7 +507,7 @@ namespace LostCompound.Tools.Players
         /// 三者的三条规矩必须完全一致，否则迟早有一条走样：
         ///   ① 打开时把日志框标题换成面板名（玩家知道自己进了哪个界面）；
         ///   ② 返回 true = 真的做了事（消耗行动），false = 只是看了看（回到菜单重选）；
-        ///   ③ 没消耗行动时，标题自动恢复成战斗菜单。
+        ///   ③ 面板关闭后恢复战斗标题。
         ///
         /// 抽出来之后，加第四个面板只要 `OpenPanel("新面板", () => XxxMenu())` 一行。
         /// </summary>
@@ -519,7 +515,7 @@ namespace LostCompound.Tools.Players
         {
             SetLogTitle(title);
             bool consumed = panel();
-            if (!consumed) SetLogTitle(BattleMenuTitle);
+            SetLogTitle(BattleMenuTitle);
             return consumed;
         }
 
@@ -739,11 +735,6 @@ namespace LostCompound.Tools.Players
                     // ---- 1. 地图 + 状态（分区绘制，不会影响日志区）----
                     DrawScreen(screen, map, tmg);
 
-                    // ★ 每一屏提示之前清一次日志（Hyberty 2026-11-21）。
-                    //   清在这里而不是"清在菜单之前"：因为「你移动到了新房间」→ 房间事件 →
-                    //   可选方向 → 菜单是**同一屏**的内容，中间任何一处清屏都会把前面那段擦掉。
-                    //   清在循环开头，这一屏从头写、上一屏整段丢 —— 屏幕上永远只有当前这一屏。
-                    ClearLog();
                     // 标题说明当前界面；**高温这类整屏不变的机制也拼在这里**（Hyberty 2026-11-21）——
                     // 它不会随清屏消失，玩家随时能看见"这房间不一样"。
                     SetLogTitle(map[PlayerRow][PlayerCol]?.IsHot == true ? "探索【高温】" : "探索");
@@ -821,6 +812,7 @@ namespace LostCompound.Tools.Players
                             Console.WriteLine("输 -1 离开这一层。");
                         }
 
+                        ClearLog();
                         AdvanceLayer(ref map, ref tmg, ref screen);
                         pendingEnter = true;    // 新层的起点房也要走一次 OnEnter（每层都有一次开局选道具）
                         continue;               // 立刻回到循环顶部重画新图
@@ -886,6 +878,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     {
+                        ClearLog();
                         if (!int.TryParse(line, out int direction))
                         {
                             Console.WriteLine("输入无效，请输入数字。");

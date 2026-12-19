@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;

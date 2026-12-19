@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using LostCompound.Items;
 using LostCompound.Items.Capabilities;
 using LostCompound.Tools;
@@ -114,11 +117,13 @@ namespace LostCompound.Tools.Players
                 if (_inputClosed) return crafted;
                 if (choice == 1)
                 {
+                    ClearLog();
                     ShowRecipeBook();
                     continue;
                 }
                 if (choice == 2)
                 {
+                    ClearLog();
                     CraftOne();
                     crafted = true;   // 只要进过一次合成就算用掉了行动（成功后可以继续合）
                     continue;         // 合完回到菜单 —— 可以连续合
@@ -177,8 +182,9 @@ namespace LostCompound.Tools.Players
                 return false;
             }
 
+            ClearLog();
             PayCraftCost();
-            CraftAndSettle(Recipes.Count > 0 ? available[selected] : available[selected]);
+            CraftAndSettle(available[selected]);
             return true;
         }
 
@@ -236,11 +242,13 @@ namespace LostCompound.Tools.Players
                 if (key2 == MenuBack.ToString()) return MenuBack;
                 if (key2 == "n")
                 {
+                    ClearLog();
                     page = page % pages + 1;
                     continue;
                 }
                 if (key2 == "p")
                 {
+                    ClearLog();
                     page = (page - 2 + pages) % pages + 1;
                     continue;
                 }

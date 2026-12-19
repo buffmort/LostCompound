@@ -1,3 +1,6 @@
+// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
 using LostCompound.Monsters;
@@ -319,9 +322,7 @@ namespace LostCompound.Tools
         /// <summary>怪物逐个出手（跳过检查也在这里，每只怪一次）。</summary>
         private static bool RunMonsterTurns(Player p, List<Monster> monsters)
         {
-            // 这里**不清屏**：清屏发生在玩家回合里，每个 case 动手之前（见 Player.OnPlayerTurn）。
-            // 顺序是「玩家输入选择 → 清屏 → 该 case 的输出 → 怪物操作 → 玩家回合」，
-            // 所以到这一步时日志里只有玩家自己刚才那一下，怪物写的会一路留到下一个菜单。
+            // 玩家动完就轮到怪物。接着写在下面，等玩家看到结果、选好下一步再清。
             foreach (Monster m in monsters)
             {
                 if (!p.IsAlive) break;

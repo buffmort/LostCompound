@@ -1,4 +1,7 @@
-﻿// 与 Tools.cs 同样的别名：不加这行时 Environment 会同时命中
+﻿// 作者：Hyberty
+// 联系方式：3455714242@qq.com
+
+// 与 Tools.cs 同样的别名：不加这行时 Environment 会同时命中
 // System.Environment（隐式 using）与 LostCompound.MapEnvironment.Environment，产生 CS0104。
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
