@@ -324,7 +324,7 @@ namespace LostCompound.Tools.Players
                         break;
                     default:
                         // 乱输仍然当作"放弃这次行动"（保持改造前的行为，不因为面板可取消而变成无限重问）
-                        Console.WriteLine("你输入的类型不正确！ 已自动跳过回合");
+                        Console.WriteLine("输入无效，跳过这次行动。");
                         turnConsumed = true;
                         break;
                 }
@@ -548,6 +548,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public void SetInBattle(bool v)
         {
+            ResetRhythm();
             _inBattle = v;
             if (v)
             {
@@ -662,6 +663,17 @@ namespace LostCompound.Tools.Players
             // 第十章「进度解锁」：按累计通关次数补背包容量 / 自带玻璃罐 / 初始 DEF·HP / 配方 1。
             // 只在新开局套用 —— 读档走 ContinueGame，那些加成已经在存档的 BaseXxx 里了。
             ProgressUnlocks.ApplyToNewRun(this);
+            if (Profile.Current.PendingHybertyDrops > 0)
+            {
+                AddItem(new HybertyDrop(Profile.Current.PendingHybertyDrops));
+                Profile.Current.PendingHybertyDrops = 0;
+            }
+            if (Profile.Current.PendingNullItems > 0)
+            {
+                AddItem(new NullItem(Profile.Current.PendingNullItems));
+                Profile.Current.PendingNullItems = 0;
+            }
+            Profile.Save();
 
             JoinMap(map);
             RunMainLoop(map, tmg, pendingEnter: true, unlockRecipes: true);
@@ -746,6 +758,24 @@ namespace LostCompound.Tools.Players
                     }
 
                     // ---- 2. 房间事件（宝箱、战斗等）----
+                    if (CurrentRoom is StartRoom &&
+                        CurrentEnvironment is LostCompound.MapEnvironment.Environments.Mine { EntryOfferResolved: false } mine)
+                    {
+                        int choice = ReadInt($"井口有把镐子。1. 用当前生命的 {DifficultyValues.MineEntryHpRatio:P0} 交换  0. 离开");
+                        if (!_inputClosed)
+                        {
+                            if (choice == 1 && Inventory.Count < InventoryCapacity)
+                            {
+                                Hp -= Hp * DifficultyValues.MineEntryHpRatio;
+                                AddItem(new Pickaxe(1));
+                                mine.EntryOfferResolved = true;
+                            }
+                            else if (choice == 1)
+                                Console.WriteLine("背包满了。腾个位置再来换吧。");
+                            else
+                                mine.EntryOfferResolved = true;
+                        }
+                    }
                     if (pendingEnter)
                     {
                         pendingEnter = false;
@@ -754,6 +784,7 @@ namespace LostCompound.Tools.Players
                         //   见本循环开头的 SetLogTitle。）
                         // 经 131 传送到空地时这里没有房间，没有事件可触发（星号仍在地图上）。
                         map[PlayerRow][PlayerCol]?.OnEnter(this);
+                        OfferFloodedCavernSulphur();
 
                         // 换层后的那一次存档：等起点房的 OnEnter（开局三选一）走完再存，
                         // 否则会存下「本层开局道具还没发」的状态（见 _saveAfterEnter 的注释）。
@@ -769,6 +800,17 @@ namespace LostCompound.Tools.Players
                     // 而不是先画一遍旧图再画新图（会闪一下，而且旧图的房间不该再触发事件）。
                     if (GameCleared)
                     {
+                        if (Difficulty.Current == GameDifficulty.Fatal && !Difficulty.FatalSecondStage)
+                        {
+                            GameCleared = false;
+                            Console.WriteLine("Hyberty：这才是第一轮。现在进入困难阶段。输入 -1 继续。");
+                            string answer = TerminalPlay.ReadLine();
+                            while (answer != null && answer.Trim() != "-1") answer = TerminalPlay.ReadLine();
+                            Difficulty.EnterFatalSecondStage();
+                            AdvanceLayer(ref map, ref tmg, ref screen, restart: true);
+                            pendingEnter = true;
+                            continue;
+                        }
                         break;      // 通关：退出循环，收尾在 finally 之后处理
                     }
                     if (NextLayerRequested)
@@ -827,6 +869,7 @@ namespace LostCompound.Tools.Players
                     //   「可行动方向 + 4.退出 5.使用道具…」，让玩家对着菜单发呆。
                     if (!IsAlive) break;
                     RemoveSpentIodine();
+                    OfferFloodedCavernSulphur();
 
                     if (Hyberty.CanUseWindowEnding && CurrentEnvironment?.Type == EnvType.RadioactiveArea)
                     {
@@ -1002,6 +1045,10 @@ namespace LostCompound.Tools.Players
                 // 通关与死亡同样「这一局结束」，所以也删档 —— 区别只是记的是通关次数。
                 SaveFile.Delete();
                 Profile.AddClear();
+                if (Difficulty.Current == GameDifficulty.Hard) Profile.Current.HardCleared = true;
+                if (Difficulty.Current == GameDifficulty.Fatal) Profile.Current.FatalCleared = true;
+                Profile.Current.PendingHybertyDrops += HybertyRewardCount;
+                if (Difficulty.Current == GameDifficulty.Fatal) Profile.Current.PendingNullItems++;
                 Profile.Save();
                 Console.WriteLine("你通关了！这是第 " + Profile.Clears + " 次通关。");
             }
@@ -1018,13 +1065,12 @@ namespace LostCompound.Tools.Players
             int layer, IReadOnlyList<(string Name, EnvType Type)> catalog)
         {
             Console.WriteLine();
-            Console.WriteLine("------------ 选择第 " + layer + " 层的环境 ------------");
+            Console.WriteLine("选择第 " + layer + " 层的环境");
             for (int i = 0; i < catalog.Count; i++)
             {
                 Console.WriteLine("  " + (i + 1) + ". " + catalog[i].Name);
             }
             Console.WriteLine("  0. 随机");
-            Console.WriteLine("------------------------------------------");
 
             while (true)
             {
@@ -1061,10 +1107,11 @@ namespace LostCompound.Tools.Players
         ///   ① 先 <see cref="GameProgress.EnterNextLayer"/>（层数 +1），
         ///      ② 再用 <see cref="GameProgress.LayerSeed"/> 取新种子 —— 反了就会拿上一层的种子建新图。
         /// </summary>
-        private void AdvanceLayer(ref Room[][] map, ref IsaacMazeGenerator tmg, ref ConsoleScreen screen)
+        private void AdvanceLayer(ref Room[][] map, ref IsaacMazeGenerator tmg, ref ConsoleScreen screen, bool restart = false)
         {
             tmg.LayerEnvironment?.OnLeaveLayer();
-            GameProgress.EnterNextLayer();
+            if (restart) GameProgress.StartRun(Random.Shared.NextInt64(), GameProgress.RollLastLayer(GameDifficulty.Hard));
+            else GameProgress.EnterNextLayer();
 
             // 环境：默认**随机**；若这一层在「可自选」范围内（第十章第 1/3/5/7 次通关解锁，
             // 见 ProgressUnlocks.CanSelfSelectLayer），则让玩家自己挑 —— 菜单里 0 = 仍然随机。

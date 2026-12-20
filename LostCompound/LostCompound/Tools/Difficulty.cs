@@ -50,10 +50,19 @@ namespace LostCompound.Tools
         public static GameDifficulty Current { get; private set; } = GameDifficulty.Normal;
 
         /// <summary>是不是困难或更高（以后 fatal 也算「难」的那一档）。</summary>
-        public static bool IsHard => Current >= GameDifficulty.Hard;
+        public static bool FatalSecondStage { get; private set; }
+        public static bool IsHard => Current == GameDifficulty.Hard || (Current == GameDifficulty.Fatal && FatalSecondStage);
+        public static void EnterFatalSecondStage() => FatalSecondStage = true;
+        internal static void RestoreFatalStage(bool secondStage) => FatalSecondStage = Current == GameDifficulty.Fatal && secondStage;
+        public static double FatalMonsterDamageMultiplier => Current == GameDifficulty.Fatal && FatalSecondStage
+            ? (GameProgress.Layer == GameProgress.LastLayer ? 1.5 : 1.3) : 1.0;
 
         /// <summary>开新局时定难度。</summary>
-        public static void StartRun(GameDifficulty difficulty) => Current = difficulty;
+        public static void StartRun(GameDifficulty difficulty)
+        {
+            Current = difficulty;
+            FatalSecondStage = false;
+        }
 
         /// <summary>读档时照抄存档里的难度（不认识的值退回普通，不崩）。</summary>
         public static void Restore(GameDifficulty difficulty)
@@ -62,7 +71,7 @@ namespace LostCompound.Tools
         }
 
         /// <summary>回到默认（探针 / 测试用）。</summary>
-        public static void Reset() => Current = GameDifficulty.Normal;
+        public static void Reset() => StartRun(GameDifficulty.Normal);
 
         /// <summary>
         /// 切换难度（主菜单的「难度」那一行调这个）。

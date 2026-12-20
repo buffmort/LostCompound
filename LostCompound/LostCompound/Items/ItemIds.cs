@@ -80,6 +80,26 @@ namespace LostCompound.Items
 
         /// <summary>药（+5 最大生命 +15 血，可用 3 次）</summary>
         public const int Medicine = 20;
+        public const int Coffee = 30;
+        public const int UniversalMedicine = 16;
+        public const int GoldenMedicine = 32;
+        public const int DivisionOperator = 35;
+        public const int ReverseMedicine = 36;
+        public const int GodPotion = 42;
+        public const int RadiationSword = 23;
+        public const int HybertyVariable = 33;
+        public const int RhythmString = 34;
+        public const int NuclearBattery = 13;
+        public const int ElectronCloud = 43;
+        public const int UnfinishedScaleArmor = 46;
+        public const int ScaleArmor = 47;
+        public const int ChainLink = 48;
+        public const int ChainArmor = 49;
+        public const int HybertyDrop = 37;
+        public const int VariableI = 38;
+        public const int Dice = 39;
+        public const int LoopPump = 40;
+        public const int NullItem = -1;
 
         /// <summary>放射金属罐</summary>
         public const int RadioactiveMetalCan = 18;

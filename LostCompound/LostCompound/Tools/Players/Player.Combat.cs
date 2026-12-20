@@ -121,7 +121,9 @@ namespace LostCompound.Tools.Players
         /// <returns>实际扣掉的血量。</returns>
         public double TakeMechanicDamage(double dmg)
         {
+            if (InMonsterTurn) dmg *= Difficulty.FatalMonsterDamageMultiplier;
             if (dmg <= 0) return 0;
+            if (NuclearImmunityTurns > 0) return 0;
 
             // ⚠️ 扣血必须进同一把锁（与 ApplyRadiationDamage 共用 _radiationGate）。
             //    `Hp = Math.Max(0, Hp - dmg)` 是读-改-写，不是原子操作：
@@ -130,6 +132,7 @@ namespace LostCompound.Tools.Players
             lock (_radiationGate)
             {
                 Hp = Math.Max(0, Hp - dmg);
+                if (Hp <= 0) TryNuclearDeathSave();
             }
 
             Console.WriteLine("你受到{0:F1}点伤害!", dmg);
@@ -161,6 +164,7 @@ namespace LostCompound.Tools.Players
             lock (_radiationGate)
             {
                 if (Hp <= 0) return (Hp, null, false);
+                if (NuclearImmunityTurns > 0) return (Hp, null, false);
 
                 // 碘片免疫：吃掉一次耐久，这次就不扣了。
                 if (TryBlockRadiation())
@@ -170,6 +174,7 @@ namespace LostCompound.Tools.Players
                 }
 
                 Hp = Math.Max(0, Hp - amount);
+                if (Hp <= 0) TryNuclearDeathSave();
                 return (Hp, null, true);
             }
         }
@@ -229,6 +234,8 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private double ApplyIncomingDamage(double dmg, bool ignoreDefenseAndShield)
         {
+            if (InMonsterTurn) dmg *= Difficulty.FatalMonsterDamageMultiplier;
+            if (NuclearImmunityTurns > 0) return 0;
             // 进门前先记下盾的厚度：后面扣盾时才能算出「护盾到底挡了多少」，
             // 用于日志明细（Hyberty 2026-11-21 的信息化简：伤害要能看出明细）。
             double shieldAtEntry = Shield;
@@ -248,7 +255,7 @@ namespace LostCompound.Tools.Players
             //   再 ×0.8 = 1.2；先减伤则是 4 × 0.8 = 3.2 → max(3.2 - 2.5, 1) = 1 ——
             //   比该有的 1.2 还低，等于多减了不该减的那一份。
             // 这一步只做乘法，不碰 Shield、不碰 DEF、不改「DEF 先于盾」的顺序。
-            realDmg *= DamageReductionMultiplier();
+            realDmg *= DamageReductionMultiplier() * (CurrentEnvironment?.IncomingDamageMultiplier ?? 1.0);
 
             // 无视护盾时不进「盾挡下」那条分支，也不清盾 —— 盾原样留着
             if (!ignoreDefenseAndShield && Shield >= realDmg)
@@ -276,6 +283,7 @@ namespace LostCompound.Tools.Players
             lock (_radiationGate)
             {
                 Hp -= remaining;
+                if (Hp <= 0) TryNuclearDeathSave();
             }
             // 明细只在「真的有减免」时才写，否则就是一串 0 —— 那比不写还吵。
             double defSave = ignoreDefenseAndShield ? 0 : dmg - realDmg;
@@ -303,6 +311,7 @@ namespace LostCompound.Tools.Players
             // 为什么排在 RefreshStatus 之前：通知可能让斗篷破损并被收走（装备少一件、DEF 会变），
             //   刷新放在它后面，状态栏显示的才是收走之后的防御值。
             NotifyDamaged();
+            RegisterRhythmDamage();
 
             RefreshStatus();               // 受伤后立刻更新状态栏
             // 玩家身上可能有 buff 在结算中（如流血每回合走 TakeDamage），
@@ -368,6 +377,10 @@ namespace LostCompound.Tools.Players
                     multiplier *= 1.0 - Math.Clamp(reduction.DamageReductionRatio, 0.0, 1.0);
                 }
             });
+            if (EquippedHybertyVariable is { } variable)
+                multiplier *= 1 - variable.Reduction(this);
+            if (EquippedCloud is { } cloud)
+                multiplier *= Math.Max(0, 1 - cloud.Electrons * 0.02);
             return multiplier;
         }
 
@@ -427,7 +440,8 @@ namespace LostCompound.Tools.Players
         public void Attack(List<Monster> monsters)
         {
             double dmg = Calculator.CalculateAttack(Str, Atk);
-            Console.WriteLine("=====攻击界面=====");
+            if (ReverseMedicineActive) dmg = dmg * 5 + Hp / 100;
+            Console.WriteLine("攻击");
 
             // 单体攻击只能用「可以被选中」的目标 —— 食人鱼实现了 ICannotBeTargeted
             // （DESIGN §6：无法被攻击，可被 AOE 打）。这里筛一份列表出来，
@@ -446,7 +460,7 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine("没有可以攻击的目标！");
                 if (monsters.Count > 0)
                 {
-                    Console.WriteLine("（场上的敌人都躲过了你的攻击，试试 AOE 道具）");
+                    Console.WriteLine("敌人躲起来了，试试范围攻击道具吧。");
                 }
                 return;
             }
@@ -463,18 +477,18 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                Console.WriteLine("请选择怪物攻击:");
-                choice = ReadInt("选择目标编号");
+                choice = ReadInt("想攻击谁？");
                 if (choice >= 0 && choice < targets.Count) break;
                 // 输入流结束：没有输入就永远选不出目标，再重问就是 ReadInt 立刻返回 -1 的空转。
                 // 本次攻击按取消处理（不消耗回合，也不打错目标），交给战斗循环收场。
                 // 注意手输 -1 走不到这里：那时 _inputClosed 为 false，照旧重问，行为不变。
                 if (_inputClosed) return;
-                Console.WriteLine("您的攻击无效！请重新选择(0-" + (targets.Count - 1) + "):");
+                Console.WriteLine("没有这个目标，再选一次吧。");
             }
 
             Monster target = targets[choice];
             ClearLog();
+            dmg = ApplyRhythmAttack(dmg);
 
             // 记下挨打前的血量：这一刀**实际扣掉多少**要拿去喂 OnPlayerMeleeHit
             // （活棱镜按实际伤害反弹、装甲按「有没有打中」决定拆不拆甲）。
@@ -482,6 +496,11 @@ namespace LostCompound.Tools.Players
             // 设计书里这两只怪的机制都是按「真正打到身上的」算的。
             double hpBefore = target.Hp;
             target.TakeDamage(dmg);
+            if (CurrentEnvironment is LostCompound.MapEnvironment.Environments.Cemetery cemetery)
+            {
+                cemetery.OnPlayerAttack();
+                RecomputeStats();
+            }
             double hpLoss = Math.Max(0, hpBefore - target.Hp);
 
             Console.WriteLine("你攻击了" + target + "!");
@@ -533,7 +552,6 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public int SelectTarget(List<Monster> monsters)
         {
-            Console.WriteLine("请选择对象:");
             int count = 0;
             foreach (Monster i in monsters)
             {
@@ -551,7 +569,7 @@ namespace LostCompound.Tools.Players
             // 越界不再直接放弃：重问直到选到合法编号（不消耗回合）
             while (true)
             {
-                int choice = ReadInt("选择对象编号");
+                int choice = ReadInt("想对谁使用？");
                 if (choice >= 0 && choice < monsters.Count)
                 {
                     return choice;
@@ -560,7 +578,7 @@ namespace LostCompound.Tools.Players
                 // 按本方法既有的「没有可选对象」语义返回 -1，让调用方收场。
                 // 手输 -1 时 _inputClosed 为 false，照旧重问，行为不变。
                 if (_inputClosed) return -1;
-                Console.WriteLine("您的投掷无效！请重新选择(0-" + (monsters.Count - 1) + "):");
+                Console.WriteLine("没有这个目标，再选一次吧。");
             }
         }
 

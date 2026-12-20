@@ -181,6 +181,8 @@ namespace LostCompound.Tools
             {
                 p.GrowBaseHp(BaseHpBonus);
             }
+            if (clears >= 8) p.AddTier2Recipes();
+            if (Profile.Current.FatalCleared) p.AddTier3Recipes();
             if (clears >= Tier1RecipesClears)
             {
                 // AddDefaultRecipes 由开局流程负责（RunMainLoop 的 unlockRecipes）；

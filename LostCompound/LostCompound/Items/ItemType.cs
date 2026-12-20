@@ -59,5 +59,25 @@ namespace LostCompound.Items
 
         // 放射性区域配套：盖革计数器（ID 25）
         GeigerCounter,
+        Coffee,
+        UniversalMedicine,
+        GoldenMedicine,
+        DivisionOperator,
+        ReverseMedicine,
+        GodPotion,
+        RadiationSword,
+        HybertyVariable,
+        RhythmString,
+        NuclearBattery,
+        ElectronCloud,
+        UnfinishedScaleArmor,
+        ScaleArmor,
+        ChainLink,
+        ChainArmor,
+        HybertyDrop,
+        VariableI,
+        Dice,
+        LoopPump,
+        NullItem,
     }
 }

@@ -14,6 +14,9 @@ namespace LostCompound.Monsters.Boss
         private readonly double _maxHp;
         private readonly bool _hasWindow;
         private int _turnsTaken;
+        private int _fibonacciPrevious;
+        private int _fibonacciNext = 1;
+        private bool _defenseRaised;
 
         public Hyberty(Player player, bool hasWindow)
         {
@@ -69,12 +72,25 @@ namespace LostCompound.Monsters.Boss
             return true;
         }
 
-        public override void PlanIntent(Player player) => SetPlannedOption(_turnsTaken % 2);
+        public override void PlanIntent(Player player)
+        {
+            SetPlannedOption(_hasWindow ? _turnsTaken % 2 : RollIndex(9));
+            if (!_hasWindow && Hp < 30) SetPlannedOption(9);
+        }
 
-        public override string IntentText(Player player) => PlannedOption == 1
-            ? "生命扣除"
-            : "打 " + Calculator.CalculateAttack(AttackStrength(player), Atk).ToString("F0");
-
+        public override string IntentText(Player player) => PlannedOption switch
+        {
+            1 => "生命扣除",
+            2 => "盾 100",
+            3 => "升级",
+            4 => "燃烧背包",
+            5 => "流血",
+            6 => "三段攻击",
+            7 => "净化",
+            8 => "跳过玩家回合",
+            9 => "处决",
+            _ => "打 " + Calculator.CalculateAttack(AttackStrength(player), Atk).ToString("F0")
+        };
         private double AttackStrength(Player player) => _hasWindow
             ? 5
             : DifficultyValues.HybertyDuelStr(Math.Clamp(player.Hp / player.BaseHp, 0, 1));
@@ -82,27 +98,64 @@ namespace LostCompound.Monsters.Boss
         public override void Attack(Player player)
         {
             Str = AttackStrength(player);
-            player.TakeDamage(Calculator.CalculateAttack(Str, Atk));
+            if (player.EquippedHybertyVariable != null && Random.Shared.NextDouble() < 0.1)
+            {
+                Console.WriteLine("Hyberty 变量挡下了这次攻击！");
+                return;
+            }
+            player.TakeDamage(Calculator.CalculateAttack(Str, Atk) * (player.EquippedHybertyVariable != null ? 0.6 : 1));
         }
 
         public override void OnMonsterTurn(Player player)
         {
-            int option = TakePlannedOption(2);
+            int option = TakePlannedOption(_hasWindow ? 2 : 9);
             _turnsTaken++;
-            if (option == 0) Attack(player);
-            else player.TakeMechanicDamage(player.Hp * DifficultyValues.HybertyLifeDrainRatio);
+            if (!_hasWindow)
+            {
+                int period = player.EquippedHybertyVariable != null ? 7 : DifficultyValues.HybertyGrowthPeriod;
+                if (_turnsTaken % period == 0)
+                {
+                    Atk += _fibonacciNext;
+                    (_fibonacciPrevious, _fibonacciNext) = (_fibonacciNext, Math.Min(127, _fibonacciPrevious + _fibonacciNext));
+                    Console.WriteLine($"Hyberty 的攻击力提高到 {Atk:F0}。");
+                }
+                if (Hp < 30) option = 9;
+                else if (option == 9) option = 0;
+            }
+            switch (option)
+            {
+                case 0: Attack(player); break;
+                case 1: player.TakeMechanicDamage(player.Hp * DifficultyValues.HybertyLifeDrainRatio); break;
+                case 2: AddShield(100); SkipTurn = 2; break;
+                case 3: Def += 10; _defenseRaised = true; break;
+                case 4: player.BurnHybertyInventory(DifficultyValues.HybertyBurnCount); break;
+                case 5: player.AddBuff(new LostCompound.Buffs.Types.BleedBuff(DifficultyValues.HybertyBleedDamage, LostCompound.Buffs.Buff.Permanent)); break;
+                case 6:
+                    for (int i = 0; i < 3 && player.IsAlive; i++) player.TakeDamage(AttackStrength(player) * 0.3);
+                    break;
+                case 7: Buffs.RemoveAll(buff => buff.IsDebuff); Hp = Math.Min(_maxHp, Hp + _maxHp * 0.05); break;
+                case 8: player.AddSkipTurn(1); break;
+                case 9: player.Hp = 0; Console.WriteLine("Hyberty 发动了处决。"); break;
+            }
         }
-
         public override void TakeDamage(double damage) => TakeDamageWithDefaultLog(damage);
 
         protected override void LogDamageTaken(double hpLoss) =>
             Console.WriteLine($"{Name}受到了 {hpLoss:F1} 点伤害。");
 
-        protected override double ProcessIncomingDamage(double damage) =>
-            _player.Hp < _player.BaseHp * DifficultyValues.HybertyDamageCapBypassRatio
+        protected override double ProcessIncomingDamage(double damage)
+        {
+            if (Difficulty.Current == GameDifficulty.Fatal && Difficulty.FatalSecondStage) damage *= 0.95;
+            return _player.Hp < _player.BaseHp * DifficultyValues.HybertyDamageCapBypassRatio
                 ? damage
                 : Math.Min(damage, (Hp + _maxHp) * 0.10);
+        }
 
-        protected override int RollIndex(int count) => _turnsTaken % count;
+        protected override int RollIndex(int count)
+        {
+            if (_hasWindow) return _turnsTaken % count;
+            int option = Random.Shared.Next(count);
+            return option == 3 && _defenseRaised ? 0 : option;
+        }
     }
 }

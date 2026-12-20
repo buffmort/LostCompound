@@ -24,6 +24,9 @@ namespace LostCompound.MapEnvironment
         [
             ("熔岩瀑布", EnvType.LavaWaterfall),
             ("水淹洞穴", EnvType.FloodedCavern),
+            ("雾都城市", EnvType.FoggedCity),
+            ("墓地", EnvType.Cemetery),
+            ("矿洞", EnvType.Mine),
             ("沙漠", EnvType.Desert),
             ("放射地", EnvType.RadioactiveArea),
         ];
@@ -70,7 +73,12 @@ namespace LostCompound.MapEnvironment
             }
 
             // 中间层：熔岩瀑布（第一层专属）与放射性区域（最后一层专属）都排除
-            return All.Where(entry => entry.Type != FirstLayerEnv && entry.Type != FinalLayerEnv).ToList();
+            if (layer == GameProgress.LastLayer - 2 ||
+                (!Difficulty.IsHard && layer == GameProgress.LastLayer - 4))
+                return All.Where(entry => entry.Type == EnvType.Mine).ToList();
+
+            return All.Where(entry => entry.Type != FirstLayerEnv &&
+                entry.Type != FinalLayerEnv && entry.Type != EnvType.Mine).ToList();
         }
 
         /// <summary>显示名查表；清单里没有（如 <see cref="EnvType.None"/>）就返回「无环境」。</summary>

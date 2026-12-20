@@ -8,6 +8,7 @@ using LostCompound.Items;
 using LostCompound.Items.Capabilities;
 
 using LostCompound.Tools.Players;
+using LostCompound.MapEnvironment;
 
 namespace LostCompound.Items.Equipment
 {
@@ -61,7 +62,10 @@ namespace LostCompound.Items.Equipment
             // 产物规则集中在 Tools.Mining（文档 5.4：3-5 个矿物，全类别随机，10% 放射矿；
             // 放射性区域 §5.6 困难档 1-3 个 —— 由 DifficultyValues 控制），
             // 这里只负责「谁挖」和「代价是多少」。
-            foreach (Item ore in Mining.Mine(DifficultyValues.MineMinCount, DifficultyValues.MineMaxCount))
+            List<Item> ores = p.CurrentEnvironment.Type == EnvType.Mine
+                ? Mining.Mine()
+                : Mining.Mine(DifficultyValues.MineMinCount, DifficultyValues.MineMaxCount);
+            foreach (Item ore in ores)
             {
                 p.AddItem(ore);
             }

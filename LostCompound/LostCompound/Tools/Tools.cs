@@ -43,6 +43,10 @@ namespace LostCompound.Tools
             // ★ 跨战斗清理（Hyberty 2026-11-21）：上一场战斗的尾巴不能和新一场混在一起。
             //   日志区只有十几行，不清的话玩家会看到"上一场谁打了我"夹在"这一场开始"里。
             p.ClearLog();
+            if (env != null)
+            {
+                foreach (Monster monster in monsters) monster.Hp *= env.MonsterHealthMultiplier;
+            }
 
             Console.WriteLine("=======战斗开始=======");
             // 标题 = 「战斗」+ 本场战斗里**始终不变**的特殊机制（Hyberty 2026-11-21）。
@@ -62,6 +66,7 @@ namespace LostCompound.Tools
 
             // 战斗期间状态栏会显示血量/防御/护盾/攻击力；用 try/finally 保证异常退出也能恢复
             p.SetInBattle(true);
+            p.BeginLoopPumpBattle();
 
             // 把「本场的队友名单」介绍给每只怪：盾兵要给其它怪加盾、医生要给全员回血，
             // 而它们的 Attack/OnMonsterTurn 签名里只有玩家，拿不到同伴。
@@ -92,10 +97,17 @@ namespace LostCompound.Tools
                 template.Add(TurnPipeline.BuffStep, () => SettleBuffs(p, monsters));
                 template.Add(TurnPipeline.EnvironmentStep, () => AdvanceEnvironment(p, monsters, env));
                 template.Add(TurnPipeline.IntentStep, () => { intents.BeginRound(p); return true; });
-                template.Add(TurnPipeline.PlayerTurnStartStep, () => { p.OnTurnStart(env?.Type ?? EnvType.None); return true; });
-                template.Add(TurnPipeline.PlayerActionStep, () => RunPlayerActions(p, monsters, playerAction));
+                template.Add(TurnPipeline.PlayerTurnStartStep, () =>
+                {
+                    p.OnTurnStart(env?.Type ?? EnvType.None);
+                    if (!p.IsAlive) return false;
+                    p.SettleElectronCloudTurn(monsters);
+                    RemoveDeadMonsters(p, monsters);
+                    return p.IsAlive && monsters.Count > 0;
+                });
+                template.Add(TurnPipeline.PlayerActionStep, () => RunPlayerActions(p, monsters, env, playerAction));
                 template.Add(ExtraTurnStepName, () => RunExtraTurnActions(p, monsters, playerAction));
-                template.Add(TurnPipeline.MonsterTurnStep, () => RunMonsterTurns(p, monsters));
+                template.Add(TurnPipeline.MonsterTurnStep, () => RunMonsterTurns(p, monsters, env));
 
                 while (p.IsAlive && monsters.Count > 0)
                 {
@@ -121,7 +133,9 @@ namespace LostCompound.Tools
                         Console.WriteLine("（回合顺序：" + string.Join(" → ", roundSteps.Order) + "）");
                     }
 
-                    if (!roundSteps.Run()) break;
+                    bool continued = roundSteps.Run();
+                    p.FinishNuclearTurn();
+                    if (!continued) break;
 
                     round++;
                 }
@@ -155,19 +169,27 @@ namespace LostCompound.Tools
 
             if (!p.IsAlive)
             {
+                p.FinishLoopPumpBattle(false);
                 Console.WriteLine("你死了!");
                 return BattleResult.Defeat;
             }
 
             if (p.InputClosed || (monsters.Count > 0 && hyberty?.PlayerEscaped != true))
             {
+                p.FinishLoopPumpBattle(false);
                 Console.WriteLine("输入已结束，战斗中止。");
                 return BattleResult.Interrupted;
             }
 
-            if (hyberty?.PlayerEscaped == true) return BattleResult.Escaped;
+            if (hyberty?.PlayerEscaped == true)
+            {
+                p.FinishLoopPumpBattle(true);
+                return BattleResult.Escaped;
+            }
 
             Console.WriteLine("战斗结束 你赢了!");
+            p.FinishElectronCloudBattle();
+            p.FinishLoopPumpBattle(true);
             return BattleResult.Victory;
         }
 
@@ -264,9 +286,9 @@ namespace LostCompound.Tools
         /// 被眩晕时不用在这里判断：<see cref="RunPlayerActionOnce"/> 自己会返回，
         /// 反复调用只是几次空转、不产生任何输出（所以整回合都不能动，而不是少动一次）。
         /// </summary>
-        private static bool RunPlayerActions(Player p, List<Monster> monsters, Func<bool> action)
+        private static bool RunPlayerActions(Player p, List<Monster> monsters, Environment env, Func<bool> action)
         {
-            int count = p.ActionCount;
+            int count = p.ActionCount + (env?.ExtraActionsPerTurn ?? 0);
 
             for (int i = 0; i < count; i++)
             {
@@ -320,8 +342,10 @@ namespace LostCompound.Tools
         }
 
         /// <summary>怪物逐个出手（跳过检查也在这里，每只怪一次）。</summary>
-        private static bool RunMonsterTurns(Player p, List<Monster> monsters)
+        private static bool RunMonsterTurns(Player p, List<Monster> monsters, Environment env)
         {
+            var cemetery = env as LostCompound.MapEnvironment.Environments.Cemetery;
+            bool lostHp = false;
             // 玩家动完就轮到怪物。接着写在下面，等玩家看到结果、选好下一步再清。
             foreach (Monster m in monsters)
             {
@@ -347,11 +371,30 @@ namespace LostCompound.Tools
 
                 TimelineWindow.Write("     · " + m.Name + " 出手（意图：" + m.IntentText(p) + "）");
                 m.ResetShieldForTurn();   // 设计书要求「护盾每回合重置」的怪在这里清盾（默认恒等）
-                m.OnMonsterTurn(p);
+                double hpBefore = p.Hp;
+                p.InMonsterTurn = true;
+                try { m.OnMonsterTurn(p); }
+                finally { p.InMonsterTurn = false; }
+                if (cemetery != null && p.Hp < hpBefore)
+                {
+                    lostHp = true;
+                    cemetery.OnPlayerAttacked();
+                    if (cemetery.IsFatalToPlayer)
+                    {
+                        Console.WriteLine(cemetery.FatalMessage);
+                        p.Hp = 0;
+                    }
+                }
                 m.MarkTurnTaken();
                 BattleDelay.Tick();      // 每只怪出手之后停一下
             }
 
+            if (cemetery != null && p.IsAlive)
+            {
+                if (!lostHp) cemetery.OnUndamagedTurn();
+                p.RecomputeStats();
+                p.RefreshStatus();
+            }
             RemoveDeadMonsters(p, monsters);
 
             // 这里**不清屏**：怪物刚打完的输出要一路留到下一个玩家回合的菜单上，
@@ -373,7 +416,7 @@ namespace LostCompound.Tools
          * 倒序遍历是因为结算中要移除失效（剩余回合归零、或伤害归零）的 buff，
          * 正序删会漏掉紧随其后的一个。
          */
-        private static void ApplyBuffs(Player p, List<Monster> monsters)
+        internal static void ApplyBuffs(Player p, List<Monster> monsters)
         {
             // 怪物 buff
             foreach (Monster m in monsters)
@@ -460,6 +503,15 @@ namespace LostCompound.Tools
                 if (!m.IsAlive)
                 {
                     m.Die(p);
+                    if (m is Hyberty && p.IsAlive)
+                    {
+                        p.HybertyRewardCount = Random.Shared.Next(5, 21);
+                        p.AddItem(new LostCompound.Items.Consumables.HybertyDrop(p.HybertyRewardCount));
+                        if (Difficulty.Current == GameDifficulty.Fatal && Difficulty.FatalSecondStage)
+                            p.AddItem(new LostCompound.Items.Consumables.NullItem(1));
+                    }
+                    if (p.IsAlive) p.OnAdvancedEquipmentKill();
+                    if (p.IsAlive) p.CollectElectronCloudParticle();
                     monsters.RemoveAt(i);
                     i--;
                     BattleDelay.Tick();   // 死亡 + 掉落播报之后再停一下，别让掉落一闪而过

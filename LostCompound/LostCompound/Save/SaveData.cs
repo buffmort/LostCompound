@@ -57,6 +57,7 @@ namespace LostCompound.Save
         /// 旧存档没有这个字段 → 空字符串 → 读档时退回普通（见 SaveRestorer）。
         /// </summary>
         public string Difficulty { get; set; } = "";
+        public bool FatalSecondStage { get; set; }
 
         /// <summary>
         /// 本局**总种子**（`GameProgress.RunSeed`）。每层的种子由它 + 层数派生
@@ -161,6 +162,17 @@ namespace LostCompound.Save
         public int InventoryCapacity { get; set; } = 15;
         public int AccessorySlots { get; set; } = 5;
         public int FightCount { get; set; }
+        public bool FloodedCavernSulphurReceived { get; set; }
+        public bool HasDrunkCoffee { get; set; }
+        public int CoffeeTurnsRemaining { get; set; }
+        public int GoldenMedicineTurns { get; set; }
+        public bool ReverseMedicineActive { get; set; }
+        public int NuclearImmunityTurns { get; set; }
+        public int NuclearAftermathTurns { get; set; }
+        public int NuclearRadiationTurns { get; set; }
+        public bool Tier2RecipesUnlocked { get; set; }
+        public bool Tier3RecipesUnlocked { get; set; }
+        public bool LoopPumpActive { get; set; }
         public int SkipTurn { get; set; }
         public bool IsDead { get; set; }
 

@@ -237,8 +237,16 @@ namespace LostCompound.Tools.Players
         public string MirrorSide { get; private set; } = "";
 
         /// <summary>朝向 + 玩家名的组合名（如「左旋-张三」）；没照过镜子就是原本的名字。</summary>
-        public string RunDisplayName =>
-            MirrorSide.Length == 0 ? Save.Profile.DisplayName : MirrorSide + "-" + Save.Profile.DisplayName;
+        public string RunDisplayName
+        {
+            get
+            {
+                string name = MirrorSide.Length == 0 ? Save.Profile.DisplayName : MirrorSide + "-" + Save.Profile.DisplayName;
+                if (EquippedCloud is { IsCis: true }) return "顺-" + name;
+                if (EquippedCloud is { IsTrans: true }) return "反-" + name;
+                return name;
+            }
+        }
 
         /// <summary>
         /// 取下一次照镜子的朝向并记住它。第一次随机 50/50，之后与上次相反（Hyberty裁定）。
@@ -312,6 +320,10 @@ namespace LostCompound.Tools.Players
             {
                 if (item is IEquippable eq) eq.ApplyPassive(this);
             });
+            if (Accessories.OfType<LostCompound.Items.Equipment.RadiationSword>().Any()) Str += 3;
+            Str *= _coffeeStrengthMultiplier;
+            if (ChargedBattery != null) Str = Math.Max(BaseStr, Str) + 2;
+            if (EquippedCloud is { IsCis: true } cloud) Str += cloud.Electrons / 5.0;
         }
     }
 }

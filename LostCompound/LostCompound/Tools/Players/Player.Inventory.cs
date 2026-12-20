@@ -22,6 +22,153 @@ namespace LostCompound.Tools.Players
 {
     public partial class Player
     {
+        internal void BurnHybertyInventory(int count)
+        {
+            lock (_radiationGate)
+            {
+                var sand = Inventory.OfType<Sand>().FirstOrDefault(item => item.Count > 0);
+                if (sand != null)
+                {
+                    if (--sand.Count == 0) Inventory.Remove(sand);
+                    Console.WriteLine("沙子挡住了背包的火焰。");
+                }
+                else
+                {
+                    var types = Inventory.Where(item => item.Count > 0).Select(item => item.Id).Distinct().ToList();
+                    for (int i = 0; i < count && types.Count > 0; i++)
+                    {
+                        int index = Random.Shared.Next(types.Count);
+                        int id = types[index];
+                        Inventory.RemoveAll(item => item.Id == id);
+                        types.RemoveAt(index);
+                    }
+                    Console.WriteLine("Hyberty 烧掉了背包里的道具。");
+                }
+            }
+            SyncRadiationBuff();
+            RecomputeStats();
+        }
+
+        internal bool LoopPumpActive { get; set; }
+        internal int HybertyRewardCount { get; set; }
+        private List<Item> _loopPumpSnapshot;
+
+        private static bool CanRestoreWithLoopPump(Item item) => item.Id is
+            ItemIds.Sulphur or ItemIds.Wood or ItemIds.Charcoal or ItemIds.FushionSluphur or
+            ItemIds.WhitePhosphorus or ItemIds.Sand or ItemIds.GlassJar or ItemIds.WaterBottle or
+            ItemIds.Metal or ItemIds.SulfuricAcid or ItemIds.RadioactiveOre or ItemIds.Pickaxe or
+            ItemIds.Iodine or ItemIds.IodineTablet or ItemIds.MetalCan or ItemIds.RadioactiveMetalCan or
+            ItemIds.HeatSulphurCan or ItemIds.Medicine or ItemIds.Coffee or ItemIds.IronSword or
+            ItemIds.PhosphorusSword or ItemIds.Armor or ItemIds.GasBomb or ItemIds.Cloak or
+            ItemIds.CompressedSandBottle or ItemIds.Shield or ItemIds.RedPhosphorus or ItemIds.Cloth or
+            ItemIds.SulfuricSword or ItemIds.Mirror;
+
+        internal void BeginLoopPumpBattle()
+        {
+            if (!LoopPumpActive && !Inventory.Any(item => item is LoopPump)) return;
+            if (LoopPumpActive) ClampLoopPumpInventory();
+            _loopPumpSnapshot = Inventory.Where(item => CanRestoreWithLoopPump(item) && item.Count > 0)
+                .Select(item =>
+                {
+                    Item copy = ItemFactory.Create(item.Id, item.Count);
+                    if (item is IItemState source && copy is IItemState target) target.LoadState(source.SaveState());
+                    return copy;
+                }).ToList();
+        }
+
+        internal void ClampLoopPumpInventory()
+        {
+            if (!LoopPumpActive) return;
+            lock (_radiationGate)
+                foreach (Item item in Inventory) item.Count = Math.Min(item.Count, 3);
+        }
+
+        internal void FinishLoopPumpBattle(bool victory)
+        {
+            if (victory && LoopPumpActive && _loopPumpSnapshot != null)
+            {
+                lock (_radiationGate)
+                {
+                    Inventory.RemoveAll(CanRestoreWithLoopPump);
+                    Inventory.AddRange(_loopPumpSnapshot.Take(Math.Max(0, InventoryCapacity - Inventory.Count)));
+                }
+                ClampLoopPumpInventory();
+                SyncRadiationBuff();
+                RecomputeStats();
+            }
+            _loopPumpSnapshot = null;
+        }
+
+        internal void TransformInventoryItem(Item source, bool random)
+        {
+            for (int i = 0; i < Inventory.Count; i++)
+                if (!ReferenceEquals(Inventory[i], source)) Console.WriteLine($"{i}. {Inventory[i]}");
+            Console.WriteLine("-1. 返回");
+            int index = ReadInt("想转化哪个道具？");
+            if (index < 0 || index >= Inventory.Count || ReferenceEquals(Inventory[index], source)) return;
+            if (source.Count <= 0) return;
+            Item original = Inventory[index];
+            int id = random ? ItemFactory.All[Random.Shared.Next(ItemFactory.All.Count)].Id : original.Id + 1;
+            int count = random ? Math.Max(original.Count / 2, 1) : original.Count;
+            source.Count--;
+            RemoveInventoryItemAt(index);
+            AddItem(ItemFactory.Create(id, count));
+            SyncRadiationBuff();
+            RecomputeStats();
+        }
+
+        internal void ApplyNullEffect(List<Monster> monsters, int effect)
+        {
+            switch (effect)
+            {
+                case 0: Hp = Random.Shared.NextDouble() * BaseHp; break;
+                case 1:
+                    if (monsters.Count > 0) monsters[Random.Shared.Next(monsters.Count)].Hp = Random.Shared.NextDouble() * 500;
+                    break;
+                case 2:
+                    if (Inventory.Count > 0)
+                    {
+                        int index = Random.Shared.Next(Inventory.Count);
+                        Item item = Inventory[index];
+                        item.Count = (int)Random.Shared.NextInt64(0, (long)Math.Max(0, item.Count) + 1);
+                        if (item.Count == 0) RemoveInventoryItemAt(index);
+                    }
+                    break;
+                case 3: GrowBaseAtk(Random.Shared.NextDouble() * 100 - BaseAtk); break;
+                case 4: SetBaseStr(Random.Shared.NextDouble() * 10); break;
+                case 5: GrowBaseDef(Random.Shared.NextDouble() * 10 - BaseDef); break;
+                case 6: Shield = Random.Shared.Next(0, 6); break;
+                case 7: Tools.ApplyBuffs(this, monsters); OnTurnStart(CurrentEnvironment?.Type ?? EnvType.None); break;
+            }
+            Console.WriteLine($"null 改写了状态（效果 {effect + 1}）。");
+            SyncRadiationBuff();
+            RecomputeStats();
+        }
+        internal bool FloodedCavernSulphurReceived { get; set; }
+        private bool _warnedAboutSulphurSpace;
+
+        private void OfferFloodedCavernSulphur()
+        {
+            if (FloodedCavernSulphurReceived || Difficulty.IsHard ||
+                CurrentEnvironment?.Type != EnvType.FloodedCavern) return;
+
+            int before = CountItemById(ItemIds.FushionSluphur);
+            if (Inventory.Count >= InventoryCapacity &&
+                !Inventory.Any(item => item is FushionSluphur && item.Count < item.MaxStack))
+            {
+                if (!_warnedAboutSulphurSpace)
+                    Console.WriteLine("Hyberty 的留言：给你留了个热硫。背包腾个位置再拿，打起来能用它堵出水口。");
+                _warnedAboutSulphurSpace = true;
+                return;
+            }
+
+            AddItem(new FushionSluphur(1));
+            if (CountItemById(ItemIds.FushionSluphur) <= before) return;
+
+            FloodedCavernSulphurReceived = true;
+            Console.WriteLine($"Hyberty 的留言：水涨得快。送你一个热硫，打起来从背包选它，再选个敌人，就能堵住出水口 {DifficultyValues.FusionSulphurPlugTurns} 回合。热硫放不了太久，别一直舍不得用。");
+        }
+
 
         // 玩家背包 / 待入包 / 已解锁配方
         public List<Item> Inventory { get; } = [];
@@ -64,7 +211,19 @@ namespace LostCompound.Tools.Players
         public void AddItem(Item newItem)
         {
             RemoveSpentIodine();
-            if (newItem == null) return;
+            if (newItem == null || newItem.Count <= 0) return;
+            if (LoopPumpActive) newItem.Count = Math.Min(newItem.Count, 3);
+            if (newItem is ElectronCloud && Inventory.Concat(Accessories).Any(item => item is ElectronCloud))
+            {
+                Console.WriteLine("多余的电子云消散了。");
+                return;
+            }
+            if (newItem is Coffee && (newItem.Count > 1 || CountItemById(ItemIds.Coffee) > 0))
+            {
+                Console.WriteLine("哎呀，真是不小心，你把咖啡弄洒了。");
+                if (CountItemById(ItemIds.Coffee) > 0) return;
+                newItem.Count = 1;
+            }
 
             if (!newItem.IsStackable)
             {
@@ -126,6 +285,7 @@ namespace LostCompound.Tools.Players
             }
 
             SyncRadiationBuff();
+            ClampLoopPumpInventory();
         }
 
         /// <summary>
@@ -153,7 +313,7 @@ namespace LostCompound.Tools.Players
                 return;
             }
 
-            Console.WriteLine("=====背包（战斗外）=====");
+            Console.WriteLine("背包");
             for (int i = 0; i < Inventory.Count; i++)
             {
                 // 标一下「选它会真的生效」，否则玩家分不清「执行」和「得到一句解释」。
@@ -174,7 +334,7 @@ namespace LostCompound.Tools.Players
                 }
                 if (choice < 0 || choice >= Inventory.Count)
                 {
-                    Console.WriteLine("选择无效，请输入 0-" + (Inventory.Count - 1) + "（-1 返回）");
+                    Console.WriteLine("没有这个编号，再选一次吧。");
                     continue;
                 }
 
@@ -258,6 +418,7 @@ namespace LostCompound.Tools.Players
             }
 
             Console.WriteLine("-2. 丢弃");
+            Console.WriteLine("-1. 返回");
 
             // 选错道具不再结束回合：重问直到选到合法编号为止
             // -2 是丢弃入口（Hyberty 2026-11-22 要求）。丢弃**不消耗回合**：
@@ -266,8 +427,7 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                Console.WriteLine("请选择道具使用");
-                choice = ReadInt("选择道具编号(-1即退出)");
+                choice = ReadInt("想用哪个道具？");
                 if (choice == -1)
                 {
                     // 直接返回。原来是 break，但那样 choice 仍是 -1，
@@ -284,11 +444,11 @@ namespace LostCompound.Tools.Players
                 {
                     // 被污染的道具本场战斗不可使用。
                     // 不在提示里解释「还能拿去合成」之类的补救办法 —— Hyberty：直接一句拒绝就够了。
-                    Console.WriteLine("使用被拒绝。");
+                    Console.WriteLine("这个道具被污染了。");
                     continue;
                 }
                 if (choice >= 0 && choice < Inventory.Count) break;
-                Console.WriteLine("您的使用无效！请重新选择(0-" + (Inventory.Count - 1) + ", -2 丢弃):");
+                Console.WriteLine("没有这个编号，再选一次吧。");
             }
 
             // ★ 面板"关闭"的这一刻再清一次：接下来要打的是**使用结果**（谁掉血、谁中了什么）。
@@ -332,7 +492,7 @@ namespace LostCompound.Tools.Players
                 return true;      // 真的用掉了 —— 这才算一次行动
             }
 
-            Console.WriteLine("您的使用无效！");
+            Console.WriteLine("这个道具不能直接使用。");
             return false;
         }
 
@@ -360,7 +520,7 @@ namespace LostCompound.Tools.Players
                 return;
             }
 
-            Console.WriteLine("=====丢弃=====");
+            Console.WriteLine("丢弃道具");
             for (int i = 0; i < Inventory.Count; i++)
             {
                 Console.WriteLine(i + "." + Inventory[i]);
@@ -370,10 +530,10 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                choice = ReadInt("选择要丢弃的道具编号(-1返回)");
+                choice = ReadInt("想丢掉哪个道具？");
                 if (choice == -1) return;
                 if (choice >= 0 && choice < Inventory.Count) break;
-                Console.WriteLine("编号无效，请重新选择(0-" + (Inventory.Count - 1) + ", -1 返回):");
+                Console.WriteLine("没有这个编号，再选一次吧。");
             }
 
             Item item = Inventory[choice];
@@ -390,14 +550,14 @@ namespace LostCompound.Tools.Players
             {
                 while (true)
                 {
-                    int input = ReadInt("丢弃几个(1-" + item.Count + ", -1取消)");
+                    int input = ReadInt("想丢几个？最多 " + item.Count + " 个，输入 -1 取消。");
                     if (input == -1) return;
                     if (input >= 1 && input <= item.Count)
                     {
                         amount = input;
                         break;
                     }
-                    Console.WriteLine("数量无效，请重新输入(1-" + item.Count + "):");
+                    Console.WriteLine("数量不对，再输一次吧。");
                 }
             }
 
@@ -558,7 +718,11 @@ namespace LostCompound.Tools.Players
             SyncRadiationBuff();
         }
 
-        public int CountItemById(int id) => Inventory.Where(item => item.Id == id).Sum(item => item.Count);
+        public int CountItemById(int id)
+        {
+            lock (_radiationGate)
+                return (int)Math.Min(int.MaxValue, Inventory.Where(item => item.Id == id).Sum(item => (long)Math.Max(0, item.Count)));
+        }
 
         /// <summary>
         /// 镜子(45) 的效果②：**背包里各道具的数量整体轮换一格**。
@@ -626,6 +790,12 @@ namespace LostCompound.Tools.Players
                     }
                 }
             }
+            if (amount > 0 && remaining == 0 && id is ItemIds.RadioactiveOre or ItemIds.RadioactiveMetalCan)
+            {
+                AddItem(new ElectronCloud(1));
+            }
+            SyncRadiationBuff();
+            RecomputeStats();
         }
 
         /// <summary>

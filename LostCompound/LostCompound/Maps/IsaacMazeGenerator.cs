@@ -354,6 +354,15 @@ namespace LostCompound.Maps
                 deadEnds.Add(pick);
             }
 
+            HashSet<(int Row, int Col)> mineFights = [];
+            if (_env?.Type == EnvType.Mine)
+            {
+                var candidates = rooms.Where(cell => cell != origin && cell != bossCell &&
+                    !deadEnds.Take(2).Contains(cell)).ToList();
+                Shuffle(candidates);
+                mineFights.UnionWith(candidates.Take(5));
+            }
+
             foreach ((int Row, int Col) cell in rooms)
             {
                 if (cell == origin)
@@ -372,6 +381,9 @@ namespace LostCompound.Maps
                 {
                     0 => new TreasureRoom(_env),
                     1 => new CraftRoom(_env),
+                    _ when _env?.Type == EnvType.Mine => mineFights.Contains(cell)
+                        ? new FightRoom(_env)
+                        : new EmptyRoom(_env) { HasOreVein = true },
                     _ when index > 1 => new EmptyRoom(_env),
                     _ => _rng.NextDouble() < FightRoomRatio ? new FightRoom(_env) : new EmptyRoom(_env),
                 };

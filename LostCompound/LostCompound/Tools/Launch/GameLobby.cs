@@ -68,7 +68,7 @@ namespace LostCompound.Tools.Launch
                 return;
             }
 
-            Console.WriteLine("请输入你的名字（直接回车 = 用「" + Profile.DefaultName + "」）：");
+            Console.WriteLine("你叫什么名字？直接回车使用「" + Profile.DefaultName + "」。");
 
             while (true)
             {
@@ -117,7 +117,7 @@ namespace LostCompound.Tools.Launch
 
         private void PrintMenu()
         {
-            Console.WriteLine("------------ 主菜单 ------------");
+            Console.WriteLine("主菜单");
 
             // 有存档时多出「继续游戏」，所以 1 是继续、2 是新游戏、3 是退出。
             // 没有存档时保持原来的 1 开始 / 2 退出 —— 玩家看不出区别，也不会误点到一个空选项。
@@ -233,8 +233,12 @@ namespace LostCompound.Tools.Launch
         /// </summary>
         private void SwitchDifficulty()
         {
-            bool nextHard = Difficulty.Current != GameDifficulty.Hard;
-            Difficulty.SwitchTo(nextHard ? GameDifficulty.Hard : GameDifficulty.Normal);
+            Difficulty.SwitchTo(Difficulty.Current switch
+            {
+                GameDifficulty.Normal => GameDifficulty.Hard,
+                GameDifficulty.Hard when Profile.Current.HardCleared => GameDifficulty.Fatal,
+                _ => GameDifficulty.Normal
+            });
 
             Console.WriteLine("难度已切换为「" + Difficulty.NameOf(Difficulty.Current) + "」。");
             Console.WriteLine("（下一局开始新游戏时生效，当前的存档不受影响。）");
@@ -283,6 +287,7 @@ namespace LostCompound.Tools.Launch
 
         private void StartNewRun()
         {
+            Difficulty.StartRun(Difficulty.Current);
             Console.WriteLine();
             Console.WriteLine(">>> 开始游戏");
             Console.WriteLine();
@@ -299,6 +304,8 @@ namespace LostCompound.Tools.Launch
             // 存档里存总种子 + 层数 + 当前层种子，读档时能重算出同一张图，
             // 而且继续往下打时第 N+1 层的种子也能算出来（不用把 100 格地形写进文件）。
             long seed = Random.Shared.NextInt64();
+            if (LostCompound.UI.TerminalPlay.Enabled)
+                seed = LostCompound.UI.TerminalPlay.Seed ?? seed;
             Console.WriteLine("本局种子：" + seed);
 
             // 本局总层数：普通 10-12、困难 7-11（Hyberty 2026-12-05 裁定按设计文档走）。

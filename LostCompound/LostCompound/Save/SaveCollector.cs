@@ -47,6 +47,7 @@ namespace LostCompound.Save
                 // 难度不存 → 困难局读档回来变成普通，所有数值默默变松。
                 LastLayer = GameProgress.LastLayer,
                 Difficulty = Difficulty.Current.ToString(),
+                FatalSecondStage = Difficulty.FatalSecondStage,
 
                 EnvType = (env?.Type ?? EnvType.None).ToString(),
                 EnvState = env?.SaveState() ?? [],
@@ -117,6 +118,17 @@ namespace LostCompound.Save
                 InventoryCapacity = p.InventoryCapacity,
                 AccessorySlots = p.AccessorySlots,
                 FightCount = p.FightCount,
+                FloodedCavernSulphurReceived = p.FloodedCavernSulphurReceived,
+                HasDrunkCoffee = p.HasDrunkCoffee,
+                CoffeeTurnsRemaining = p.CoffeeTurnsRemaining,
+                GoldenMedicineTurns = p.GoldenMedicineTurns,
+                ReverseMedicineActive = p.ReverseMedicineActive,
+                NuclearImmunityTurns = p.NuclearImmunityTurns,
+                NuclearAftermathTurns = p.NuclearAftermathTurns,
+                NuclearRadiationTurns = p.NuclearRadiationTurns,
+                Tier2RecipesUnlocked = p.Tier2RecipesUnlocked,
+                Tier3RecipesUnlocked = p.Tier3RecipesUnlocked,
+                LoopPumpActive = p.LoopPumpActive,
                 SkipTurn = p.SkipTurn,
                 IsDead = p.IsDead,
                 Row = p.PlayerRow,
@@ -124,8 +136,8 @@ namespace LostCompound.Save
                 Tier1RecipesUnlocked = p.Tier1RecipesUnlocked,
             };
 
-            foreach (Item item in p.Inventory) d.Inventory.Add(CaptureItem(item));
-            foreach (Item item in p.Accessories) d.Accessories.Add(CaptureItem(item));
+            foreach (Item item in p.Inventory.Where(item => item.Count > 0)) d.Inventory.Add(CaptureItem(item));
+            foreach (Item item in p.Accessories.Where(item => item.Count > 0)) d.Accessories.Add(CaptureItem(item));
             foreach (Buff buff in p.Buffs)
             {
                 d.Buffs.Add(new BuffData

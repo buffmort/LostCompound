@@ -111,6 +111,9 @@ namespace LostCompound.MapEnvironment
         /// 默认不修正。Player 重算 STR 时会读它，环境本身不接触 Player。
         /// </summary>
         public virtual double StrModifier => 0.0;
+        public virtual double MonsterHealthMultiplier => 1.0;
+        public virtual double IncomingDamageMultiplier => 1.0;
+        public virtual int ExtraActionsPerTurn => 0;
 
         /// <summary>战斗房间通关后的额外掉落。默认无。</summary>
         public virtual List<Item> GetBattleLoot() => [];

@@ -64,18 +64,13 @@ namespace LostCompound.Tools.Launch
             }
         }
 
-        /**
-         * 巨型 "LOSTCOMPOUND" 加粗斜体 banner。
-         * 每个字母 6 格宽 x 5 行高，笔画加粗（横 == / 竖 ||），
-         * 字母之间空 5 格，斜体用逐行缩进 4/3/2/1/0 实现。
-         * 整幅约 131 列，终端建议 >=140 列。
-         */
+        // 标题控制在 71 列以内，普通终端也能完整显示。
         private static readonly string[] BANNER = [
-                "    ||         /====\\     /====\\     ======     /====\\     /====\\     ||  ||     |====\\     /====\\     ||  ||     ||  ||     |====\\",
-                "   ||         ||  ||     ||           ||       ||          ||  ||     ||\\/||     ||  ||     ||  ||     ||  ||     ||\\ ||     ||  ||",
-                "  ||         ||  ||     \\====|       ||       ||         ||  ||     ||  ||     |====/     ||  ||     ||  ||     || \\||     ||  ||",
-                " ||         ||  ||          ||       ||       ||         ||  ||     ||  ||     ||         ||  ||     ||  ||     ||  ||     ||  ||",
-                "||====     \\====/     \\====/       ||       \\====/     \\====/     ||  ||     ||         \\====/     \\====/     ||  ||     |====/"
+                "█      ███   ████ █████  ████  ███  █   █ ████   ███  █   █ █   █ ████",
+                "█     █   █ █       █   █     █   █ ██ ██ █   █ █   █ █   █ ██  █ █   █",
+                "█     █   █  ███    █   █     █   █ █ █ █ ████  █   █ █   █ █ █ █ █   █",
+                "█     █   █     █   █   █     █   █ █   █ █     █   █ █   █ █  ██ █   █",
+                "█████  ███  ████    █    ████  ███  █   █ █      ███   ███  █   █ ████",
         ];
 
         /// <summary>
@@ -110,9 +105,28 @@ namespace LostCompound.Tools.Launch
         private static void PrintBanner()
         {
             Console.WriteLine();
-            foreach (string line in BANNER)
+            if (Console.IsOutputRedirected)
             {
-                Console.WriteLine(line);
+                Console.WriteLine("LostCompound");
+                return;
+            }
+
+            ConsoleColor previous = Console.ForegroundColor;
+            try
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine("  ── LOST COMPOUND ───────────────────────────────────────────────────");
+                Console.ForegroundColor = ConsoleColor.DarkYellow;
+                foreach (string line in BANNER)
+                    Console.WriteLine("  " + line);
+                Console.ForegroundColor = ConsoleColor.Gray;
+                Console.WriteLine("  A game by Hyberty");
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine("  ───────────────────────────────────────────────────────────────────");
+            }
+            finally
+            {
+                Console.ForegroundColor = previous;
             }
             Console.WriteLine();
         }

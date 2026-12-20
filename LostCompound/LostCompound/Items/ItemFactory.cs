@@ -48,6 +48,26 @@ namespace LostCompound.Items
             (ItemIds.RadioactiveMetalCan, "放射金属罐", count => new RadioactiveMetalCan(count)),
             (ItemIds.HeatSulphurCan, "热硫罐", count => new HeatSulphurCan(count)),
             (ItemIds.Medicine, "药", count => new Medicine(count)),
+            (ItemIds.Coffee, "咖啡", count => new Coffee(count)),
+            (ItemIds.UniversalMedicine, "万能药", count => new UniversalMedicine(count)),
+            (ItemIds.GoldenMedicine, "金药", count => new GoldenMedicine(count)),
+            (ItemIds.DivisionOperator, "除法运算符", count => new DivisionOperator(count)),
+            (ItemIds.ReverseMedicine, "反药", count => new ReverseMedicine(count)),
+            (ItemIds.GodPotion, "神药", count => new GodPotion(count)),
+            (ItemIds.RadiationSword, "辐射剑", count => new RadiationSword(count)),
+            (ItemIds.HybertyVariable, "Hyberty 变量", count => new HybertyVariable(count)),
+            (ItemIds.RhythmString, "节奏琴弦", count => new RhythmString(count)),
+            (ItemIds.NuclearBattery, "核电池", count => new NuclearBattery(count)),
+            (ItemIds.ElectronCloud, "电子云", count => new ElectronCloud(count)),
+            (ItemIds.UnfinishedScaleArmor, "未完成鳞甲", count => new UnfinishedScaleArmor(count)),
+            (ItemIds.ScaleArmor, "鳞甲", count => new ScaleArmor(count)),
+            (ItemIds.ChainLink, "锁链", count => new ChainLink(count)),
+            (ItemIds.ChainArmor, "锁子甲", count => new ChainArmor(count)),
+            (ItemIds.HybertyDrop, "Hyberty 掉落物", count => new HybertyDrop(count)),
+            (ItemIds.VariableI, "变量 i", count => new VariableI(count)),
+            (ItemIds.Dice, "骰子", count => new Dice(count)),
+            (ItemIds.LoopPump, "循环泵", count => new LoopPump(count)),
+            (ItemIds.NullItem, "null", count => new NullItem(count)),
             (ItemIds.IronSword, "铁剑", count => new IronSword(count)),
             (ItemIds.PhosphorusSword, "磷化剑", count => new PhosphorusSword(count)),
             (ItemIds.Armor, "盔甲", count => new Armor(count)),
@@ -75,7 +95,7 @@ namespace LostCompound.Items
                     return entry.Create(count);
                 }
             }
-            return null;
+            return new NullItem(count);
         }
 
         /// <summary>ID 是否已登记。</summary>

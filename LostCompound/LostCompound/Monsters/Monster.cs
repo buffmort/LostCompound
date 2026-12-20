@@ -224,6 +224,12 @@ namespace LostCompound.Monsters
         /// 否则那只怪对沙虫无效（不报错、只是打不动它）。
         /// </summary>
         public virtual void TakeAoeDamage(double dmg) => TakeDamage(dmg);
+        public void TakePenetratingDamage(double damage)
+        {
+            double loss = Math.Max(0, ProcessIncomingDamage(damage));
+            Hp -= loss;
+            LogDamageTaken(loss);
+        }
 
         /// <summary>
         /// 「玩家在战斗里采了一次沙」。默认什么也不做。

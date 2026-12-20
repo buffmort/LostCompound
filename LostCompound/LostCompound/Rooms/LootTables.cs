@@ -188,14 +188,12 @@ namespace LostCompound.Rooms
             // Player.AddDefaultRecipes），只差「要不要放到开局」这一条 —— 原先这里只有
             // 一句 TODO 占位。「要不要加」属于会改开局平衡的事，已由Hyberty裁定，不再由代码自行决定。
             new Medicine(2),          // 权重 1
-            // 咖啡(30) **仍然不进池**：它完全未实现（依赖雾都城市，见 DESIGN 12.3）。
-            // 将来真要做时按同一口径是「2 咖啡 / 权重 1」（裁定 1 的数量 +1），
-            // 且必须与本数组**同一位置**同步加权重（见上面「⚠️ 维护须知」）。
+            new Coffee(2),            // 权重 1
         ];
 
         /// <summary>
         /// 基础池的权重 —— 设计文档 2.2 的表，顺序与 <see cref="BuildBasicStartPool"/> 一一对应。
-        /// 末位那个 1 是药(20) 的权重；咖啡(30) 未实现，不在表里。
+        /// 最后两项是药和咖啡，各占 1 权重。
         /// 熔岩瀑布的权重就是这一份（<see cref="LavaWaterfallStartWeights"/> 是它的别名）。
         /// </summary>
         /// <remarks>
@@ -212,7 +210,7 @@ namespace LostCompound.Rooms
         /// 当时按「表里第 3、4 行」去取权重，而重排后的数组顺序让两行硫磺正好错位。
         /// 现按Hyberty裁定改代码修回：文档 2.2 表数值暂未改写，但行为已与「原表 +1」一致。
         /// </remarks>
-        private static readonly int[] BasicStartWeights = [10, 8, 8, 10, 5, 5, 5, 5, 1];
+        private static readonly int[] BasicStartWeights = [10, 8, 8, 10, 5, 5, 5, 5, 1, 1];
 
         /// <summary>
         /// 熔岩瀑布的起始池（语义别名，内容与基础池完全相同）：

@@ -31,6 +31,177 @@ namespace LostCompound.Tools.Players
         /// 饰品栏本质上是「额外 5 个放被动物件的格子」，不限类别。
         /// </summary>
         public List<Item> Accessories { get; } = [];
+        internal bool InMonsterTurn { get; set; }
+        internal ElectronCloud EquippedCloud => Accessories.OfType<ElectronCloud>().FirstOrDefault();
+        private ElectronCloud OwnedCloud => EquippedCloud ?? Inventory.OfType<ElectronCloud>().FirstOrDefault();
+
+        internal void SettleElectronCloudTurn(List<Monster> monsters)
+        {
+            if (EquippedCloud is not { } cloud) return;
+            if (cloud.LockTurns > 0) cloud.LockTurns--;
+            cloud.UpdateCis(Hp);
+            if (cloud.Hybrid == 2) AddShield(cloud.Electrons);
+            if (cloud.IsTrans) Heal(2.0 * cloud.Electrons);
+            if (cloud.Hybrid == 6)
+                foreach (Monster monster in monsters.Where(monster => monster.IsAlive))
+                    monster.TakePenetratingDamage(5.0 * cloud.Electrons);
+            RecomputeStats();
+        }
+
+        internal void CollectElectronCloudParticle()
+        {
+            if (OwnedCloud is not { } cloud) return;
+            cloud.Protons++;
+            cloud.Electrons++;
+        }
+
+        internal void FinishElectronCloudBattle()
+        {
+            if (OwnedCloud is { } cloud) cloud.Electrons = Math.Max(cloud.Electrons, cloud.Protons);
+            RecomputeStats();
+        }
+
+        private bool EditElectronCloud()
+        {
+            if (EquippedCloud is not { } cloud) return false;
+            Console.WriteLine(cloud.DescribePassive());
+            int choice = ReadInt("1.sp  2.sp²  3.sp³  4.dsp²  6.dsp³  7.丢电子  8.丢质子  9.合成氢原子  0.返回");
+            if (choice is 1 or 2 or 3 or 4 or 6)
+            {
+                if (cloud.LockTurns > 0)
+                {
+                    Console.WriteLine($"反式还有 {cloud.LockTurns} 回合不能切换。");
+                    return false;
+                }
+                cloud.SetHybrid(choice, Hp);
+            }
+            else if (choice == 7 && cloud.Electrons > 0) cloud.Electrons--;
+            else if (choice == 8 && cloud.Protons > 0) cloud.Protons--;
+            else if (choice == 9 && CountItemById(ItemIds.Metal) > 0 && CountItemById(ItemIds.SulfuricAcid) > 0)
+            {
+                ConsumeItem(ItemIds.Metal, 1);
+                ConsumeItem(ItemIds.SulfuricAcid, 1);
+                CollectElectronCloudParticle();
+                Console.WriteLine("你从氢气中抓了一个氢原子。");
+            }
+            else return false;
+            RecomputeStats();
+            return true;
+        }
+
+        internal HybertyVariable EquippedHybertyVariable => Accessories.OfType<HybertyVariable>().FirstOrDefault();
+        internal int NuclearImmunityTurns { get; set; }
+        internal int NuclearAftermathTurns { get; set; }
+        internal int NuclearRadiationTurns { get; set; }
+        private NuclearBattery ChargedBattery => Accessories.Concat(Inventory).OfType<NuclearBattery>()
+            .FirstOrDefault(battery => battery.Count > 0 && battery.Charged);
+
+        private void SettleNuclearBattery()
+        {
+            if (NuclearAftermathTurns > 0)
+            {
+                NuclearAftermathTurns--;
+                TakeMechanicDamage(1);
+            }
+            if (NuclearImmunityTurns == 0 && NuclearRadiationTurns > 0)
+            {
+                NuclearRadiationTurns--;
+                ApplyRadiationDamage(1);
+            }
+            if (ChargedBattery is { } battery && Random.Shared.NextDouble() < (Difficulty.IsHard ? 0.001 : 0.0003))
+            {
+                battery.Drain();
+                Hp = Math.Min(Hp, 1);
+                Console.WriteLine("核电池炸膛了！");
+            }
+        }
+
+        internal void FinishNuclearTurn()
+        {
+            lock (_radiationGate)
+            {
+                Inventory.RemoveAll(item => item is NuclearBattery && item.Count <= 0);
+                Accessories.RemoveAll(item => item is NuclearBattery && item.Count <= 0);
+            }
+            if (NuclearImmunityTurns <= 0) return;
+            if (--NuclearImmunityTurns == 0) NuclearRadiationTurns = 15;
+        }
+
+        private bool TryNuclearDeathSave()
+        {
+            if (ChargedBattery is not { } battery) return false;
+            battery.Count = 0;
+            NuclearAftermathTurns = 5;
+            Hp = 1;
+            return true;
+        }
+        private bool HasRhythmString => Accessories.OfType<RhythmString>().Any();
+        private bool _rhythmAttacked;
+        private bool _rhythmStarted;
+        private double _rhythmMultiplier = 1;
+        private double _rhythmFib = 1;
+        private double _rhythmNextFib = 1;
+
+        internal void ResetRhythm()
+        {
+            _rhythmAttacked = false;
+            _rhythmStarted = false;
+            _rhythmMultiplier = 1;
+            _rhythmFib = 1;
+            _rhythmNextFib = 1;
+        }
+
+        internal void AdvanceRhythm()
+        {
+            if (!HasRhythmString)
+            {
+                ResetRhythm();
+                return;
+            }
+            if (_rhythmStarted && !_rhythmAttacked) ResetRhythm();
+            _rhythmStarted = true;
+            _rhythmAttacked = false;
+            double damage = _rhythmFib / 2;
+            (_rhythmFib, _rhythmNextFib) = (_rhythmNextFib, _rhythmFib + _rhythmNextFib);
+            Console.WriteLine($"节奏琴弦反噬：{damage:F1} 点伤害。");
+            TakeMechanicDamage(damage);
+        }
+
+        internal double ApplyRhythmAttack(double damage)
+        {
+            if (!HasRhythmString) return damage;
+            _rhythmAttacked = true;
+            _rhythmMultiplier *= 1.2;
+            return damage * _rhythmMultiplier;
+        }
+
+        private void RegisterRhythmDamage()
+        {
+            if (_inBattle && HasRhythmString) _rhythmMultiplier *= 1.1;
+        }
+
+        internal void SettleAdvancedEquipmentTurn()
+        {
+            if (Accessories.Concat(Inventory).Any(item => item is ChainArmor)) Heal(5);
+            if (Accessories.OfType<RadiationSword>().FirstOrDefault() is { } sword &&
+                ++sword.ExposureTurns >= (Difficulty.IsHard ? 1 : 2))
+            {
+                sword.ExposureTurns = 0;
+                TakeMechanicDamage(1);
+            }
+            if (EquippedHybertyVariable is { } variable && ++variable.Turns >= 3)
+            {
+                variable.Turns = 0;
+                variable.BonusDefense++;
+            }
+        }
+
+        internal void OnAdvancedEquipmentKill()
+        {
+            if (EquippedHybertyVariable is not { } variable) return;
+            variable.BonusDefense++;
+            RecomputeStats();
+        }
 
         /// <summary>饰品栏容量。初始 5，每通关 +1，上限 15。</summary>
         public int AccessorySlots { get; private set; } = 5;
@@ -87,11 +258,12 @@ namespace LostCompound.Tools.Players
 
             while (true)
             {
-                Console.WriteLine("===== 饰品栏 =====");
+                Console.WriteLine("饰品栏");
                 ShowAccessories();
 
                 Console.WriteLine("1.装备   2.卸下   0.返回");
-                int action = ReadInt("饰品栏：1装备 2卸下 0返回");
+                if (EquippedCloud != null) Console.WriteLine("3.电子云杂化");
+                int action = ReadInt("请选择操作");
                 if (action == 0)
                 {
                     // 返回：先清屏再走，别把这一整屏菜单留在战斗日志里盖住战斗记录。
@@ -104,6 +276,11 @@ namespace LostCompound.Tools.Players
                 // 直接退出饰品栏菜单，等价于玩家选了「0.返回」。手输 -1 时 _inputClosed 为 false，
                 // 仍按原来的「什么都不做、重画菜单」处理，交互不变。
                 if (_inputClosed) return changed;
+                if (action == 3 && EquippedCloud != null)
+                {
+                    changed |= EditElectronCloud();
+                    continue;
+                }
 
                 if (action == 1)
                 {
@@ -123,14 +300,15 @@ namespace LostCompound.Tools.Players
                         continue;
                     }
 
-                    Console.WriteLine("可装备的道具（武器/防具/饰品等被动物件）：");
+                    Console.WriteLine("可以装备的道具");
                     foreach (int idx in equipable)
                     {
                         string desc = Inventory[idx] is IEquippable eq ? "  " + eq.DescribePassive() : "";
                         Console.WriteLine("  [" + idx + "] " + Inventory[idx] + desc);
                     }
 
-                    int pick = ReadInt("选择要装备的道具编号(-1取消)");
+                    Console.WriteLine("-1. 返回");
+                    int pick = ReadInt("想装备哪个道具？");
                     if (pick == -1)
                     {
                         // 取消选装备 ⇒ 回到饰品栏菜单那一步（菜单还在，不用重画）。
@@ -155,7 +333,8 @@ namespace LostCompound.Tools.Players
                         continue;
                     }
 
-                    int pick = ReadInt("选择要卸下的道具编号(-1取消)");
+                    Console.WriteLine("-1. 返回");
+                    int pick = ReadInt("想卸下哪个道具？");
                     if (pick == -1)
                     {
                         // 取消选卸下 ⇒ 回到饰品栏菜单那一步。
@@ -172,10 +351,10 @@ namespace LostCompound.Tools.Players
         /// <summary>显示饰品栏内容。</summary>
         public void ShowAccessories()
         {
-            Console.WriteLine($"===== 饰品栏 ({Accessories.Count}/{AccessorySlots}) =====");
+            Console.WriteLine($"饰品栏 {Accessories.Count}/{AccessorySlots}");
             if (Accessories.Count == 0)
             {
-                Console.WriteLine("（空）");
+                Console.WriteLine("空");
                 return;
             }
 
@@ -210,7 +389,7 @@ namespace LostCompound.Tools.Players
 
             if (Accessories.Count >= AccessorySlots)
             {
-                Console.WriteLine($"饰品栏已满（{AccessorySlots} 格）！");
+                Console.WriteLine("饰品栏满了。");
                 return false;
             }
 
@@ -253,7 +432,7 @@ namespace LostCompound.Tools.Players
             // 它既不在饰品栏也不在背包里 —— 直接消失。
             if (Inventory.Count >= InventoryCapacity)
             {
-                Console.WriteLine($"背包已满（{InventoryCapacity} 格），先腾出一格再卸下 {Accessories[index].Name}。");
+                Console.WriteLine($"背包满了，腾个位置再卸下 {Accessories[index].Name} 吧。");
                 return false;
             }
 

@@ -41,6 +41,10 @@ namespace LostCompound.Save
 
         /// <summary>累计通关次数（打通第 10 层）。设计文档第十章的解锁就靠它。</summary>
         public int Clears { get; set; }
+        public bool HardCleared { get; set; }
+        public bool FatalCleared { get; set; }
+        public int PendingHybertyDrops { get; set; }
+        public int PendingNullItems { get; set; }
 
         /// <summary>转化仓内容（未实现，占位）。</summary>
         public List<ItemData> ConversionChamber { get; set; } = [];

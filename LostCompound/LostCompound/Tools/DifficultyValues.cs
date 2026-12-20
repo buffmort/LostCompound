@@ -26,7 +26,16 @@ namespace LostCompound.Tools
     public static class DifficultyValues
     {
         // DESIGN 3.1-3.2: Hyberty.
+        public static int HybertyGrowthPeriod => Difficulty.IsHard ? 3 : 5;
+        public static int HybertyBurnCount => Difficulty.IsHard ? 2 : 1;
+        public static int HybertyBleedDamage => Difficulty.IsHard ? 2 : 1;
         public static double HybertyDuelHp => Difficulty.IsHard ? 400 : 320;
+        public static double FoggedCityDamageMultiplier => Difficulty.IsHard ? 1.2 : 1.1;
+        public static double CityCoffeeChance => Difficulty.IsHard ? 0.5 : 0.7;
+        public static int CoffeeTurns => Difficulty.IsHard ? 10 : 15;
+        public static int CemeteryFearPerTurn => Difficulty.IsHard ? 5 : 2;
+        public static int CemeteryFearPerAttack => Difficulty.IsHard ? 10 : 5;
+        public static int CemeteryCalmPerTurn => Difficulty.IsHard ? 5 : 3;
         public static double HybertyDuelStr(double playerHpRatio) =>
             Difficulty.IsHard ? 3.5 + 1.5 * playerHpRatio : 3.5;
         public static double HybertyDamageCapBypassRatio => Difficulty.IsHard ? 0.10 : 0.20;

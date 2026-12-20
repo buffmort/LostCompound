@@ -18,6 +18,8 @@ namespace LostCompound.Tools.Players
         /// <see cref="AddDefaultRecipes"/> / <see cref="AddTier1Recipes"/>。
         /// </summary>
         public bool Tier1RecipesUnlocked { get; private set; }
+        public bool Tier2RecipesUnlocked { get; private set; }
+        public bool Tier3RecipesUnlocked { get; private set; }
 
         /// <summary>配方 0 是否已经加过（见 <see cref="AddDefaultRecipes"/> 的幂等守卫）。不进存档：读档时重建。</summary>
         private bool _defaultRecipesAdded;
@@ -38,6 +40,8 @@ namespace LostCompound.Tools.Players
             }
             AddDefaultRecipes();
             AddTier1Recipes();
+            AddTier2Recipes();
+            AddTier3Recipes();
         }
 
         /// <summary>
@@ -51,7 +55,7 @@ namespace LostCompound.Tools.Players
             if (_defaultRecipesAdded) return;
             _defaultRecipesAdded = true;
 
-            Console.WriteLine("你成功添加了合成表0!");
+            Console.WriteLine("解锁了配方 0！");
             foreach (ICraftable recipe in RecipeBook.Build(tier0Only: true))
             {
                 Recipes.Add(recipe);
@@ -75,10 +79,28 @@ namespace LostCompound.Tools.Players
 
             // 取「全部」再跳过前 Tier0Count 条 = 配方 1 的条目
             List<ICraftable> all = RecipeBook.Build(tier0Only: false);
-            for (int i = RecipeBook.Tier0Count; i < all.Count; i++)
+            for (int i = RecipeBook.Tier0Count; i < RecipeBook.Tier2Start; i++)
             {
                 Recipes.Add(all[i]);
             }
+        }
+
+        public void AddTier2Recipes()
+        {
+            if (Tier2RecipesUnlocked) return;
+            AddTier1Recipes();
+            Tier2RecipesUnlocked = true;
+            Recipes.AddRange(RecipeBook.Build(tier0Only: false).Skip(RecipeBook.Tier2Start).Take(RecipeBook.Tier3Start - RecipeBook.Tier2Start));
+            Console.WriteLine("你解锁了配方2！");
+        }
+
+        public void AddTier3Recipes()
+        {
+            if (Tier3RecipesUnlocked) return;
+            AddTier2Recipes();
+            Tier3RecipesUnlocked = true;
+            Recipes.AddRange(RecipeBook.Build(tier0Only: false).Skip(RecipeBook.Tier3Start));
+            Console.WriteLine("你解锁了配方3！");
         }
 
         /// <summary>
@@ -107,9 +129,9 @@ namespace LostCompound.Tools.Players
 
             while (true)
             {
-                Console.WriteLine("====合成====");
-                Console.WriteLine("1. 查询合成表");
-                Console.WriteLine("2. 进行合成");
+                Console.WriteLine("合成");
+                Console.WriteLine("1. 查看配方");
+                Console.WriteLine("2. 合成道具");
                 Console.WriteLine(MenuBack + ". 返回");
 
                 int choice = ReadInt("选择操作");
@@ -172,7 +194,7 @@ namespace LostCompound.Tools.Players
 
             if (available.Count == 0)
             {
-                Console.WriteLine("你没有任何道具合成!");
+                Console.WriteLine("材料不够，暂时合成不了道具。");
                 return false;
             }
 
@@ -210,7 +232,7 @@ namespace LostCompound.Tools.Players
 
             while (true)
             {
-                Console.WriteLine(pages > 1 ? title + "（第 " + page + "/" + pages + " 页）" : title);
+                Console.WriteLine(pages > 1 ? title + "  " + page + "/" + pages + " 页" : title);
 
                 int start = (page - 1) * RecipePageSize;
                 int end = Math.Min(start + RecipePageSize, list.Count);
@@ -218,7 +240,7 @@ namespace LostCompound.Tools.Players
                 {
                     ICraftable recipe = list[i];
                     string mark = markCraftable
-                        ? (recipe.CanCraft(this) ? "  ✔" : "  （材料不足）")
+                        ? (recipe.CanCraft(this) ? "  ✔" : "  材料不足")
                         : "";
                     // **编号是本页内的 0 起序号**（0~9），不是全局下标 ——
                     // 屏幕上一眼能看到的就是这个数，不会出现「翻到第 3 页却要输 23」这种别扭事。
@@ -229,7 +251,7 @@ namespace LostCompound.Tools.Players
                     ? "  n=下一页  p=上一页  " + MenuBack + "=返回"
                     : "  " + MenuBack + "=返回");
 
-                Console.WriteLine("请选择:");
+                Console.WriteLine("请选择配方");
                 string line = LostCompound.UI.TerminalPlay.ReadLine();
                 if (line == null)
                 {
@@ -263,7 +285,7 @@ namespace LostCompound.Tools.Players
                         if (markCraftable) continue;
                         return 0;
                     }
-                    Console.WriteLine("这一页没有这个编号（0-" + (end - start - 1) + "）。");
+                    Console.WriteLine("这一页没有这个编号。");
                     continue;
                 }
                 Console.WriteLine("输入无法识别，请输入编号 / n / p。");
@@ -294,7 +316,7 @@ namespace LostCompound.Tools.Players
             }
             while (true)
             {
-                Console.WriteLine("====标准合成（合成台）====");
+                Console.WriteLine("合成台");
 
                 if (CraftOne())
                 {

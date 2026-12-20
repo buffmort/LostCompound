@@ -36,6 +36,8 @@ namespace LostCompound.Tools.Players
         /// 加配方 0 的条目时记得把它插在前 12 条之内、并把本常量 +1。
         /// </summary>
         public const int Tier0Count = 12;
+        public const int Tier2Start = 22;
+        public const int Tier3Start = 32;
 
         /// <summary>
         /// 全部已实现的配方，**按档位顺序排列**（前 <see cref="Tier0Count"/> 条是配方 0）。
@@ -71,6 +73,19 @@ namespace LostCompound.Tools.Players
             // 放在配方 1 而不是配方 0 —— 它只在放射性区域那一层才有意义，
             // 而硫酸本身是配方 1 的产物，配方 0 里根本凑不出来。
             ("盖革计数器", [[ItemIds.Metal, 2], [ItemIds.GlassJar, 1], [ItemIds.SulfuricAcid, 1]], () => new GeigerCounter(1)),
+            ("万能药", [[ItemIds.IodineTablet, 1], [ItemIds.Medicine, 1], [ItemIds.Sulphur, 1]], () => new UniversalMedicine(1)),
+            ("金药", [[ItemIds.UniversalMedicine, 1], [ItemIds.Medicine, 2]], () => new GoldenMedicine(1)),
+            ("除法运算符", [[ItemIds.CompressedSandBottle, 1], [ItemIds.GoldenMedicine, 1], [ItemIds.Wood, 10]], () => new DivisionOperator(1)),
+            ("反药", [[ItemIds.UniversalMedicine, 1], [ItemIds.IodineTablet, 1]], () => new ReverseMedicine(1)),
+            ("神药", [[ItemIds.GoldenMedicine, 1], [ItemIds.UniversalMedicine, 1], [ItemIds.Medicine, 1], [ItemIds.IodineTablet, 1]], () => new GodPotion(1)),
+            ("Hyberty 变量", [[ItemIds.RadioactiveOre, 5], [ItemIds.Shield, 1]], () => new HybertyVariable(1)),
+            ("节奏琴弦", [[ItemIds.Metal, 5], [ItemIds.Cloak, 1]], () => new RhythmString(1)),
+            ("核电池", [[ItemIds.RedPhosphorus, 1], [ItemIds.GlassJar, 1], [ItemIds.Sand, 1], [ItemIds.Metal, 1], [ItemIds.RadioactiveOre, 2], [ItemIds.SulfuricAcid, 1]], () => new NuclearBattery(1)),
+            ("未完成鳞甲", [[ItemIds.Metal, 3]], () => new UnfinishedScaleArmor(1)),
+            ("锁子甲", [[ItemIds.ChainLink, 3]], () => new ChainArmor(1)),
+            ("变量 i", [[ItemIds.HybertyDrop, 1]], () => new VariableI(1)),
+            ("骰子", [[ItemIds.DivisionOperator, 2]], () => new Dice(1)),
+            ("循环泵", [[ItemIds.HybertyDrop, 3], [ItemIds.Metal, 3]], () => new LoopPump(1)),
         ];
 
         /// <summary>按档位造一批配方（`tier0Only` = 只要配方 0 的那前 12 条）。</summary>
@@ -93,6 +108,7 @@ namespace LostCompound.Tools.Players
         /// 全部已实现的配方（合成台做补集时的"全集"）。
         /// 数据来自 <see cref="RecipeBook.All"/> —— 不再单独维护一份。
         /// </summary>
-        public static List<ICraftable> BuildAllImplementedRecipes() => RecipeBook.Build(tier0Only: false);
+        public static List<ICraftable> BuildAllImplementedRecipes() =>
+            RecipeBook.Build(tier0Only: false).Take(RecipeBook.Tier2Start).ToList();
     }
 }

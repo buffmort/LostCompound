@@ -24,6 +24,35 @@ namespace LostCompound.Tools.Players
     {
 
         public int SkipTurn { get; set; }
+        internal bool HasDrunkCoffee { get; set; }
+        internal int CoffeeTurnsRemaining { get; set; }
+        internal int GoldenMedicineTurns { get; set; }
+        internal bool ReverseMedicineActive { get; set; }
+        private double _coffeeStrengthMultiplier = 1.0;
+
+        internal void DrinkCoffee()
+        {
+            if (HasDrunkCoffee)
+            {
+                Console.WriteLine("为什么会变成这样呢?");
+                Hp = 0;
+                return;
+            }
+
+            HasDrunkCoffee = true;
+            CoffeeTurnsRemaining = DifficultyValues.CoffeeTurns;
+            Console.WriteLine($"接下来 {CoffeeTurnsRemaining} 回合，你的力量会忽高忽低。");
+        }
+
+        private void UpdateCoffeeEffect()
+        {
+            _coffeeStrengthMultiplier = 1.0;
+            if (CoffeeTurnsRemaining <= 0) return;
+
+            CoffeeTurnsRemaining--;
+            _coffeeStrengthMultiplier = 0.8 + 0.7 * Random.Shared.NextDouble();
+            if (Random.Shared.NextDouble() < 0.05) AddSkipTurn(1);
+        }
 
         /// <summary>
         /// **行为计数**：本回合玩家能做几次行动。默认 1，2 = 「城市双动」式的两次行动。
@@ -267,6 +296,19 @@ namespace LostCompound.Tools.Players
             // 现在收进这里，并把结果记在 SkippedThisTurn 上供本次回合的每一次玩家行动读取。
             // 位置刻意放在「你的回合」之后：这样日志顺序仍是「你的回合」→「你被跳过回合！」，
             // 与搬家前一致；而 SkipTurn 每回合只在这里消费一次（不是每个行动扣一次）。
+            UpdateCoffeeEffect();
+            SettleNuclearBattery();
+            if (!IsAlive) return;
+            SettleAdvancedEquipmentTurn();
+            if (!IsAlive) return;
+            AdvanceRhythm();
+            if (!IsAlive) return;
+            if (GoldenMedicineTurns > 0)
+            {
+                GoldenMedicineTurns--;
+                if (Hp >= BaseHp) GrowBaseHp(5);
+                else Heal(50);
+            }
             SkippedThisTurn = TryConsumeSkipTurn();
 
             // 护盾是「本回合」的资源，不跨回合累积 —— 回合一开始先清空，

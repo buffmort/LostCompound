@@ -15,9 +15,9 @@ namespace LostCompound.Items.Consumables
     {
         /// <summary>
         /// 距离消失还剩几场战斗。**必须跨存档保留**：它决定道具还能不能继续用，
-        /// 不存的话读档后计时器会重置回 3，等于白送保质期。
+        /// 不存的话读档后计时器会重置回 4，等于白送保质期。
         /// </summary>
-        public int Timer { get; set; } = 3;
+        public int Timer { get; set; } = 4;
 
         /// <summary>存档键名。**发布后不能改**。</summary>
         private const string StateKeyTimer = "timer";
@@ -26,12 +26,12 @@ namespace LostCompound.Items.Consumables
 
         public void LoadState(IReadOnlyDictionary<string, int> state)
         {
-            // 缺键 = 旧存档没这一项，保持构造时的默认值 3（与升级前行为一致）
+            // 缺键 = 旧存档没这一项，保持构造时的默认值 4（与升级前行为一致）
             if (state.TryGetValue(StateKeyTimer, out int timer))
             {
-                // 夹到 [0, 3]：构造时的默认值 3 是它的寿命上限，
+                // 夹到 [0, 4]：构造时的默认值 4 是它的寿命上限，
                 // 负数会让 ShouldRemove 立刻成立（读档瞬间「热硫已消失」）
-                Timer = Math.Clamp(timer, 0, 3);
+                Timer = Math.Clamp(timer, 0, 4);
             }
         }
 
@@ -45,7 +45,7 @@ namespace LostCompound.Items.Consumables
             {
                 Console.WriteLine("热硫已消失!");
             }
-            return Timer <= 0;
+            return Count <= 0 || Timer <= 0;
         }
 
         public Item Become()

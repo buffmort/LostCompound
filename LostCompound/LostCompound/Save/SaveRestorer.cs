@@ -81,6 +81,7 @@ namespace LostCompound.Save
                 difficulty = GameDifficulty.Normal;
             }
             Difficulty.Restore(difficulty);
+            Difficulty.RestoreFatalStage(data.FatalSecondStage);
             tmg = new IsaacMazeGenerator(data.Rows, data.Cols, envType, data.Seed, GameProgress.Layer);
             tmg.Generate();
             map = tmg.Grid;
@@ -116,6 +117,14 @@ namespace LostCompound.Save
 
             // 镜子(45) 留下的朝向（只属于这一局）：名字要跟着复原成「左旋-张三」。
             player.RestoreMirrorSide(data.Player.MirrorSide);
+            player.FloodedCavernSulphurReceived = data.Player.FloodedCavernSulphurReceived;
+            player.HasDrunkCoffee = data.Player.HasDrunkCoffee;
+            player.CoffeeTurnsRemaining = data.Player.CoffeeTurnsRemaining;
+            player.GoldenMedicineTurns = data.Player.GoldenMedicineTurns;
+            player.ReverseMedicineActive = data.Player.ReverseMedicineActive;
+            player.NuclearImmunityTurns = data.Player.NuclearImmunityTurns;
+            player.NuclearAftermathTurns = data.Player.NuclearAftermathTurns;
+            player.NuclearRadiationTurns = data.Player.NuclearRadiationTurns;
 
             // ---- 5. 配方 ----
             // 配方表不可序列化（里面是 Func<Item>），只存了「解锁到第几档」，
@@ -125,6 +134,9 @@ namespace LostCompound.Save
             {
                 player.AddTier1Recipes();
             }
+            if (data.Player.Tier2RecipesUnlocked) player.AddTier2Recipes();
+            if (data.Player.Tier3RecipesUnlocked) player.AddTier3Recipes();
+            player.LoopPumpActive = data.Player.LoopPumpActive;
 
             // 派生值（Str / Atk / Def）不属于存档：这里按「基础值 + 环境 + buff + 装备」重算一次。
             // 调用点刻意放在 RestoreFromSave 之后（装备 / buff 都已就位），
