@@ -822,7 +822,7 @@ namespace LostCompound.Tools.Players
                         // 为什么要停下来等：原先这里一发现举牌就 AdvanceLayer，
                         // 玩家打完 Boss 后**连一秒都没有**，下一层的图已经铺好了 ——
                         // 既看不到「我打赢了」，也没机会整理背包 / 合成 / 换饰品再走。
-                        // 换层是本局唯一一个不可逆的大事（新图、新环境、回血 70%），
+                        // 换层会生成新地图、新环境，并按难度恢复生命。
                         // 值得一次明确的「确认离开」。
                         //
                         // 为什么问在这里而不是在 BossRoom 里问（Hyberty 选的 B 方案）：
@@ -1093,9 +1093,6 @@ namespace LostCompound.Tools.Players
             }
         }
 
-        /// <summary>换层时回复的最大生命比例（Hyberty裁定：**恢复 70%**）。</summary>
-        private const double NextLayerHealRatio = 0.7;
-
         /// <summary>
         /// 换到下一层：加层数、按新层数派生种子、重建地图与环境、把玩家挪到新图起点、存一次档。
         ///
@@ -1164,9 +1161,9 @@ namespace LostCompound.Tools.Players
             // 要等到下一场战斗的 OnTurnStart 才补上（ContinueGame 里也是这么做的）。
             RecomputeStats();
 
-            // 回血 70% 上限，不超过最大生命（Hyberty裁定）。
+            // 普通模式回满生命，困难模式恢复最大生命的一半。
             // 报「实际回复量」而不是名义值：血满时会写出「你恢复了 140 点生命」但实际 +0。
-            double actualHeal = Heal(BaseHp * NextLayerHealRatio);
+            double actualHeal = Heal(BaseHp * (Difficulty.IsHard ? 0.5 : 1.0));
 
             // 存档会话里存的是「当前这一局的玩家 + 地图 + 生成器」，换图后必须重新登记，
             // 否则关窗口时钩子会拿着上一层的图去存档。
