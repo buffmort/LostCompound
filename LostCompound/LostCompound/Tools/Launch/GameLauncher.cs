@@ -64,13 +64,15 @@ namespace LostCompound.Tools.Launch
             }
         }
 
-        // 标题控制在 71 列以内，普通终端也能完整显示。
+        // 每行缩进一格，做出向右倾斜的字形。
         private static readonly string[] BANNER = [
-                "|      ___   ____ _____  ____  ___  |   | ____   ___  |   | |   | ____",
-                "|     /   \\ /       |   /     /   \\ |\\ /| |   \\ /   \\ |   | |\\  | |   \\",
-                "|     |   | \\___    |   |     |   | | V | |___/ |   | |   | | \\ | |   |",
-                "|     |   |     \\   |   |     |   | |   | |     |   | |   | |  \\| |   |",
-                "|____ \\___/ ____/   |   \\____ \\___/ |   | |     \\___/ \\___/ |   | |___/",
+                "      ||         /====\\    /=====   ========   /=====    /====\\   ||    ||  ======\\    /====\\   ||    ||  ||    ||  =====\\",
+                "     ||        ||    ||  ||           ||     ||        ||    ||  ||\\  /||  ||    ||  ||    ||  ||    ||  ||\\   ||  ||    \\",
+                "    ||        ||    ||  ||           ||     ||        ||    ||  || \\/ ||  ||    ||  ||    ||  ||    ||  || \\  ||  ||    ||",
+                "   ||        ||    ||   \\====\\      ||     ||        ||    ||  ||    ||  ||====/   ||    ||  ||    ||  ||  \\ ||  ||    ||",
+                "  ||        ||    ||        ||     ||     ||        ||    ||  ||    ||  ||        ||    ||  ||    ||  ||   \\||  ||    ||",
+                " ||        ||    ||        ||     ||     ||        ||    ||  ||    ||  ||        ||    ||  ||    ||  ||    ||  ||    /",
+                "||======   \\====/   =====/       ||      \\=====    \\====/   ||    ||  ||         \\====/    \\====/   ||    ||  =====/",
         ];
 
         /// <summary>
@@ -115,14 +117,14 @@ namespace LostCompound.Tools.Launch
             try
             {
                 Console.ForegroundColor = ConsoleColor.DarkGray;
-                Console.WriteLine("  ── LOST COMPOUND ───────────────────────────────────────────────────");
+                Console.WriteLine("  ── LOST COMPOUND " + new string('─', BANNER.Max(line => line.Length) - 17));
                 Console.ForegroundColor = ConsoleColor.DarkYellow;
                 foreach (string line in BANNER)
                     Console.WriteLine("  " + line);
                 Console.ForegroundColor = ConsoleColor.Gray;
                 Console.WriteLine("  A game by Hyberty");
                 Console.ForegroundColor = ConsoleColor.DarkGray;
-                Console.WriteLine("  ───────────────────────────────────────────────────────────────────");
+                Console.WriteLine("  " + new string('─', BANNER.Max(line => line.Length)));
             }
             finally
             {

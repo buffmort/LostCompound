@@ -65,7 +65,6 @@ namespace LostCompound.UI
         private string _lastEnemies = "";          // 上次画过的敌人文本
         private string _lastBuffs = "";            // 上次画过的 Buff 文本
         private string _lastInfo = "";             // 上次画过的信息框文本
-        private readonly List<string> _info = [];  // 信息框内容（获得物品 / 装备变化 / 中了 debuff）
 
         // ---- 实时刷新（后台重绘线程）----
         //
@@ -696,15 +695,11 @@ namespace LostCompound.UI
         /// 「你获得了木头 x3」「你中了锈蚀」「锈铁傀儡受到 12 点伤害」混在一起，
         /// 打起来之后根本分不清刚才到底发生了什么。分框之后两边各自只说自己那一类事。
         /// </summary>
-        public void PushInfo(string line)
+        public void DrawInfo(string text)
         {
-            if (TerminalPlay.Report("INFO", line)) return;
-            _info.Add(line);
-            while (_info.Count > InfoRows) _info.RemoveAt(0);
-
-            string text = string.Join("\n", _info);
             if (text == _lastInfo) return;
             _lastInfo = text;
+            if (TerminalPlay.Report("INFO", text)) return;
             DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, "信息", InfoRows, SplitLines(text));
         }
 

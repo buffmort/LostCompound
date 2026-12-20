@@ -13,15 +13,17 @@ namespace LostCompound.Monsters.Boss
         private readonly Player _player;
         private readonly double _maxHp;
         private readonly bool _hasWindow;
+        private readonly bool _debugEncounter;
         private int _turnsTaken;
         private int _fibonacciPrevious;
         private int _fibonacciNext = 1;
         private bool _defenseRaised;
 
-        public Hyberty(Player player, bool hasWindow)
+        public Hyberty(Player player, bool hasWindow, bool debugEncounter = false)
         {
             _player = player;
             _hasWindow = hasWindow;
+            _debugEncounter = debugEncounter;
             double entryHp = player.Hp;
             _maxHp = hasWindow
                 ? (entryHp * 20 + 7810.8) * Math.Max(entryHp / player.BaseHp, 0.4)
@@ -46,16 +48,24 @@ namespace LostCompound.Monsters.Boss
 
         internal void AnnounceEncounter(Player player)
         {
-            Console.WriteLine("Hyberty：又有人走到这里了。");
+            player.LimitHybertyInventory();
+            Console.WriteLine(HybertyDialogue.Encounter);
             if (!_hasWindow) return;
+
+            if (!_debugEncounter && !Profile.Current.HasEncounteredWindowHyberty)
+            {
+                Profile.Current.HasEncounteredWindowHyberty = true;
+                Profile.Save();
+                return;
+            }
 
             if (HasUsablePickaxe(player))
             {
-                Console.WriteLine("背包里的镐子微微震动。窗框上的裂缝正对着你。");
+                Console.WriteLine(HybertyDialogue.PickaxeHint);
             }
             else
             {
-                Console.WriteLine("窗框上有一道裂缝。徒手掰不开它。");
+                Console.WriteLine(HybertyDialogue.WindowHint);
             }
         }
 
@@ -67,13 +77,23 @@ namespace LostCompound.Monsters.Boss
             if (!player.IsAlive) return false;
 
             PlayerEscaped = true;
-            Console.WriteLine("你一镐砸穿窗框，翻出了房间。");
-            Console.WriteLine("Hyberty：原来……还有窗户。");
+            Console.WriteLine(HybertyDialogue.WindowEscape);
             return true;
         }
 
         public override void PlanIntent(Player player)
         {
+            if (!_hasWindow)
+            {
+                _turnsTaken++;
+                int period = player.EquippedHybertyVariable != null ? 7 : DifficultyValues.HybertyGrowthPeriod;
+                if (_turnsTaken % period == 0)
+                {
+                    Atk += _fibonacciNext;
+                    (_fibonacciPrevious, _fibonacciNext) = (_fibonacciNext, Math.Min(127, _fibonacciPrevious + _fibonacciNext));
+                    Console.WriteLine($"Hyberty 的攻击力提高到 {Atk:F0}。");
+                }
+            }
             SetPlannedOption(_hasWindow ? _turnsTaken % 2 : RollIndex(9));
             if (!_hasWindow && Hp < 30) SetPlannedOption(9);
         }
@@ -109,16 +129,9 @@ namespace LostCompound.Monsters.Boss
         public override void OnMonsterTurn(Player player)
         {
             int option = TakePlannedOption(_hasWindow ? 2 : 9);
-            _turnsTaken++;
+            if (_hasWindow) _turnsTaken++;
             if (!_hasWindow)
             {
-                int period = player.EquippedHybertyVariable != null ? 7 : DifficultyValues.HybertyGrowthPeriod;
-                if (_turnsTaken % period == 0)
-                {
-                    Atk += _fibonacciNext;
-                    (_fibonacciPrevious, _fibonacciNext) = (_fibonacciNext, Math.Min(127, _fibonacciPrevious + _fibonacciNext));
-                    Console.WriteLine($"Hyberty 的攻击力提高到 {Atk:F0}。");
-                }
                 if (Hp < 30) option = 9;
                 else if (option == 9) option = 0;
             }
@@ -126,15 +139,15 @@ namespace LostCompound.Monsters.Boss
             {
                 case 0: Attack(player); break;
                 case 1: player.TakeMechanicDamage(player.Hp * DifficultyValues.HybertyLifeDrainRatio); break;
-                case 2: AddShield(100); SkipTurn = 2; break;
-                case 3: Def += 10; _defenseRaised = true; break;
+                case 2: AddShield(100); SkipTurn = 2; Console.WriteLine("Hyberty 获得 100 点护盾，暂停行动 2 回合。"); break;
+                case 3: if (!_defenseRaised) { Def += 10; _defenseRaised = true; Console.WriteLine("Hyberty 的防御提高了 10 点。"); } else Attack(player); break;
                 case 4: player.BurnHybertyInventory(DifficultyValues.HybertyBurnCount); break;
                 case 5: player.AddBuff(new LostCompound.Buffs.Types.BleedBuff(DifficultyValues.HybertyBleedDamage, LostCompound.Buffs.Buff.Permanent)); break;
                 case 6:
                     for (int i = 0; i < 3 && player.IsAlive; i++) player.TakeDamage(AttackStrength(player) * 0.3);
                     break;
-                case 7: Buffs.RemoveAll(buff => buff.IsDebuff); Hp = Math.Min(_maxHp, Hp + _maxHp * 0.05); break;
-                case 8: player.AddSkipTurn(1); break;
+                case 7: Buffs.RemoveAll(buff => buff.IsDebuff); Hp = Math.Min(_maxHp, Hp + _maxHp * 0.05); Console.WriteLine("Hyberty 净化了负面状态并恢复生命。"); break;
+                case 8: player.AddSkipTurn(1); Console.WriteLine("Hyberty 干扰了你的下一回合。"); break;
                 case 9: player.Hp = 0; Console.WriteLine("Hyberty 发动了处决。"); break;
             }
         }

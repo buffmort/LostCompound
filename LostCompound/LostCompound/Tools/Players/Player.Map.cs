@@ -129,7 +129,7 @@ namespace LostCompound.Tools.Players
             }
 
             if (_map[newRow][newCol] is BossRoom { IsCleaned: false, EnvKind: EnvType.RadioactiveArea } bossRoom
-                && Hyberty.CanUseWindowEnding && !Hyberty.HasUsablePickaxe(this))
+                && Hyberty.CanUseWindowEnding && LostCompound.Save.Profile.Current.HasEncounteredWindowHyberty && !Hyberty.HasUsablePickaxe(this))
             {
                 Console.WriteLine("你没有能破窗的镐子。");
                 bool canSearch = !Difficulty.IsHard && !bossRoom.PickaxeCacheUsed;

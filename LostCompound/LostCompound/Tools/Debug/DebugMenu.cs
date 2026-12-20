@@ -14,6 +14,7 @@ using LostCompound.Rooms.Types;
 using LostCompound.Tools;
 
 using LostCompound.Tools.Players;
+using LostCompound.UI;
 
 namespace LostCompound.Tools.Debug
 {
@@ -79,6 +80,12 @@ namespace LostCompound.Tools.Debug
                 TwistedPairP1 p1 = new TwistedPairP1(state);
                 return [p1, new TwistedPairP2(state, p1)];
             }),
+            ("食人鱼", () => [new Piranha()]),
+            ("洞潜僵尸", () => [new DiverZombie()]),
+            ("穿模骆驼", () => [new Camel()]),
+            ("盾兵", () => [new ShieldSoldier()]),
+            ("Hyberty（正式决斗）", () => [new Hyberty(DebugPlayer(), false, true)]),
+            ("Hyberty（破窗阶段）", () => [new Hyberty(DebugPlayer(), true, true)]),
         ];
 
         /// <summary>
@@ -86,6 +93,24 @@ namespace LostCompound.Tools.Debug
         /// 任一步取消（空行 / 输入流结束）都会直接返回主菜单，不会开一场空战斗。
         /// </summary>
         public static void RunDebugBattle()
+        {
+            int? choice = ReadIntOrCancel("调试难度：1. 普通  2. 困难（回车取消）");
+            if (choice is not (1 or 2)) return;
+            GameDifficulty previous = Difficulty.Current;
+            bool previousFatalStage = Difficulty.FatalSecondStage;
+            try
+            {
+                Difficulty.StartRun(choice == 2 ? GameDifficulty.Hard : GameDifficulty.Normal);
+                RunSelectedDebugBattle();
+            }
+            finally
+            {
+                Difficulty.Restore(previous);
+                Difficulty.RestoreFatalStage(previousFatalStage);
+            }
+        }
+
+        private static void RunSelectedDebugBattle()
         {
             List<Monster> monsters = SelectMonsters();
             if (monsters == null)
@@ -122,6 +147,12 @@ namespace LostCompound.Tools.Debug
             tmg.Generate();
             Room[][] map = tmg.Grid;
             p.JoinMap(map);
+            if (env.HasHotRooms && p.CurrentRoom != null)
+            {
+                int? hot = ReadIntOrCancel("房间温度：1. 普通  2. 高温（回车取消）");
+                if (hot is not (1 or 2)) return;
+                p.CurrentRoom.IsHot = hot == 2;
+            }
 
             // 装上分栏界面再打：这样敌人框 / 状态栏 / Buff 框 / 日志区与正局完全一致
             // （以前调试战斗直接往控制台打，框相关的排版问题在调试里根本看不见）。
@@ -164,7 +195,7 @@ namespace LostCompound.Tools.Debug
 
             Console.WriteLine("------------ 获取道具 ------------");
 
-            // page = 0 表示「全部」（保留入口，但明确警告会刷屏）
+            // page = 0 单独显示特殊 ID，避免超长列表挤掉日志。
             int page;
             while (true)
             {
@@ -173,7 +204,7 @@ namespace LostCompound.Tools.Debug
                 {
                     Console.WriteLine("  " + p + ". " + ((p - 1) * PageSize + 1) + "-" + (p * PageSize));
                 }
-                Console.WriteLine("  " + (pageCount + 1) + ". 全部1");
+                Console.WriteLine("  " + (pageCount + 1) + ". 特殊道具（ID ≤ 0）");
                 Console.WriteLine("  0. 取消");
 
                 int? input = ReadIntOrCancel("请输入区间编号: ");
@@ -184,7 +215,7 @@ namespace LostCompound.Tools.Debug
                 }
                 if (input.Value == pageCount + 1)
                 {
-                    page = 0;          // 全部
+                    page = 0;
                     break;
                 }
                 if (input.Value >= 1 && input.Value <= pageCount)
@@ -196,7 +227,7 @@ namespace LostCompound.Tools.Debug
             }
 
             int low = page == 0 ? int.MinValue : (page - 1) * PageSize + 1;
-            int high = page == 0 ? int.MaxValue : page * PageSize;
+            int high = page == 0 ? 0 : page * PageSize;
 
             // ── 1. 选道具：一页内用**字母**选，n/p 翻页，数字仍可直接填 ID ──
             // 为什么要字母：ID 是稀疏的（1..45 里有不少空号），而且同一个数字既像「编号」
@@ -222,7 +253,7 @@ namespace LostCompound.Tools.Debug
                 }
 
                 Console.WriteLine(page == 0
-                    ? "------------ 全部道具 ------------"
+                    ? "------------ 特殊道具 ------------"
                     : "------------ 第 " + page + "/" + pageCount + " 页（ID " + low + "-" + high + "）------------");
 
                 for (int i = 0; i < pageItems.Count; i++)
@@ -234,7 +265,7 @@ namespace LostCompound.Tools.Debug
                 Console.WriteLine("----------------------------------");
 
                 Console.WriteLine("请选择:");
-                string line = Console.ReadLine();
+                string line = TerminalPlay.ReadLine();
                 if (line == null || line.Trim().Length == 0)
                 {
                     Console.WriteLine("已取消。\n");
@@ -249,22 +280,16 @@ namespace LostCompound.Tools.Debug
                 }
                 if (key2 == "n")
                 {
-                    if (page != 0)   // 「全部」没有页可翻
-                    {
-                        page = page % pageCount + 1;
-                        low = (page - 1) * PageSize + 1;
-                        high = page * PageSize;
-                    }
+                    page = (page + 1) % (pageCount + 1);
+                    low = page == 0 ? int.MinValue : (page - 1) * PageSize + 1;
+                    high = page == 0 ? 0 : page * PageSize;
                     continue;
                 }
                 if (key2 == "p")
                 {
-                    if (page != 0)
-                    {
-                        page = (page - 2 + pageCount) % pageCount + 1;
-                        low = (page - 1) * PageSize + 1;
-                        high = page * PageSize;
-                    }
+                    page = (page + pageCount) % (pageCount + 1);
+                    low = page == 0 ? int.MinValue : (page - 1) * PageSize + 1;
+                    high = page == 0 ? 0 : page * PageSize;
                     continue;
                 }
                 if (key2.Length == 1 && key2[0] >= 'a' && key2[0] <= 'z')
@@ -413,28 +438,41 @@ namespace LostCompound.Tools.Debug
         /// </summary>
         private static List<Monster> SelectMonsters()
         {
+            List<Monster> monsters = [];
+            Console.WriteLine("------------ 选择怪物 ------------");
+            for (int i = 0; i < MonsterCatalog.Length; i++)
+                Console.WriteLine("  " + i + ". " + MonsterCatalog[i].Label);
+            Console.WriteLine("可重复选择怪物，选好后输入 -1 开战（回车取消）。");
             while (true)
             {
-                Console.WriteLine("------------ 选择怪物 ------------");
-                for (int i = 0; i < MonsterCatalog.Length; i++)
-                {
-                    Console.WriteLine("  " + i + ". " + MonsterCatalog[i].Label);
-                }
-                Console.WriteLine("  （回车取消）");
-                Console.WriteLine("----------------------------------");
-
-                int? choice = ReadIntOrCancel("请选择: ");
+                Console.WriteLine("已选：" + (monsters.Count == 0 ? "无" : string.Join("、", monsters.Select(m => m.Name))));
+                int? choice = ReadIntOrCancel("请选择怪物编号（-1 确认）：");
                 if (choice == null)
                 {
                     return null;
                 }
+                if (choice == -1 && monsters.Count > 0) return monsters;
                 if (choice.Value < 0 || choice.Value >= MonsterCatalog.Length)
                 {
                     // 与主菜单同一套容错风格：越界就重问，不崩
                     Console.WriteLine("没有这个选项。\n");
                     continue;
                 }
-                return MonsterCatalog[choice.Value].Build();
+                List<Monster> selected = MonsterCatalog[choice.Value].Build();
+                if (selected[0] is Hyberty)
+                {
+                    if (monsters.Count == 0) return selected;
+                    Console.WriteLine("Hyberty 必须单独挑战。");
+                    continue;
+                }
+                if (monsters.Count + selected.Count > MobSpawner.MaxMonsters)
+                {
+                    Console.WriteLine("怪物数量已达到上限。");
+                    continue;
+                }
+                foreach (Monster monster in selected) monster.OnSpawn(GameProgress.Layer);
+                monsters.AddRange(selected);
+                if (monsters.Count == MobSpawner.MaxMonsters) return monsters;
             }
         }
 
@@ -632,7 +670,7 @@ namespace LostCompound.Tools.Debug
             while (true)
             {
                 Console.WriteLine(prompt);
-                string line = Console.ReadLine();
+                string line = TerminalPlay.ReadLine();
                 if (line == null)
                 {
                     // 输入流结束：当作取消，否则外层重问循环会永不退出（空转）

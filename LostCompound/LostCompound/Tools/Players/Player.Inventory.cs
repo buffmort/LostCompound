@@ -51,6 +51,14 @@ namespace LostCompound.Tools.Players
 
         internal bool LoopPumpActive { get; set; }
         internal int HybertyRewardCount { get; set; }
+        internal void LimitHybertyInventory()
+        {
+            lock (_radiationGate)
+                foreach (Item item in Inventory)
+                    item.Count = Math.Min(item.Count, 10);
+            SyncRadiationBuff();
+            RecomputeStats();
+        }
         private List<Item> _loopPumpSnapshot;
 
         private static bool CanRestoreWithLoopPump(Item item) => item.Id is

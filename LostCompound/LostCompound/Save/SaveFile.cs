@@ -86,7 +86,7 @@ namespace LostCompound.Save
         /// **4 = 签名改成两轮 SHA256（一次哈希 → 加盐 → 二次哈希）** —— 3 版存档读不出来，会被删掉。<br>
         /// **5 = Payload 改成两层 base64**（Hyberty：单 base 两次，盐不进存档）。
         /// </summary>
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         /// <summary>
         /// 签名用的**盐**（Hyberty 2026-11-01 定：用「HYB」）。

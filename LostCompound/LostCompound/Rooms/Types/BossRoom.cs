@@ -67,7 +67,7 @@ namespace LostCompound.Rooms.Types
                     {
                         // 本局最后一层 Boss = 通关（层数每局不一样，普通 10-12 / 困难 7-11）。
                         Console.WriteLine("恭喜通关！你走完了全部 " + GameProgress.LastLayer + " 层。");
-                        p.MarkGameCleared();
+                        p.MarkGameCleared(result == BattleResult.Escaped);
                     }
                     else
                     {

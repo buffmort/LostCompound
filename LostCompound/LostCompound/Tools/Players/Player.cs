@@ -206,6 +206,7 @@ namespace LostCompound.Tools.Players
 
         /// <summary>「这一局通关了」的举牌（打完第 <see cref="GameProgress.FinalLayer"/> 层的 Boss）。</summary>
         public bool GameCleared { get; private set; }
+        internal bool EscapedThroughWindow { get; private set; }
 
         /// <summary>举牌：请求进入下一层（只在 Boss 被打死、玩家还活着时调用）。</summary>
         public void RequestNextLayer()
@@ -220,9 +221,10 @@ namespace LostCompound.Tools.Players
         }
 
         /// <summary>举牌：通关。</summary>
-        public void MarkGameCleared()
+        public void MarkGameCleared(bool escapedThroughWindow = false)
         {
             GameCleared = true;
+            EscapedThroughWindow = escapedThroughWindow;
         }
 
         /// <summary>

@@ -41,6 +41,7 @@ namespace LostCompound.Save
 
         /// <summary>累计通关次数（打通第 10 层）。设计文档第十章的解锁就靠它。</summary>
         public int Clears { get; set; }
+        public bool HasEncounteredWindowHyberty { get; set; }
         public bool HardCleared { get; set; }
         public bool FatalCleared { get; set; }
         public int PendingHybertyDrops { get; set; }

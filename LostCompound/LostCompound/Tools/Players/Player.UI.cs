@@ -3,6 +3,7 @@
 
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
+using LostCompound.MapEnvironment.Environments;
 using LostCompound.Rooms;
 using LostCompound.Items;
 using LostCompound.Monsters;
@@ -406,7 +407,7 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine(message);
                 return;
             }
-            _screen.PushInfo(message);
+            _screen.AppendLog(message);
         }
 
 
@@ -471,8 +472,25 @@ namespace LostCompound.Tools.Players
                 s += "  力量:" + Str.ToString("F1");
             }
             Environment env = CurrentEnvironment;
-            if (env != null) s += "\n" + env.DescribeStatus();
             _screen.DrawStatus(s);
+            _screen.DrawInfo(DescribeTacticalInfo(env));
+        }
+
+        private string DescribeTacticalInfo(Environment env)
+        {
+            string progress = $"第 {GameProgress.Layer}/{GameProgress.LastLayer} 层";
+            return env switch
+            {
+                LavaWaterfall lava => $"水量：{lava.Water}/{LavaWaterfall.MaxWater}  力量：{lava.StrModifier:F2}\n"
+                    + (CurrentRoom?.IsHot == true ? "高温：耗水加快" : "普通温度") + $"\n水瓶：{CountItemById(ItemIds.WaterBottle)} 个",
+                FloodedCavern cave => cave.DescribeStatus(),
+                Cemetery cemetery => cemetery.DescribeStatus() + "\n超过恐惧上限即死亡\n" + progress,
+                FoggedCity city => $"额外行动：{city.ExtraActionsPerTurn} 次\n受伤增加：{city.IncomingDamageMultiplier - 1:P0}\n" + progress,
+                Mine => (CurrentRoom?.HasOreVein == true ? "当前房间有矿脉" : "当前房间无矿脉") + "\n可使用镐子采矿\n" + progress,
+                Desert => $"沙子：{CountItemById(ItemIds.Sand)} 个\n采沙：每次 {DifficultyValues.SandPerDig} 个\n采沙可使沙虫现身",
+                RadioactiveArea radiation => radiation.DescribeStatus() + "\n" + (CurrentRoom?.HasOreVein == true ? "当前房间有矿脉" : "当前房间无矿脉"),
+                _ => progress
+            };
         }
 
         /// <summary>
@@ -520,7 +538,7 @@ namespace LostCompound.Tools.Players
         }
 
         /// <summary>战斗菜单时日志框的标题。</summary>
-        private const string BattleMenuTitle = "战斗";
+        private string BattleMenuTitle => CurrentRoom?.IsHot == true ? "战斗【高温】" : "战斗";
 
         private void RefreshEnemyBox(List<Monster> monsters)
         {
@@ -779,9 +797,8 @@ namespace LostCompound.Tools.Players
                     if (pendingEnter)
                     {
                         pendingEnter = false;
-                        // （原先这里有一条「【高温房间】空气滚烫…」的日志播报，已删：
-                        //   高温整屏都不变，写进日志会被清屏冲掉 —— 现在常驻在日志框标题里，
-                        //   见本循环开头的 SetLogTitle。）
+                        if (CurrentRoom?.IsHot == true)
+                            Console.WriteLine("【高温房间】空气滚烫，水量消耗加快。");
                         // 经 131 传送到空地时这里没有房间，没有事件可触发（星号仍在地图上）。
                         map[PlayerRow][PlayerCol]?.OnEnter(this);
                         OfferFloodedCavernSulphur();
@@ -803,7 +820,7 @@ namespace LostCompound.Tools.Players
                         if (Difficulty.Current == GameDifficulty.Fatal && !Difficulty.FatalSecondStage)
                         {
                             GameCleared = false;
-                            Console.WriteLine("Hyberty：这才是第一轮。现在进入困难阶段。输入 -1 继续。");
+                            HybertyDialogue.Write(HybertyDialogue.FatalTransition);
                             string answer = TerminalPlay.ReadLine();
                             while (answer != null && answer.Trim() != "-1") answer = TerminalPlay.ReadLine();
                             Difficulty.EnterFatalSecondStage();
@@ -838,7 +855,7 @@ namespace LostCompound.Tools.Players
                         Console.WriteLine("输 -1 离开这一层。");
                         while (true)
                         {
-                            string? answer = LostCompound.UI.TerminalPlay.ReadLine();
+                            string answer = LostCompound.UI.TerminalPlay.ReadLine();
                             if (answer == null)
                             {
                                 // EOF：没有玩家了，直接换（存档钩子那边也不会有交互了）。
@@ -871,9 +888,10 @@ namespace LostCompound.Tools.Players
                     RemoveSpentIodine();
                     OfferFloodedCavernSulphur();
 
-                    if (Hyberty.CanUseWindowEnding && CurrentEnvironment?.Type == EnvType.RadioactiveArea)
+                    if (Hyberty.CanUseWindowEnding && Profile.Current.HasEncounteredWindowHyberty
+                        && CurrentEnvironment?.Type == EnvType.RadioactiveArea)
                     {
-                        Console.WriteLine("墙上刻着：带上镐子，窗框有裂缝。");
+                        Console.WriteLine(HybertyDialogue.RetryHint);
                     }
 
                     ShowAvailableDirections();
@@ -1050,7 +1068,15 @@ namespace LostCompound.Tools.Players
                 Profile.Current.PendingHybertyDrops += HybertyRewardCount;
                 if (Difficulty.Current == GameDifficulty.Fatal) Profile.Current.PendingNullItems++;
                 Profile.Save();
+                HybertyDialogue.Write(Difficulty.Current switch
+                {
+                    GameDifficulty.Fatal => HybertyDialogue.FatalEnding,
+                    GameDifficulty.Hard => HybertyDialogue.HardEnding,
+                    _ => EscapedThroughWindow ? HybertyDialogue.EscapeEnding : HybertyDialogue.NormalEnding,
+                });
                 Console.WriteLine("你通关了！这是第 " + Profile.Clears + " 次通关。");
+                Console.WriteLine("按回车返回主菜单。");
+                TerminalPlay.ReadLine();
             }
         }
 
@@ -1161,8 +1187,8 @@ namespace LostCompound.Tools.Players
             // 要等到下一场战斗的 OnTurnStart 才补上（ContinueGame 里也是这么做的）。
             RecomputeStats();
 
-            // 普通模式回满生命，困难模式恢复最大生命的一半。
-            // 报「实际回复量」而不是名义值：血满时会写出「你恢复了 140 点生命」但实际 +0。
+            // 普通模式回满生命，困难模式恢复最大生命的 50%。
+            // 只显示实际恢复的血量，血满时就是 0。
             double actualHeal = Heal(BaseHp * (Difficulty.IsHard ? 0.5 : 1.0));
 
             // 存档会话里存的是「当前这一局的玩家 + 地图 + 生成器」，换图后必须重新登记，

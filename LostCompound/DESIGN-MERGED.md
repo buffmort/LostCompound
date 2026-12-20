@@ -1,0 +1,1195 @@
+# LostCompound 统一设计文档（当前实现版）
+
+作者：Hyberty  
+联系方式：3455714242@qq.com
+
+本文件合并原始设计与当前工作区源码。第一至八章是当前实现快照，数值优先采用代码。附录保留原设计的叙事、设计动机、原定机制与历史裁定，其中过时的数值及实现状态仅供追溯。若附录与正文冲突，采用正文及所列源码。代码存在但不等于已完成完整实战验证。
+
+## 一、游戏概述与流程
+
+- C# / .NET 10 控制台 Roguelike。Hyberty 是作者遗留的 AI，成为底层逻辑并困在循环中，想找人一起玩。
+- 普通 10–12 层，困难 7–11 层，开局随机决定总层数并保存。地图 7×7 起，前六层每两层扩大一格，此后每层扩大一格，上限 13×13，放射性区域固定 10×10。
+- 第 1 层固定熔岩瀑布，最后一层固定放射性区域；倒数第 3 层固定矿洞，普通额外在倒数第 5 层固定矿洞。其他层在水淹洞穴、雾都城市、墓地、沙漠中随机，自选解锁仍受候选限制。
+- 击败当前 Boss 后输入 -1 换层，不能返回前一层。普通回复至满血，困难恢复最大生命的 50%，上限为最大生命。
+- 普通进入第二层可额外选药×1、水瓶×1、木头×3 或跳过。
+- 初始属性 HP 100、STR 3、ATK 20、DEF 5。每层开局五选一，共三轮，通关次数可增加轮数。
+- 玩家通过战斗、收集材料、合成与升级逐渐成长。开局解锁配方 0，战斗中可消耗行动合成。合成台临时补充配方范围依当前 Player.Crafting 与 RecipeBook 规则，当前合成台全集为配方 0、1。
+- 首次进入水淹洞穴有 Hyberty 提示以及热硫补给。
+- 主要源码：[GameProgress](LostCompound/Tools/GameProgress.cs)、[EnvironmentCatalog](LostCompound/MapEnvironment/EnvironmentCatalog.cs)、[Player.UI](LostCompound/Tools/Players/Player.UI.cs)、[ProgressUnlocks](LostCompound/Tools/ProgressUnlocks.cs)。
+
+## 二、难度及通关
+
+普通一周目最终房有窗户。持有耐久大于 0 的镐子可破窗逃离，按通关处理并解锁困难。首次遭遇 Hyberty 时不提示镐子或窗框，并在玩家档案中记录遭遇；再次挑战时，放射性区域及最终房会提示镐子与窗框。其他周目进入 Hyberty 正式决斗。
+
+困难通关后可解锁 Fatal。Fatal 分两阶段，第一阶段采用普通难度规则，第二阶段重建地图并采用困难规则；前阶段怪物伤害倍率 1，后阶段一般为 1.3，末层 1.5，最终 Hyberty 额外 5% 减伤。
+
+通关里程碑由 ProgressUnlocks 统一读取：第 1 次解锁困难及自选环境次数，第 2、4 次增加开局选择轮数，第 5 次解锁配方 1，第 9 次基础 DEF +10，第 10 次基础 HP +20。自选里程碑为 1、3、5、7 次。
+
+## 三、战斗与环境
+
+- 信息框实时显示当前环境机制，物品获取、装备变化和状态变化播报进入日志框。放射性区域仅在持有盖革计数器时显示辐射间隔及倒计时。
+
+攻击采用 Calculator 计算，普通 DEF 系数 0.5，困难 1.0；护盾抵扣最终伤害。机制真伤不消耗护盾或触发普通受伤回调。环境辐射以后台时间推进，非环境辐射按回合处理。战斗有 Buff、环境、意图、玩家回合、额外行动、怪物回合等结算阶段。
+
+七种环境均有实际类及环境工厂登记。具体规则见下表和源码附录。
+
+| 环境 | 当前规则 |
+|---|---|
+| 熔岩瀑布 | 普通掉水 3–7、困难 15–20；缺水 STR 惩罚系数 0.006 / 0.01；岩浆事件损水 25 / 40 |
+| 水淹洞穴 | 普通开战水位最高 8，胜利排水 3；水位涨 1/涨 2/不变概率 50/10/40，困难 40/20/40；热硫封堵 3/2 回合 |
+| 雾都城市 | 玩家有追加行动机制；怪物生命倍率已经恢复为 1；环境受伤倍率 1.1/1.2，咖啡几率 70%/50% |
+| 墓地 | 每回合恐惧增加 2/5，受到攻击 5/10，平复 3/5 |
+| 矿洞 | 换镐子消耗当前 HP 的 50%/70% |
+| 沙漠 | 采沙 5/3 |
+| 放射性区域 | 固定最后一层，普通最少矿脉 3，困难 2；挖矿产量 3–5/1–3；独立辐射线程 |
+
+### 三点一、难度数值表
+
+以下取自 DifficultyValues，属性名与代码对应，参数 playerHpRatio 为当前 HP/最大 HP。
+
+| 配置 | 普通 | 困难 |
+|---|---:|---:|
+| HybertyGrowthPeriod | 5 | 3 |
+| HybertyBurnCount | 1 | 2 |
+| HybertyBleedDamage | 1 | 2 |
+| HybertyDuelHp | 320 | 400 |
+| FoggedCityDamageMultiplier | 1.1 | 1.2 |
+| CityCoffeeChance | 0.7 | 0.5 |
+| CoffeeTurns | 15 | 10 |
+| CemeteryFearPerTurn | 2 | 5 |
+| CemeteryFearPerAttack | 5 | 10 |
+| CemeteryCalmPerTurn | 3 | 5 |
+| HybertyDuelStr | 3.5 | 3.5 + 1.5 * playerHpRatio |
+| HybertyDamageCapBypassRatio | 0.20 | 0.10 |
+| HybertyLifeDrainRatio | 0.05 | 0.10 |
+| DefCoefficient | 0.5 | 1.0 |
+| RadiationIntervalMultiplier | 1.0 | 0.5 |
+| NonEnvRadiationDamage | 1.0 | 2.0 |
+| SandPerDig | 5 | 3 |
+| WaterDropMin | 3 | 15 |
+| WaterDropMax | 7 | 20 |
+| LavaStrPenaltyPerWater | 0.006 | 0.01 |
+| LavaEventWaterLoss | 25 | 40 |
+| WaterLevelPlusOnePercent | 50 | 40 |
+| WaterLevelPlusTwoPercent | 10 | 20 |
+| FusionSulphurPlugTurns | 3 | 2 |
+| MinOreVeins | 3 | 2 |
+| MineMinCount | 3 | 1 |
+| MineMaxCount | 5 | 3 |
+| CraftHpCost | 1 | 2 |
+| LastLayerCraftCost | 2 | 3 |
+| LavaSlimeImmunity | 0.30 | 0.50 |
+| LeechDrainRatio | 0.70 | 1.00 |
+| WhitePhosphorusDot | 4 | 3 |
+| WhitePhosphorusHit | 12 | 10 |
+| WhitePhosphorusSplash | 3 | 2 |
+| GasBombBleedDamage | 3 | 3 |
+| GasBombHit | 10 | 8 |
+| GasBombBleedTurns | 2 | 2 |
+| GasBombSelfDamage | 2 | 3 |
+| RedPhosphorusBleedDamage | 3 | 3 |
+| BleedMaxDamagePerTurn | 7 | 10 |
+| PiranhaBiteDamage | 5 | 10 |
+| DiverZombieDebuffChance | 0.50 | 0.70 |
+| CamelPhaseThroughChance | 0.20 | 0.30 |
+| LavaSlimeWaterBottleRatio | 0.70 | 0.50 |
+| MineEntryHpRatio | 0.50 | 0.70 |
+| DecompressionAtkPenalty | 2 | 5 |
+| AlkalosisDamage | 2 | 3 |
+| MuddyWaterTurns | 1 | 2 |
+
+## 四、Hyberty
+
+剧情台词统一维护于 [HybertyDialogue.cs](LostCompound/Tools/HybertyDialogue.cs)。正式通关后按破窗、普通决斗、困难决斗、Fatal 最终决斗分别展示结局，Fatal 首阶段展示过渡对话；结局台词可独立编辑。
+
+进入 Hyberty 战斗时，背包中每组超过 10 的道具数量降至 10。调试战斗可独立选择普通或困难难度，直接挑战正式决斗或破窗阶段，调试遭遇不写入正式玩家档案。
+
+破窗阶段 HP = (入场 HP × 20 + 7810.8) × max(入场 HP / 最大 HP, 0.4)，ATK 50，STR 5，普通攻击与生命扣除交替。破窗成功结束战斗，不需击杀。
+
+正式决斗 HP 普通 320、困难 400；ATK 32，STR 普通 3.5、困难 3.5 + 1.5 × 玩家 HP 比例。攻击力按斐波那契增长（5/3 回合，佩戴 Hyberty 变量时 7 回合）。单次受伤上限为 (当前 HP + 最大 HP) × 10%，当玩家 HP 低于 20%/10% 时取消限制。
+
+技能包括普通攻击、扣除玩家当前生命 5%/10%、盾 100 并跳过 2 回合、一次 DEF +10、烧背包 1/2 件、永久流血 1/2、三段攻击（每段 STR × 0.3）、净化并恢复自身最大 HP 的 5%、让玩家跳过 1 回合、自身 HP <30 时处决。佩戴 Hyberty 变量时有 10% 几率挡下攻击，其余普攻乘 0.6。
+
+## 五、当前全部已登记道具
+
+下表按实际 ItemIds 与 ItemFactory 生成。效果栏为数值及效果代码摘要，完整规则包括 Player 分部类中的联动。登记代表存在可创建的类，获取渠道和实战完整性仍需要分别验证。
+
+| ID | 名称 | 堆叠上限 | 当前效果/关键参数（代码摘要） | 实现 |
+|---:|---|---|---|---|
+| -1 | null | int.MaxValue | 随机 8 种效果：随机当前 HP、随机怪物 HP（0–500）、随机一组道具数量、基础 ATK（0–100）、STR（0–10）、DEF（0–10）、盾（0–5）或额外结算回合。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
+| 1 | 硫磺 | 99 | 高温 3 回合后熔化；使用减少目标热硫剩余回合 2。 | [Sulphur.cs](LostCompound/Items/Materials/Sulphur.cs) |
+| 2 | 木头 | 99 | 高温 3 回合烧掉 1 个木头，生成木炭并重置计时。 | [Wood.cs](LostCompound/Items/Materials/Wood.cs) |
+| 3 | 木炭 | 99 | 基础燃料，参与热硫合成及高温机制。 | [Charcoal.cs](LostCompound/Items/Materials/Charcoal.cs) |
+| 4 | 热硫 | 99 | 使目标跳过 1 回合，群体伤害 10；水淹洞穴可堵水。 | [FushionSluphur.cs](LostCompound/Items/Consumables/FushionSluphur.cs) |
+| 5 | 白磷 | 99 | 选中目标直接伤害普通 12/困难 10，流血 4/3 持续 2 回合，其余敌人溅射 3/2。 | [WhitePhosphorus.cs](LostCompound/Items/Consumables/WhitePhosphorus.cs) |
+| 6 | 沙子 | 99 | 基础材料，可抵挡 Hyberty 燃烧背包一次，消耗 1 个。 | [Sand.cs](LostCompound/Items/Materials/Sand.cs) |
+| 7 | 玻璃罐 | 10 | 容器和合成材料。 | [GlassJar.cs](LostCompound/Items/Containers/GlassJar.cs) |
+| 8 | 水瓶 | 10 | 允许补水的环境可回满水量，并触发怪物遇水效果。 | [WaterBottle.cs](LostCompound/Items/Consumables/WaterBottle.cs) |
+| 9 | 金属 | 99 | 使用永久 +1 DEF，可合成装备。 | [Metal.cs](LostCompound/Items/Materials/Metal.cs) |
+| 10 | 硫酸 | 10 | 在允许酸蚀采矿的环境产出矿物。 | [SulfuricAcid.cs](LostCompound/Items/Consumables/SulfuricAcid.cs) |
+| 11 | 放射性矿物 | 99 | 非环境辐射，矿物代码参数间隔 5、每次 1，实际结算见难度与辐射规则。 | [RadioactiveOre.cs](LostCompound/Items/Materials/RadioactiveOre.cs) |
+| 12 | 镐子 | 不可堆叠 | 耐久 20；挖矿消耗 2，破窗消耗 1。 | [Pickaxe.cs](LostCompound/Items/Equipment/Pickaxe.cs) |
+| 13 | 核电池 | 不可堆叠 | 充电后 STR +2，防降力量，可挡死一次；用金属和硫酸充电。 | [NuclearBattery.cs](LostCompound/Items/Equipment/NuclearBattery.cs) |
+| 14 | 碘 | 99 | 碘片合成材料。 | [Iodine.cs](LostCompound/Items/Materials/Iodine.cs) |
+| 15 | 碘片 | 5 | 每片抵挡 3 次辐射。 | [IodineTablet.cs](LostCompound/Items/Consumables/IodineTablet.cs) |
+| 16 | 万能药 | 5 | 每片 3 次，首次永久 STR +0.5、ATK +10、最大 HP +10；每次回满血、移除 5 层流血并跳过 1 回合。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 17 | 金属罐 | 10 | 放射金属罐合成材料。 | [MetalCan.cs](LostCompound/Items/Containers/MetalCan.cs) |
+| 18 | 放射金属罐 | 10 | 饰品栏屏蔽非环境辐射；自身辐射参数间隔 10、每次 2。 | [RadioactiveMetalCan.cs](LostCompound/Items/Equipment/RadioactiveMetalCan.cs) |
+| 19 | 热硫罐 | 5 | 使目标跳过 1 回合，群体伤害 10；用罐保存热硫。 | [HeatSulphurCan.cs](LostCompound/Items/Containers/HeatSulphurCan.cs) |
+| 20 | 药 | 5 | 每片 3 次；首次最大 HP +5，每次恢复 15 HP。 | [Medicine.cs](LostCompound/Items/Consumables/Medicine.cs) |
+| 21 | 铁剑 | 不可堆叠 | ATK +7。 | [IronSword.cs](LostCompound/Items/Equipment/IronSword.cs) |
+| 22 | 磷化剑 | 不可堆叠 | ATK +15，每次命中施加 1 点流血、持续 3 回合。 | [PhosphorusSword.cs](LostCompound/Items/Equipment/PhosphorusSword.cs) |
+| 23 | 辐射剑 | 不可堆叠 | 饰品栏 ATK +20、STR +3；普通每 2 回合、困难每回合承受 1 点机制伤害。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
+| 24 | 盔甲 | 不可堆叠 | DEF +10。 | [Armor.cs](LostCompound/Items/Equipment/Armor.cs) |
+| 25 | 盖革计数器 | 不可堆叠 | 放在饰品栏可增加环境辐射间隔（按 RadioactiveArea.GeigerMultiplier）。 | [GeigerCounter.cs](LostCompound/Items/Equipment/GeigerCounter.cs) |
+| 26 | 毒气弹 | 10 | 群体直接伤害 10/8，流血 3 持续 2 回合，自伤 2/3。 | [GasBomb.cs](LostCompound/Items/Consumables/GasBomb.cs) |
+| 27 | 斗篷 | 不可堆叠 | DEF +5，受伤减免 20%，承受 50 次实际伤害后破损。 | [Cloak.cs](LostCompound/Items/Equipment/Cloak.cs) |
+| 28 | 盾 | 不可堆叠 | 护盾 +5。 | [Shield.cs](LostCompound/Items/Equipment/Shield.cs) |
+| 29 | 压缩沙瓶 | 不可堆叠 | 全部怪物跳过 2 回合；非 Boss 当前 HP 低于玩家当前 HP 的一半时直接处死。 | [CompressedSandBottle.cs](LostCompound/Items/Consumables/CompressedSandBottle.cs) |
+| 30 | 咖啡 | 1 | 首次饮用 STR 倍率每回合 0.8–1.5，持续普通 15/困难 10 回合；再次饮用触发死亡。 | [Coffee.cs](LostCompound/Items/Consumables/Coffee.cs) |
+| 31 | 红磷 | 99 | 全部敌人流血 3 持续 2 回合，同时获得盾 3。 | [RedPhosphorus.cs](LostCompound/Items/Consumables/RedPhosphorus.cs) |
+| 32 | 金药 | 不可堆叠 | 持续 10 回合，每回合恢复 50 HP，满血时最大 HP +5。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 33 | Hyberty 变量 | 不可堆叠 | 饰品栏 DEF +10 加成长防御，随最大 HP 获得减伤（最高 50%）；对 Hyberty 普攻额外减伤并干预成长周期。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
+| 34 | 节奏琴弦 | 不可堆叠 | 连续攻击和受伤提高攻击伤害，受伤倍率累计 ×1.1，承担斐波那契机制伤害。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
+| 35 | 除法运算符 | 99 | 所有存活非 Boss 的当前 HP 减半。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 36 | 反药 | 99 | 最大 HP -5，当前 HP ×0.8；攻击伤害 ×5 再加当前 HP/100。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 37 | Hyberty 掉落物 | 99 | 高级配方材料。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
+| 38 | 变量 i | 99 | 选择一组道具，使 ID +1，数量保留。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
+| 39 | 骰子 | 99 | 选择一组道具，变成随机道具，数量减半、至少 1。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
+| 40 | 循环泵 | 不可堆叠 | 启用后道具堆叠限制 3，胜利按战前快照恢复允许的低阶库存。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
+| 41 | 布料 | 99 | 合成材料。 | [Cloth.cs](LostCompound/Items/Materials/Cloth.cs) |
+| 42 | 神药 | 99 | 永久 STR +3、ATK +10、最大 HP +15，回复 30 HP，获得锐化和额外行动。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 43 | 电子云 | 不可堆叠 | 价态、电子及杂化决定属性；ATK = 正价态×2 加指定杂化电子加成，DEF = 负价态绝对值加指定杂化电子加成；反式可按电子数回复 HP。 | [ElectronCloud.cs](LostCompound/Items/Equipment/ElectronCloud.cs) |
+| 44 | 硫酸剑 | 99 | 玩笑道具，获得后立即消失并输出反应提示。 | [SulfuricSword.cs](LostCompound/Items/Materials/SulfuricSword.cs) |
+| 45 | 镜子 | 不可堆叠 | 一次性交换基础属性、循环背包数量并切换镜面身份。 | [Mirror.cs](LostCompound/Items/Consumables/Mirror.cs) |
+| 46 | 未完成鳞甲 | 不可堆叠 | 加工使用 3 次转化成鳞甲。 | [ChainArmor.cs](LostCompound/Items/Equipment/ChainArmor.cs) |
+| 47 | 鳞甲 | 不可堆叠 | 加工 3 次，最后一步额外消耗 2 件鳞甲，转化为锁链。 | [ChainArmor.cs](LostCompound/Items/Equipment/ChainArmor.cs) |
+| 48 | 锁链 | 不可堆叠 | 三件可合成锁子甲。 | [ChainArmor.cs](LostCompound/Items/Equipment/ChainArmor.cs) |
+| 49 | 锁子甲 | 不可堆叠 | DEF +20，每回合恢复 5 HP。 | [ChainArmor.cs](LostCompound/Items/Equipment/ChainArmor.cs) |
+
+循环泵战斗胜利后仅恢复基础道具与配方 0、1 库存，配方 2 及以上照常消耗。铂剑（ATK +30，可与其他饰品叠加）为预留设计。
+
+## 六、当前完整合成表
+
+以 RecipeBook.All 的顺序和 Tier0Count=12、Tier2Start=22、Tier3Start=32 为准。成本为普通 1 / 困难 2 生命，最后一层额外 2 / 3。
+
+| 序号 | 配方档位 | 产出 | 材料 |
+|---:|---:|---|---|
+| 1 | 0 | 碳 ×1 | 白磷 ×1 + 木头 ×1 |
+| 2 | 0 | 热硫 ×1 | 白磷 ×1 + 木炭 ×1 + 硫磺 ×1 |
+| 3 | 0 | 玻璃罐 ×1 | 沙子 ×3 |
+| 4 | 0 | 硫酸剑 ×1 | 铁剑 ×1 + 硫酸 ×1 |
+| 5 | 0 | 镜子 ×1 | 压缩沙瓶 ×5 + 白磷 ×1 + 玻璃罐 ×1 + 金属 ×2 |
+| 6 | 0 | 水瓶 ×1 | 玻璃罐 ×1 |
+| 7 | 0 | 布料 ×1 | 木头 ×5 |
+| 8 | 0 | 热硫罐 ×1 | 热硫 ×1 + 玻璃罐 ×1 |
+| 9 | 0 | 药 ×1 | 红磷 ×1 + 水瓶 ×1 |
+| 10 | 0 | 毒气弹 ×1 | 热硫 ×1 + 白磷 ×1 + 玻璃罐 ×1 |
+| 11 | 0 | 斗篷 ×1 | 木头 ×3 + 金属 ×1 + 布料 ×1 |
+| 12 | 0 | 压缩沙瓶 ×1 | 沙子 ×20 + 玻璃罐 ×1 |
+| 13 | 1 | 镐子 ×1 | 金属 ×5 + 木头 ×3 |
+| 14 | 1 | 碘片 ×1 | 碘 ×1 + 红磷 ×1 + 水瓶 ×1 |
+| 15 | 1 | 金属罐 ×1 | 金属 ×1 + 白磷 ×1 |
+| 16 | 1 | 铁剑 ×1 | 木头 ×2 + 金属 ×2 |
+| 17 | 1 | 磷化剑 ×1 | 铁剑 ×1 + 白磷 ×2 + 红磷 ×2 |
+| 18 | 1 | 盔甲 ×1 | 金属 ×3 + 白磷 ×1 |
+| 19 | 1 | 盾 ×1 | 金属 ×3 |
+| 20 | 1 | 硫酸 ×1 | 水瓶 ×1 + 热硫 ×1 |
+| 21 | 1 | 放射金属罐 ×1 | 放射性矿物 ×2 + 金属罐 ×1 |
+| 22 | 1 | 盖革计数器 ×1 | 金属 ×2 + 玻璃罐 ×1 + 硫酸 ×1 |
+| 23 | 2 | 万能药 ×1 | 碘片 ×1 + 药 ×1 + 硫磺 ×1 |
+| 24 | 2 | 金药 ×1 | 万能药 ×1 + 药 ×2 |
+| 25 | 2 | 除法运算符 ×1 | 压缩沙瓶 ×1 + 金药 ×1 + 木头 ×10 |
+| 26 | 2 | 反药 ×1 | 万能药 ×1 + 碘片 ×1 |
+| 27 | 2 | 神药 ×1 | 金药 ×1 + 万能药 ×1 + 药 ×1 + 碘片 ×1 |
+| 28 | 2 | Hyberty 变量 ×1 | 放射性矿物 ×5 + 盾 ×1 |
+| 29 | 2 | 节奏琴弦 ×1 | 金属 ×5 + 斗篷 ×1 |
+| 30 | 2 | 核电池 ×1 | 红磷 ×1 + 玻璃罐 ×1 + 沙子 ×1 + 金属 ×1 + 放射性矿物 ×2 + 硫酸 ×1 |
+| 31 | 2 | 未完成鳞甲 ×1 | 金属 ×3 |
+| 32 | 2 | 锁子甲 ×1 | 锁链 ×3 |
+| 33 | 3 | 变量 i ×1 | Hyberty 掉落物 ×1 |
+| 34 | 3 | 骰子 ×1 | 除法运算符 ×2 |
+| 35 | 3 | 循环泵 ×1 | Hyberty 掉落物 ×3 + 金属 ×3 |
+
+## 七、怪物实现参考
+
+下表摘录怪物类型的基础属性、常量及等级；复杂技能与掉落见源码。属性初始化使用难度或环境时，最终值随运行条件变化。
+
+| 类型 | 当前初值/关键参数（代码摘要） |
+|---|---|
+| [RadioactiveZombie](LostCompound/Monsters/Elite/RadioactiveZombie.cs) | public override MonsterRank Rank => MonsterRank.Elite;；public const double BaseHp = 90;；public const double BaseAtk = 10;；public const double BaseDef = 5;；public const double BaseStr = 0;；public const double AtkPerRadiationStack = 4;；public const int StacksPerHit = 1;；private const int RadiationStackTurns = 9;；Name = "放射僵尸";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef; |
+| [Tidecaller](LostCompound/Monsters/Boss/Tidecaller.cs) | public override MonsterRank Rank => MonsterRank.Boss;；public const int AttackDamage = 11;；public const int SurgeWater = 4;；public const int SurgeHeal = 6;；public const int SurgeEvery = 2;；private const double BaseHp = 70;；private const double BaseDef = 5;；public const int MinLootSand = 0;；public const int MaxLootSand = 0;；Name = "涨潮者";；Hp = BaseHp;；Atk = AttackDamage;；Def = BaseDef; |
+| [Piranha](LostCompound/Monsters/Normal/Piranha.cs) | public const double MaxHp = 10;；Name = "食人鱼";；Hp = MaxHp;；Atk = 0;      // 伤害是固定值，不走攻击公式（见类注释②）；Str = 0;；Def = 0;；public override MonsterRank Rank => MonsterRank.Normal;；Hp = 0; |
+| [Mummy](LostCompound/Monsters/Elite/Mummy.cs) | public override MonsterRank Rank => MonsterRank.Elite;；public const double BaseHp = 100;；public const double BaseDef = 10;；public const double BaseAtk = 3;；public const double AttackChance = 0.5;；public const int VulnerabilityStacks = 50;；public const int MinLootCloth = 2;；public const int MaxLootCloth = 5;；public const int MinLootSand = 5;；public const int MaxLootSand = 10;；Name = "木乃伊";；Hp = BaseHp;；Atk = BaseAtk;；Str = 0;；Def = BaseDef; |
+| [ArmoredHulk](LostCompound/Monsters/Normal/ArmoredHulk.cs) | private const double BaseHp = 60;；private const double BaseDef = 8;；private const double BaseAtk = 13;；private const double OpeningArmor = 15;；private const double ArmorLossPerHit = 3;；Name = "装甲";；Hp = BaseHp;；Atk = BaseAtk;；Str = 3;；Def = BaseDef + OpeningArmor;；public override MonsterRank Rank => MonsterRank.Normal;；Def = Math.Max(0, Def - ArmorLossPerHit); |
+| [Dummy](LostCompound/Monsters/Normal/Dummy.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "测试假人";；Hp = 1000; |
+| [Camel](LostCompound/Monsters/Elite/Camel.cs) | public const double MaxHp = 50;；public const double BiteDamage = 5;；Name = "穿模骆驼";；Hp = MaxHp;；Atk = 0;      // 伤害是固定值，见类注释①；Str = 0;；Def = 0;；public override MonsterRank Rank => MonsterRank.Elite; |
+| [SandBurial](LostCompound/Monsters/Boss/SandBurial.cs) | public override MonsterRank Rank => MonsterRank.Boss;；public const double AttackDamage = 12;；public const double EmptyDevourDamage = 12;；public const int MaxHealPerBattle = 20;；public const int HealPerSand = 1;；public const int SandPerShield = 2;；public const int DevourEvery = 3;；public const double BaseStr = 2;；public const int MinLootSand = 20;；public const int MaxLootSand = 40;；private const double BaseHp = 80;；private const double BaseDef = 5;；Name = "沙葬者";；Hp = BaseHp;；Atk = AttackDamage; |
+| [Dragon](LostCompound/Monsters/Boss/Dragon.cs) | public override MonsterRank Rank => MonsterRank.Boss;；private const double MaxShield = 15;；private const double ShieldPerTurn = 5;；Atk = 10;      // 普通攻击力（可能不会被使用，因为我们会直接固定伤害）；Str = 0.0;     // 力量修正（若使用 Calculator.CalculateAttack 时需要）；Def = 5;       // 防御力 5；Hp = 80;       // 龙的生命值；Name = "龙";；Atk = atk;；Str = str;；Def = def;；Hp = hp;；Name = name; |
+| [Hyberty](LostCompound/Monsters/Boss/Hyberty.cs) | Name = "Hyberty";；Hp = _maxHp;；Atk = hasWindow ? 50 : 32;；Str = AttackStrength(player);；public override MonsterRank Rank => MonsterRank.Boss;；Str = AttackStrength(player); |
+| [Zombie](LostCompound/Monsters/Normal/Zombie.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Atk = 20;；Str = 0.5;；Def = 0;；Hp = 30;；Name = "僵尸";；Atk = atk;；Def = def;；Str = str;；Hp = hp;；Name = name; |
+| [LavaSlime](LostCompound/Monsters/Normal/LavaSlime.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "岩浆怪";；Hp = 30;      // 生命值（设计文档六：30；此前误写为 15、后又被误改成 80，现按文档改回 30）；Atk = 5;      // 攻击力；Str = 1;      // 力量（影响伤害）；Def = 5;       // 防御（用于玩家攻击岩浆怪时的减伤） |
+| [TwistedPairP1](LostCompound/Monsters/Boss/TwistedPairP1.cs) | public override MonsterRank Rank => MonsterRank.Boss;；Name = "Twisted Pair P1";；Hp = 30;；Def = 3; |
+| [SecondHandWorm](LostCompound/Monsters/Normal/SecondHandWorm.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 75;；public const double BaseAtk = 0;；public const double BaseDef = 0;；public const double BaseStr = 0;；public const int RadiationSpeedMultiplier = 2;；Name = "秒针虫";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef; |
+| [Parasite](LostCompound/Monsters/Normal/Parasite.cs) | private const double BaseHp = 45;；private const double BaseDef = 1;；private const double BaseAtk = 10;；private const int MaxContaminated = 3;；Name = "寄生虫";；Hp = BaseHp;；Atk = BaseAtk;；Str = 2;；Def = BaseDef;；public override MonsterRank Rank => MonsterRank.Normal; |
+| [TwistedPairState](LostCompound/Monsters/Boss/TwistedPairState.cs) | 见实现 |
+| [TwistedPairP2](LostCompound/Monsters/Boss/TwistedPairP2.cs) | public override MonsterRank Rank => MonsterRank.Boss;；Name = "Twisted Pair P2";；Hp = 30;；Def = 5; |
+| [SulphurMonster](LostCompound/Monsters/Normal/SulphurMonster.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseAtk = 5;；public const double HotRoomAttack = 4;；public const double BaseStr = 0;；public const double BaseHp = 20;；public const double BaseDef = 2;；public const int BleedStacksPerHit = 1;；public const int BleedTurnsPerHit = 1;；Name = "硫磺怪";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef; |
+| [Skeleton](LostCompound/Monsters/Normal/Skeleton.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "骷髅";；Hp = 40;   // 生命值（设计文档 §6.2）；Atk = 8;；Str = 2;   // 力量（设计文档 §6.2，参与攻击力公式）；Def = 1;   // 防御（设计文档 §6.2） |
+| [RustedGolem](LostCompound/Monsters/Normal/RustedGolem.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 30;；public const double BaseDef = 5;；public const double BaseAtk = 6;；public const double DefRustPerTurn = 1.0;；public const int MaxRustLayers = Rusted.MaxLayers;；Name = "锈铁傀儡";；Hp = BaseHp;；Atk = BaseAtk;；Str = 0;；Def = BaseDef;；Def = Math.Max(0, Def - DefRustPerTurn); |
+| [Sandworm](LostCompound/Monsters/Normal/Sandworm.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 30;；public const double BaseDef = 0;；public const double BaseAtk = 8;；public const double BurrowDamageMultiplier = 1.5;；public const int MinLootSand = 15;；public const int MaxLootSand = 30;；Name = "沙虫";；Hp = BaseHp;；Atk = BaseAtk;；Str = 0;；Def = BaseDef; |
+| [Leech](LostCompound/Monsters/Normal/Leech.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 10;；public const double MaxHpCap = 200;；public const double BaseDef = 0;；public const double BaseAtk = 5;；public const double BaseStr = 1;；public const double AttackChance = 0.7;；Name = "水蛭";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef;；Hp = Math.Min(MaxHpCap, Hp + drain); |
+| [ShieldSoldier](LostCompound/Monsters/Normal/ShieldSoldier.cs) | public const double HpPerLayer = 10;；public const double ShieldPerLayer = 5;；Name = "盾兵";；Hp = HpPerLayer;；Atk = 0;；Str = 0;；Def = 0;；public override MonsterRank Rank => MonsterRank.Normal;；Hp = HpPerLayer * _layer; |
+| [DiverZombie](LostCompound/Monsters/Elite/DiverZombie.cs) | public const double SelfDeathChance = 0.1;；public const int DecompressionTurns = 3;；public const int AlkalosisTurns = 5;；public const int HypoxiaTurns = 5;；Name = "洞潜僵尸";；Hp = 100;；Atk = 10;；Str = 5;；Def = 2;；public override MonsterRank Rank => MonsterRank.Elite;；Hp = 0; |
+| [LivingPrism](LostCompound/Monsters/Normal/LivingPrism.cs) | private const double BaseHp = 55;；private const double BaseDef = 3;；private const double BaseAtk = 11;；private const double ReflectRatio = 0.30;；Name = "活棱镜";；Hp = BaseHp;；Atk = BaseAtk;；Str = 3;；Def = BaseDef;；public override MonsterRank Rank => MonsterRank.Normal; |
+
+## 八、尚待验证或扩展的内容
+
+- 最新环境与换层回血调整尚无完整一周目实战通过的记录。
+- 普通怪物爆发上限、首回合环境致死保护、核心配方材料保底、连续同类环境限制、冷门饰品强化和后期配方成本提高仍属于待讨论/实施的平衡方案。
+- 原始设计中的技能细节、附魔、转化仓及 Meta 各条设定保留在下方，需逐项确认可达路径后再标记为实战完成。
+
+---
+
+# 附录 A：原始设计正文（历史设定与设计意图）
+
+以下保留原 DESIGN.md 第一至十一章，便于查看尚未实现的设定与历史决策。历史段落中的“权威”“已实现”“未实现”以及旧数值均以本文件前八章和当前源码重新判断。
+
+## 一、核心 Meta 叙事
+
+- **Hyberty**：几年前作者代码中遗留的 AI，通过漏洞成为游戏的「底层逻辑」。
+- **目标**：无。
+- **转折**：他关不掉游戏。开始无限循环，每次打败他后再次切磋。
+- **Hard 模式**：打败 Hyberty 后解锁。
+- **最终结局**：无（或者打通 fatal 模式）。
+- **隐藏设定**：Hyberty 约像你一样爬层了 `9223372036857745807` 次，想找个人玩会。
+- **第一次进入**：Hyberty 现身，输入 `127` 获得帮助命令和地图教程。
+
+---
+
+## 二、玩法规则
+
+### 2.1 基础规则
+
+- **地图结构**：ROGUE 地图（二维 `Room` 数组），生成逻辑待定。
+- **层数**：开局随机确定 10-12（困难 7-11）张地图。
+- **地图尺寸**：7×7 起，前 6 层每两层 +1（7,7,8,8,9,9），第 7 层起每层 +1（10,11,12,13），
+  **封顶 13×13**（Hyberty 2026-12-05「封顶即可 因为地图本来就不会填满」）。
+  最后一层固定 10×10（放射性区域）。
+- **返回上层**：不允许。
+- **进入下一层**：击败当前层头目后解锁出口。
+- **合成台**：可暂时解锁全部合成表（配方 0/1/2/3）。
+- **战斗徒手合成**：可花费 1 回合徒手制作，可多次合成。
+
+### 2.1.1 难度模式（✅ 已实现）
+
+**普通（默认）** / **困难**（一周目通关后解锁，`ProgressUnlocks.HardModeClears = 1`）
+/ **fatal**（困难通关后可选，**仅占位未实现**，见 2.3）。
+
+实现要点：
+
+- 代码位置：`Tools/Difficulty.cs`（全局状态）、`Tools/DifficultyValues.cs`（**所有受难度影响的数值的唯一真相源**）。
+- 层数：普通 10-12、困难 7-11，**开局摇一次并写进存档**（`SaveData.LastLayer`），读档照抄不重摇。
+- 难度也进存档（`SaveData.Difficulty`，存枚举名）；旧档缺字段 → 退回普通。
+- 主菜单解锁后才显示「难度」那一行；没解锁时整行不显示。
+- 调试：`134` 切难度（只对下一局生效）、`133` 改层数。
+
+**已接通的数值**（其余条目标着「待难度系统」的还没有接）：
+
+| 项 | 普通 | 困难 | 出处 |
+|---|---|---|---|
+| 伤害 DEF 减免系数 | 0.5 | 1.0 | §7.2 |
+| 环境辐射间隔倍率 | ×1.0 | ×0.5 | §5.6 |
+| 非环境辐射每次伤害 | 1 | 2 | §7.4 |
+| 沙漠采沙数量 | 5 | 3 | §5.3 |
+| 熔岩瀑布每回合掉水量 | 5-10 | 15-20 | §5.2 |
+| 水位三段概率（涨1/涨2/不变） | 50/10/40 | 40/20/40 | §5.2 |
+| 热硫堵出水口回合数 | 3 | 2 | §5.2 |
+| 放射性区域矿脉间数 | 3 | 2 | §5.6 |
+| 挖矿产出数量 | 3-5 | 1-3 | §5.6 |
+| 合成扣血 | 1 | 2 | §5.7 |
+| 最后一层每次合成额外扣血 | +2 | +3 | §5.7 |
+| 岩浆怪高温免疫 | 30% | 50% | §6 |
+| 水蛭吸血比例 | 70% | 100% | §6 |
+
+> **合成扣血走真伤**：用 `Player.TakeMechanicDamage`（不吃 DEF、不吃护盾、不触发斗篷的挨打计数）。
+> 不用 `TakeDamageIgnoringDefenseAndShield` —— 那个仍会通知 `IOnDamaged`，割手掌不该算被怪打了一下。
+
+> ⚠️ **非环境辐射无视 DEF 与护盾**（Hyberty 2026-12-05 裁定）。
+> 原先走 `TakeDamage` 时，「困难每次 2 点」会被 DEF 5.0 减免掉一半、实际仍掉 1 点 ——
+> 难度设定被抵消，而且日志上看不出来。辐射本就不该被护甲挡住；
+> 环境辐射直接改 Hp，一直是这个口径，道具辐射没有理由例外。
+
+
+### 2.2 开局道具选择
+
+**从下列道具池中随机提供 5 种，玩家选 1 种；此方法执行三次。**
+
+道具池（数量 + 名称 + 权重）：
+
+| 道具 | 权重 |
+|---|---|
+| 2 木头 | 10 |
+| 2 硫磺 | 10 |
+| 3 木头 | 8 |
+| 3 硫磺 | 8 |
+| 2 玻璃罐 | 5 |
+| 3 白磷 | 5 |
+| 2 红磷 | 5 |
+| 6 沙子 | 5 |
+| 2 药 | 1 |
+| 2 咖啡 | 1 |
+
+> 本表的数量就是**最终值**（= 下面那份原表逐行 +1，Hyberty裁定 1），不再另记一份「原值 +1」。
+
+> **变更记录**：
+> - 原设计为「随机提供 **3** 种，选 1 种」→ 现为「**5** 选 1」。
+> - **数量 +1**：原表是「1 木头 10 / 1 硫磺 10 / 2 木头 8 / 2 硫磺 8 / 1 玻璃罐 5 /
+>   2 白磷 5 / 1 红磷 5 / 5 沙子 5 / 1 药 1 / 1 咖啡 1」。
+>   Hyberty裁定 1：**保留 +1，以代码为准** —— 逐行 +1 即得上表。
+> - ⚠️ **权重要跟着「原来那一行」走，不是跟着「第几个位置」走**：
+>   于是「1 硫磺 / 10」→「**2 硫磺 / 10**」（最常见的那一档）、「2 硫磺 / 8」→「**3 硫磺 / 8**」；
+>   木头两行同理。也就是说**数量越多、越难抽到**。
+> - **已修正的代码 bug（本次）**：代码 `Rooms\LootTables.cs` 的 `BasicStartWeights` 一度是
+>   `[10, 10, 8, 8, …]`（3 硫磺反而比 2 硫磺容易抽到），是 `6336536` 搬池子重排时把这两项配反了。
+>   Hyberty裁定**改代码**（不是改文档）：现为 `[10, 8, 8, 10, 5, 5, 5, 5, 1]`，
+>   即「2 木头 10 / 3 硫磺 8 / 3 木头 8 / 2 硫磺 10」。逐项核对表见 §12.4 末。
+>
+> **药已进池（Hyberty裁定 6）**：药（ID 20）的类与配方早已实现（配方 0，红磷 + 水瓶），
+> 现按本表的位置与权重**加进了开局道具池** —— 数量 **2**（按裁定 1「所有道具数量 +1」，
+> 本表原值写的是 1）、权重 **1**。代码见 `Rooms\LootTables.cs` 的 `BuildBasicStartPool` /
+> `BasicStartWeights`（池子与权重两个数组等长、逐位对应）。
+>
+> **尚未实现**：咖啡（ID 30）当前**不在代码的道具池里**（咖啡完全未做，依赖雾都城市，见 12.3）。
+> 将来真要做时，按裁定 1 的数量口径同样应是「2 咖啡 / 权重 1」。
+
+### 2.3 fatal 模式
+
+在困难模式通关后可以选择。
+
+- 开局为普通模式，怪物伤害为 **1.0 倍**。
+- 在击败 Hyberty 后开启 Hard 模式，**地图重新生成**。
+- 怪物伤害由 **1.3 倍**变为 **1.5 倍**。
+- 最终 Hyberty 拥有 **5% 减伤**。
+
+---
+
+## 三、Hyberty Boss 战
+
+### 3.1 基础属性
+
+- **血量公式**：`(玩家进入时血量 × 20 + 7810.8) × 玩家血量与最大血量比`，若此比例低于 `0.4` 则赋值 `0.4`。
+- **普通模式**：STR = 5，ATK = 50。
+- **Hard 模式**：STR = 0.1 × 玩家当前血量 + 3，ATK = 32。
+- **免疫**：所有降低 STR 的 debuff。
+- **受伤上限**：单次不超过 `(当前血量 + 最大血量) × 10%`。
+  - **例外**：若玩家血量 < 玩家最大血量 20%（困难 10%），则没有该限制。
+- **开局效果**：所有堆叠 > 10 的道具变为 10。
+
+### 3.2 技能组（10 个技能 + 1 个被动）
+
+| 编号 | 技能 | 效果 |
+|---|---|---|
+| 1 | 普攻 | 造成伤害 |
+| 2 | 生命扣除 | 扣除玩家当前血量 5%（困难 10%） |
+| 3 | 格挡 | +100 盾，跳过自己 2 回合 |
+| 4 | 加防 | +10 防御，每战仅 1 次 |
+| 5 | 燃烧背包 | 随机移除玩家背包物品 1（困难 2）种；若背包里有沙子，则沙子 count -1 |
+| 6 | 流血 DOT | 永久每回合扣 1（困难 2）血，可叠加，上限 7（困难 10）层。万能药减 4 层 |
+| 7 | 三段普攻 | 连续普攻 3 次，每次伤害 = STR × 0.3 |
+| 8 | 净化 | 消除自身所有 debuff，恢复 5% 最大血量 |
+| 9 | 重新 roll 攻击 | 下次跳过玩家回合 |
+| 10 | 处决 | 自身血量 < 30 且轮到自身回合时 → 全部玩家死亡 |
+
+**被动**：每 **5（困难 3）** 回合增加 ATK，**增加大小为斐波那契数列**（1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233…），**最大 127**。
+
+> ⚠️ 旧版本写的是「每 15（困难 10）回合伤害翻倍，最大倍率 127（1→2→4→8→16→32→64→127）」，
+> 已被 Hyberty 2026-12-05 改为上面的「每 5(3) 回合 +斐波那契项」。两者差别很大：
+> 翻倍版是**乘**，斐波那契版是**加**，而且触发频率从 15 回合缩到 5 回合。
+
+### 3.3 战斗结束
+
+- **普通模式**：进入对话，解锁困难模式，解锁全局道具转化仓。
+- **困难模式**：进入对话，存档解锁所有物品（包括未解锁/跳过的）。
+
+### 3.4 关于转化仓
+
+- **类型**：玩家一个 `long` 存储器。
+- **每次打败 Hyberty**：变量 × 1.5。
+- **每放入一个道具**：变量 += 30，然后总变量 × 1.005。
+- **撑爆条件**：变量 > `2147483647` → Hyberty 再次出现；若通关 fatal 模式，则转化仓变为 `inf` 并解锁最终成就，否则转化仓归零。
+
+---
+
+## 四、地图系统
+
+### 4.1 环境
+
+4.1.1 环境：如 LavaWaterfall 的高温、沙漠等等。
+
+**普通模式**：
+
+- 7-13 房间矩阵，击败当前层头目后进第二地图。
+- 通关 1/3/5/7 次：可自选下一层地图，随机三选一（一共能选 1,2,3,4 次地图）。
+
+**Hard 模式**：
+
+- 固定只能选两次下层地图。
+- 怪物伤害 × 1.3。
+
+### 4.2 合成站（CraftTable）
+
+- 每层最少生成 2（困难 1）个。
+- 普通模式：合成无限制。
+- **困难模式：合成 -1（困难 2）血。**
+- 最后一层：每合成一次扣血 2（困难 3），**与困难模式相叠加**。
+
+### 4.3 魔法台（MagicalTable）
+
+- 困难模式第一次通关解锁。
+- 困难模式地图中，5% 概率将任意房间变为魔法房间，每层最多 1 个。
+
+### 4.4 附魔系统（在魔法台使用）
+
+| 附魔 | 材料 | 效果 |
+|---|---|---|
+| 白磷化 | 3 白磷 | 每次攻击 +1 计数，每回合怪物额外扣血计数次 |
+| 放射化 | 1 放射矿 | 携带不受伤，攻击施加辐射病（怪物受伤 ×1.5） |
+| 致命节奏 | 5 木头 + 3 金属 | 攻击 +计数，每层伤害 ×1.1（两层 1.2 非 1.21），不攻击清零 |
+| 易伤 | 2 金属 | 剑伤害翻倍（ATK 和 STR 不翻倍） |
+| 玉碎 | 3 沙子 + 白磷 | 攻击 20 次后剑碎，伤害 ×10 |
+
+---
+
+## 五、各地图机制
+
+### 5.1 熔岩瀑布（LavaWaterfall）— 固定第一层
+
+- **特殊房间**：高温房间，玩家水量消耗额外增加 50%。<br>✅ 已实现（2026-11-01）：**房间级开关** `Room.IsHot`，建图时随机挑约 25% 的房间（每层 4~6 间，起点房除外）标成高温；只有声明了 `Environment.HasHotRooms` 的环境才掷（目前只有熔岩瀑布）。高温房间里：水量消耗 ×1.5、木头 3 场烤成碳、硫磺 3 场烤成热硫。
+- **水量值**：每回合降 5-10（困难 15-20），每降 1 点 STR 降一部分，满水量 200。
+- **事件 1**：-40 水，获得配方 0 任意材料。
+- **事件 2**：空房间，获得水瓶 ×1。
+- **每战斗房间**：必掉 1 号道具（硫磺）。
+
+### 5.2 水淹洞穴（FloodedCavern）
+
+- **水位计数**：50%（困难 40%）涨 1，10%（困难 20%）涨 2，40% 不变。
+- **15 计数**：全部对象死亡，玩家直接算输。
+- **对策**：热硫堵出水口 3（困难 2）回合，堵住后水位不再上涨。
+- **额外合成**：热硫 + 水瓶 → 硫酸。
+
+### 5.3 沙漠（Desert） · ✅ 已实现
+
+- 无法获得除沙子以外任何道具。（`LootTables` 的 Desert 分支：宝箱/空房/开局池都只给沙子）
+- 怪物不掉落物品。（`Environment.SuppressMonsterLoot` → `Monster.Die` 跳过掉落表）
+- **采沙**：花费 1 回合获得 5（困难 3）沙子。（战斗菜单第 **6** 项，`Environment.CanDigSand` / `DigSand`）
+
+> Hyberty裁定：采沙入口放在**战斗菜单**（只能战斗中采）；限制范围是**所有来源**都只给沙子。
+> 实现见 `MapEnvironment\Environments\Desert.cs`（`SandPerDig` 读 `DifficultyValues.SandPerDig`）。
+
+### 5.4 矿洞（Mine）
+
+- **生成**：最后 5 层内必定生成不少于 2（困难 1）个。
+- **进入选项**：花费 50%（困难 70%）当前血量换镐子。
+- **结构**：5 个战斗房间，其余为矿道。
+- **矿道**：可开采 3-5 个矿物，全类别随机，10% 概率放射矿。
+
+### 5.5 墓地（Cemetery）
+
+- **恐惧值**：初始 20
+  - 被攻击 +5（困难 10）
+  - 每回合 +2（困难 5）
+  - 每次攻击 -5（困难 10）
+  - 被格挡 -3（困难 5）→ **旧次数制遗留**：护盾值制下这条应改写为「自身这回合没掉血 -3（困难 5）」；墓地环境未实现，暂不改代码
+- **效果**：每 1 点恐惧 **+0.1 STR**。
+- **死亡线**：超过 100 角色死亡。
+- 白磷概率升高。
+
+### 5.6 放射性区域（RadioactiveArea）— 固定最后一层 · ✅ 已实现
+
+> **辐射的完整设计见 §7.4「辐射系统」**（两个 buff：`EnvRadioactive` / `NonEnvRadioactive`）。
+> 本节只描述**环境本身**的行为。
+> 代码：`MapEnvironment\Environments\RadioactiveArea.cs` + `Maps\PerlinNoise.cs`。
+
+- **计时器（多线程）**：每格 **5~15 秒**扣 1 血 —— 间隔由**柏林噪声**按房间算出，
+  不是固定值（Hyberty 2026-11-22 改掉了原来的「固定 20 秒」）。
+  → 这一条就是 §7.4 的 `EnvRadioactive`（环境辐射）**按时间**的那根轴。
+- **噪声怎么用**：`noise(col, row, 0.18)` 采样出一个 0~1 的值，先求出**本图实际最值**
+  再做线性拉伸到 `[5, 15]`，所以每张 10×10 图必然同时有「最毒一格」和「最安全一格」。
+  频率 `0.18` ≈ 5~6 格一个周期（成片的毒气带）；调到 1.0 就退化成逐格随机。
+  **每张图的噪声种子由 `SeedForLayer(总种子, 层)` 派生，所以辐射值不存档、读档按种子重算。**
+- **战斗时**：timer **不关闭**。
+- **空房间**：**不暂停**（Hyberty 2026-11-22 作废原设计「空房间暂停计时」—— 站着就在挨辐射）。
+- **换房**：**计时清零**（每格间隔不同，把上一格的进度带过来没意义）。
+- **Hard 模式**：地图中始终开启（放射地本来就是「最后一层专属」，不受环境可选的随机影响）。
+- **开采**：最少 3 个（困难 2）房间可采 3-5（困难 1-3）个矿物 ——
+  矿脉挂在房间上（`Room.HasOreVein`），只落在**空房和战斗房**，挖一次就没了。
+  数量直接取文档值（不按房间数取比例：放射地固定 10×10，「20 房 × 0.15」恰好也是 3，
+  会把「困难 2」这个下限永远盖住）。
+- **地图尺寸**：固定 **10×10**（不吃 `MapSizeForLayer` 的成长公式）。
+- **只在第 10 层出**（`EnvironmentCatalog.ForLayer` 里 `layer >= GameProgress.FinalLayer` 只给这一个环境）。
+
+### 5.7 雾都城市（FoggedCity）
+
+- **工业化**：怪物血量 -20%。
+- **工作压力**：玩家受伤 +10（困难 20）%。
+- **双操作**：每回合可操作两次。
+
+---
+
+## 六、特色怪物
+
+| 地图 | 怪物 | 类型 | 血量 | 机制 |
+|---|---|---|---|---|
+| 1 | 岩浆怪 | 普通 | 30 | 免疫 30%（困难 50%）伤害；水瓶可扣当前 70%（困难 50%）血量 · ✅ **已实现**（`Monsters\Normal\LavaSlime.cs`，免疫比例读 `DifficultyValues.LavaSlimeImmunity`；水瓶 50% 待难度系统） |
+| 1 | 硫磺怪 | 普通 | 20 | def 2 / atk 5 / str 0，**必定普通攻击**；**在高温房间里**：攻击无视 DEF 与护盾 + 每次攻击挂 1 层 / 1 回合流血；普通房间只是一次普通攻击。掉落 70% 硫磺 ×2。✅ **已实现**（`Monsters\Normal\SulphurMonster.cs`，Hyberty 2026-11-08 定） |
+| 2 | 食人鱼 | 普通 | 10 | 无法被攻击，可被 AOE 打；每回合攻击 5（困难 10）；怪物全死则自动死亡 · ✅ **已实现**（Monsters\Normal\Piranha.cs，能力位 ICannotBeTargeted） |
+| 2 | 洞潜僵尸 | 精英 | 100 | 每回合 10% 自动死亡；50%（困难 70%）上 4 种 debuff 之一 · ✅ **已实现**（Monsters\Elite\DiverZombie.cs；atk 10 / str 5 / def 2 由Hyberty补全） |
+| 3 | 穿模骆驼 | 精英 | 50 | 20%（困难 30%）穿模（跳过玩家回合）；Hard 前两回合必跳过；ATK = 5 · ✅ **已实现**（`Monsters\Elite\Camel.cs`；ATK 5 = 固定伤害；困难 30% / Hard 前两回合待难度系统） |
+| 2 | 水蛭 | 普通 | 10（上限 200） | def 0 / atk 5 / str 1；每回合 **70% 攻击 / 30% 不动**；攻击时**吸走玩家实际掉血量的 70%** 回补自己（上限 200，**困难 100%**）。被盾完全挡下则吸不到血。掉落：布料 ×1（权重 1）/ 布料 ×2（权重 0.5）。✅ **已实现**（`Monsters\Normal\Leech.cs`，Hyberty 2026-11-08 定；比例读 `DifficultyValues.LeechDrainRatio`） |
+| 3 | 沙虫 | 普通 | 30 | def 0 / atk 8；**开局遁地且一直遁着**：单体攻击打不中（伤害不结算），**只有 AOE**（热硫/毒气弹等，走 `Monster.TakeAoeDamage`）能打；遁地时自身伤害 **×2**（8→16）。**战斗菜单「采沙」不造成伤害**，但会把沙虫**永久翻出来**（此后单体可打、伤害回到 8）。掉落：沙子 15~30。✅ **已实现**（`Monsters\Normal\Sandworm.cs`，Hyberty 2026-11-08 定） |
+| 3 | 木乃伊 | 精英 | 100 | def 10 / atk 3 / str 0；**被磷系或火系道具打中**时中「磷灼烧」：每回合 -10 血、3 回合，**期间 DEF 归零**（普通攻击不触发）。每回合掷一次：**50% 普通攻击 / 50% 给自己上 50 层易伤**（易伤：受伤倍率 = 1 + 0.01×层数，50 层 = 1.5 倍，永久）。✅ **已实现**（`Monsters\Elite\Mummy.cs` + `Buffs\Types\{PhosphorusBurn,Vulnerability}.cs`，Hyberty 2026-11-08 定）。掉落：**布料 2~5 + 沙子 5~10**（各摇一次，不是二选一） |
+| 通用 | 锈铁傀儡 | 普通 | 30 | **第 2~5 层通用池**（补第 4~5 层只有盾兵的空档）；def 5 / atk 6 / str 0。**双向生锈**：① 每回合自身 DEF −1（最低 0），拖得越久它越脆；② 每次命中给玩家挂/加深**锈蚀**（每层 −1 DEF、3 回合、封顶 5 层）。命中第 n 次挂 n 层 —— 因为全局规则是「层数取最高」，靠反复挂 1 层累不上去。掉落：60% 金属 ×1。✅ **已实现**（`Monsters\Normal\RustedGolem.cs` + `Buffs\Types\Rusted.cs`，助手设计，Hyberty 2026-11-08 采用） |
+| 7 | 医生 | 普通 | ?【待定】 | 每回合为全部怪物（除自己）恢复 5%（困难 7%）当前血量 |
+| 10 | 秒针虫 | 普通 | 75 | def 0 / **atk 0**；**完全不攻击**。只要它还活着，**环境辐射的间隔减半**（÷2；两只不叠乘，仍 ×2）。掉落：放射性矿物 ×1。设计意图：唯一一只「不打你，却在杀你」的怪 —— 放着不管每轮实际耗时 25 秒就多掉 2~3 血，杀它要 2~3 轮、代价约 5~8 血，逼玩家做「**先杀谁**」的优先级决策（其它怪都是「该打 / 不该打」）。✅ **已实现**（`Monsters\Normal\SecondHandWorm.cs`，Hyberty 2026-11-22 定） |
+| 11 | 放射僵尸 | 精英 | 90 | def 5 / atk **10 + 玩家辐照层数 × 5**；每次**命中**给玩家 +1 层 `辐照`（上限 3 层，**战斗结束自动移除**）。玩家每有 1 层，它自己 atk +5 —— 所以第 1 刀 10、第 2 刀 15、第 3 刀 20、之后稳定 25，越拖越疼，逼玩家优先集火。掉落：放射性矿物 2~3 + 金属 1（50%）。与秒针虫同层，两者都不「直接」打你，但拖下去都会致命。✅ **已实现**（`Monsters\Elite\RadioactiveZombie.cs` + `Buffs\Types\RadiationStack.cs`，Hyberty 2026-11-22 定） |
+| 6-12 | 装甲 | 普通 | 60 | def **8 + 开局额外 15 = 23** / str 3 / atk 13。机制「拆甲反噬」：每被玩家**攻击命中** 1 次 def −3；def 扣到 0 那一刻立刻反击一次，伤害 = atk × 1.5 ≈ **19**（**不吃玩家 def、不吃盾**，机制伤）；反击后 def 保持 0，**每场仅 1 次**。节奏 23→20→17→14→11→8→5→2→0，正好 8 次命中。掉落：金属 1（权重 3）/ 金属 2（权重 2）/ 布料 1（权重 1）。✅ **已实现**（`Monsters\Normal\ArmoredHulk.cs`，Hyberty 2026-11-22 定） |
+| 6-12 | 寄生虫 | 普通 | 45 | def 1 / str 2 / atk 10。机制「背包污染」：**每次命中**随机污染背包里 1 个可堆叠物品（材料 / 消耗品，**不污染武器 / 防具 / 饰品**）；被污染物品**本场战斗不可使用，但可以正常拿去合成**；最多同时污染 3 个；战斗结束自动恢复。它不跳回合，每轮都命中 —— 拖延等于持续失血。掉落：白磷 1（权重 3）/ 布料 1（权重 2）/ 碘 1（权重 1）。✅ **已实现**（`Monsters\Normal\Parasite.cs`，Hyberty 2026-11-22 定） |
+| 6-12 | 活棱镜 | 普通 | 55 | def 3 / str 3 / atk 11。机制「伤害反弹」：每次被玩家**攻击命中**，反弹**实际伤害的 30%（向下取整）**；**不吃玩家 def、不吃盾**；**不触发玩家「受伤」判定**（斗篷不计数）；**DOT 不反弹**。掉落：放射性矿物 1（权重 2）/ 金属 1（权重 2）/ 白磷 1（权重 1）。✅ **已实现**（`Monsters\Normal\LivingPrism.cs`，Hyberty 2026-11-22 定） |
+| 1-5 | 盾兵 | 普通 | 10 × 当前层数 | def 0 / str 0 / atk 0；**仅在多怪物时出现**；每回合为随机一只怪提供 5 × 当前层数的盾；掉落 1 金属（权重 0.5） · ✅ **已实现**（`Monsters\Normal\ShieldSoldier.cs`） |
+
+> ✅ 上表地图 2 的两只怪都已实现，并已加进 `MobSpawner.FloodedCavernPool`（均 `[1, ∞]`）。
+> 水淹洞穴现在出的是 食人鱼 / 洞潜僵尸 + 通用池（按层数过滤）。掉落口径见 §12.5 的占位说明。
+
+**洞潜僵尸的 4 种 debuff**：
+
+1. **减压病**：-1 STR，ATK -2（困难 5）
+2. **呼吸性碱中毒**：每回合 -2（困难 3）血
+3. **搅乱泥沙**：无法打开背包 1（困难 2）回合
+4. **缺氧**：每回合 -0.1 力量，持续 5 回合，结束后恢复
+
+> ### 「类型」列 ↔ 代码里的 `MonsterRank`（枚举对应关系）
+>
+> 本节表格的**「类型」列**（普通 / 精英）与 **§6.1 的 Boss**，在代码里由
+> `Monsters\MonsterRank.cs` 的 **`MonsterRank`** 枚举表达：
+>
+> | 文档 | 枚举成员 |
+> |---|---|
+> | 普通 | `MonsterRank.Normal` |
+> | 精英 | `MonsterRank.Elite` |
+> | §6.1 Boss | `MonsterRank.Boss` |
+>
+> **为什么用 enum 而不是 `bool IsBoss`**：文档本来就有三档；`bool` 补不出「精英」，
+> 加第二个 bool 就会出现「既精英又 Boss」这种表达不出也无人校验的组合。
+> 而且判定方要的是「**不是** Boss」（毒气弹 26：`Rank != MonsterRank.Boss`），
+> 将来还会有「只对精英生效」的效果 —— 都是「按档位筛选」，enum 天然合适。
+> 档位与「哪种怪」（`MonsterType`）正交，故不塞进 `MonsterType`。
+>
+> **各怪物当前的档位（代码里已有的 7 只）** —— 每只都在自己的类里覆写 `Rank`
+> （`Monster.Rank` 是 **abstract**：新怪漏声明会**编译不过**，而不是静默按普通怪处理）：
+>
+> | 怪物 | 代码类 | 档位 | 依据 |
+> |---|---|---|---|
+> | 岩浆怪 | `LavaSlime` | 普通 | §6 表「岩浆怪 \| 普通」 |
+> | 僵尸 | `Zombie` | 普通 | §6.2「普通怪物（只在第 1-3 层出现）」里的僵尸（30 血）；⚠️ 见下方保留意见 |
+> | 骷髅 | `Skeleton` | 普通 | §6.2「普通怪物（只在第 1-3 层出现）」 |
+> | 测试假人 | `Dummy` | 普通 | 调试/训练怪，§6 表未列 |
+> | 龙 | `Dragon` | **Boss** | 写在 §6.1 Boss 一节；⚠️ 见下方保留意见 |
+> | 作孽双子 P1 | `TwistedPairP1` | **Boss** | §6.1 Boss 一节 |
+> | 作孽双子 P2 | `TwistedPairP2` | **Boss** | §6.1 Boss 一节 |
+>
+> **⚠️ 两处保留意见（等复核）**：
+> 1. **龙**：§6.1 的节标题是「Boss」，但正文没有逐字再写一遍「龙是 Boss」；Hyberty裁定里对这一只
+>    也留了问号（「Dragon 是精英还是 Boss?」）。本次按「§6.1 就是 Boss 节」判为 **Boss**。
+>    若判为精英，改 `Dragon.Rank` 一行即可。
+> 2. **僵尸**：§6 表里标「精英」的是**洞潜僵尸**（100 血、10% 自动死亡、上 4 种 debuff），
+>    而 §12.4 已记着「代码里的 `Zombie` 是 30 血，与文档的洞潜僵尸不是同一只」——
+>    本类的 30 血对上的是 §6.2 那只普通僵尸，故判为 **普通**。
+>    若Hyberty认为代码里的 `Zombie` 就当洞潜僵尸用，改 `Zombie.Rank` 一行即可。
+>
+> **文档里点名但代码还没做的怪物**：医生（普通）—— 实现时在各自类里覆写 `Rank` 即可。
+
+### 6.1 Boss
+
+**LavaWaterfall**
+
+**1. Dragon 龙** — `hp 80`，`def 5`
+
+1. 造成 10 伤害
+2. 造成 3 回合 3 伤害 dot
+3. 加 10 点盾
+
+**2. Twisted Pair 作孽双子**
+
+**P1** — `hp 30`，`def 3`
+
+1. 造成 10 点伤害
+2. 造成 5 回合 3 伤害 dot
+3. 玩家跳过一回合
+
+**P2** — `hp 30`，`def 5`
+
+1. 造成 5 点伤害
+2. 造成 1 点伤害 5 次
+3. 给所有怪物加 1 点格挡；若任意一个怪物有格挡，则跳过
+4. 造成 5 伤害；若 P2 没有攻击，则 P1 再行动一回合，至多额外行动一次
+
+### 6.2 普通怪物（只在第 1-3 层出现）
+
+**掉落物规范：数量 + 名称 + 权重**
+
+**僵尸** — `hp 30`，`def 0`，出现层数：第 1-3 层（区间 `[1, 3]`，两端都含）
+掉落物：木炭 / 木头 / 布料（70% 掉 1 件，权重 木头 5 / 布料 3 / 木炭 2）
+> ⚠️ **概率是占位，待Hyberty定** —— Hyberty只裁定了「掉木炭 / 木头 / 布料」，没给概率；
+> 上面的 70% 与三个权重是本次实现时替Hyberty暂定的（期望 0.7 件/只）。
+
+**骷髅** — `hp 40`，`def 1`，`str 2`，`atk 10`，出现层数：第 1-3 层（区间 `[1, 3]`，两端都含）
+掉落物：`1 木头 ×3`、`2 木头 ×2`、`3 白磷 ×2`、`2 白磷 ×3`、`1 金属 ×1`、`1 碘 ×1`
+掉 1-2 个（每次击杀抽 1 或 2 次、各 50%；每次按上表权重抽一项，总权重 12）
+
+**盾兵** — `hp 10 × 当前层数`，`def 0`，`str 0`，`atk 0`，出现层数：第 1-5 层（区间 `[1, 5]`）
+- **仅在多怪物时出现**：场上只有它自己时不出。
+- 每回合为**随机一只其它怪**（不含自己）提供 `5 × 当前层数` 的盾；多只盾兵各自独立触发。
+- 掉落物：1 金属（权重 0.5）。
+
+> **三条口径（Hyberty已裁定）**：
+> ① 掉落里的「1 铁」= **金属（ID 9）** —— 项目里没有「铁」这个道具；
+> ② 给盾时**不包括自己**（只给场上的其它怪）；
+> ③ **每只盾兵各自独立触发**：场上两只盾兵 = 每回合两次给盾（两个独立对象各给一次，
+>    目标可以随机到同一只怪，于是那只怪一回合吃到两份盾）。
+>
+> ✅ **已实现**：`Monsters\Normal\ShieldSoldier.cs`。
+> 层数通过 `Monster.OnSpawn(layer)` 注入（`MobSpawner.SpawnOne` 在 `Create()` 后调用）；
+> **层数系统还没做，调用方恒传 1**，所以今天它就是「10 血 / 每回合 5 盾」。
+> 「仅在多怪物时出现」由 `MobSpawner.SpawnMany` 保证：单只场次把盾兵从候选里过滤掉，
+> 另有一道 `is ShieldSoldier` 的重抽兜底。
+> **todo**：此部分已经实现一半，具体参考源代码。
+
+> **刷新规则（代码 `Rooms\MobSpawner.cs`，Hyberty要求）**：每只普通怪带一个**出现层数区间**
+> **`[起始层, 结束层]`（两端都是闭区间端点，起始层与结束层本身都算能出现）**。
+> 池子拆成两张表：**通用池**（全地图通用，§6.2 的僵尸 `[1, 3]`、骷髅 `[1, 3]`）+
+> **环境专属池**（熔岩瀑布：岩浆怪、硫磺怪；水淹洞穴：食人鱼 / 洞潜僵尸 / 水蛭；沙漠：穿模骆驼 / 沙虫 / 木乃伊 —— 均 `[1, ∞]`）。
+> 抽怪时候选 = **通用池 ∪ 环境专属池**，按当前层数过滤后**等权重**抽一只。通用池：僵尸/骷髅 `[1,3]`、盾兵 `[1,5]`、锈铁傀儡 `[2,5]`。
+> - 熔岩瀑布：第 1-3 层是僵尸 / 骷髅 / 岩浆怪 / 硫磺怪各 1/4；第 4 层起僵尸与骷髅被过滤掉，只剩岩浆怪与硫磺怪各 1/2。
+> - 水淹洞穴：第 1-3 层是僵尸 / 骷髅各 1/2；第 4 层起两张表过滤后都为空 → 走
+>   **「忽略层数」兜底**，破例出僵尸 / 骷髅（⚠️ **临时状态**，见 §12.2 / §12.5）。
+> - 未实现的环境：专属池为空，只用通用池。
+>
+> **空池兜底（硬要求：不能崩）**：过滤后为空 → ① 忽略层数，从「通用池 + 专属池」的全部成员里再抽；
+> ② 若两张表都空（理论上不该发生）→ 打印醒目警告并回退到岩浆怪（`[1, ∞]`，永远可用）。
+>
+> **为什么是「区间」而不是「只在前 3 层」/ 单个上限**：区间模型能表达**两侧都有界**的出现范围
+> （例如将来某只怪「只在第 3-5 层出现」→ `[3, 5]`），也保留「1 层起到某层止」这种单侧写法（`[1, N]`）。
+> 单个「层数上限」字段只能写 `[1, N]`，遇到「3-5 层」就得把数据结构和过滤逻辑推翻重写 —— 故一次到位。
+>
+> ⚠️ **层数系统还没做**（见 §12.3），调用方当前硬编码传 `1`，所以**今天的行为没有变化**。
+>
+> **战斗计数与多怪生成（`Player.FightCount` + `MobSpawner.Spawn`，本次新增）**：
+> 每进入一场战斗 `FightCount += 1`（`Player.SetInBattle(true)`，每场只调一次；
+> 每局新建 `Player` 从 0 开始，不持久化）。生成怪物时按下列公式决定**这一战总共出几只**：
+>
+> ```csharp
+> double chance = 0.1 + 0.01 * fightCount;       // Boss 战时再 × 0.5
+> int guaranteed = (int)Math.Floor(chance);      // 必然多出的只数
+> double remainder = chance - guaranteed;        // 余数 → 概率多出 1 只
+> int extra = guaranteed + (Random.Shared.NextDouble() < remainder ? 1 : 0);
+> int total = Math.Min(1 + extra, MaxMonsters);  // MaxMonsters = 7
+> ```
+>
+> | 战斗计数 | chance | 结果 |
+> |---|---|---|
+> | 0 | 0.10 | 1~2 只（10% 出第 2 只） |
+> | 90 | 1.00 | 必定 2 只 |
+> | 110 | 1.20 | 必定 2 只 + 20% 第 3 只 |
+> | 600 | 7.00 | 封顶 7 只 |
+>
+> 每多出的一只都**独立**从按层数过滤后的池里抽（可重复抽到同一种怪），
+> 所以僵尸 / 骷髅仍然只可能在 `[1, 3]` 层出现。
+> **Boss 战**概率 ×0.5，组合是 **[Boss] + 额外普通怪**：Boss 本身永远只有一只，
+> 额外小怪从同一层的普通池里抽，并再夹到 `MaxMonsters - 1 = 6` 只，
+> 保证「Boss + 小怪」总数不超过敌人框的 7 行。水淹洞穴的测试假人也走这套计数。
+>
+> **这个算法叫「保底掷骰」（Floor-and-Roll）：整数必给、小数掷骰**，所以期望只数精确等于
+> `chance`，没有取整偏置（直接截断会让第二只永远不出，四舍五入会让期望虚高）。
+> 定义与反例见 `CONVENTIONS.md §2.9`。
+
+---
+
+## 七、战斗数值系统
+
+### 7.1 盾
+
+- 每层抵消一点伤害。
+- **先计算 DEF，后计算盾**；有盾先扣盾，盾扣完扣血。
+- **每回合重置。**
+
+> **实现细节（以代码为准，补充说明本节）**：
+>
+> - 护盾是一个数值（`double`），语义 = 「额外的血量」。
+> - 结算顺序的**理由**：反过来的话盾会被防御白吃一部分 —— 打来 10 点、DEF = 5、盾 = 20 时，
+>   先吃盾会吃掉满 10 点，剩下再被 DEF 夹到最低 1，等于白丢 9 点盾；先 DEF 则盾按最终伤害
+>   1:1 抵扣，数值直观、可预期。
+> - **受伤管线的实际顺序**（`Player.TakeDamage`）：`DEF 减免 → 装备减伤 → 吃盾 → 扣血`；
+>   **扣血之后**再通知一遍装备「真的受伤了」（`IOnDamaged`）—— 那一步只收事件、不改数值，
+>   被盾完全挡下（一点血没掉）的一跳不通知。
+>   中间那一步是 `IDamageReduction`（斗篷 20% 免伤）：它和 DEF 一样属于「算最终伤害」，
+>   所以必须排在盾之前 —— 「盾按最终伤害 1:1 抵扣」这条口径不变，**「DEF 先于盾」本身没有改动**。
+>   排在 DEF 之前则是错的：DEF 是减法公式 `max(dmg - 0.5 × DEF, 1)`（系数见 7.2），
+>   先乘 0.8 会让小伤害被最低 1 夹得更狠（打 4 点、DEF 5（减免 2.5）：先减伤得 3.2，
+>   再夹回 1；正确顺序 `max(4 - 2.5, 1) = 1.5`，再 ×0.8 = 1.2）。
+>   多件减伤按**连乘**叠加（`Π(1 - ratio)`）：相加会让 5 件斗篷 = 100% 无敌，连乘永远到不了 100%。
+>
+> #### 斗篷「受伤」的判定口径（Hyberty已认可，代码为准）
+>
+> `IOnDamaged` 只在 `Player.TakeDamage` 的**扣血分支**里发出，所以口径一句话即可概括：
+> **「血真的掉了，才算一次受伤。」**
+>
+> | 情形 | 是否计数 | 原因 |
+> |---|---|---|
+> | 盾吃掉一部分、血还是掉了 | ✅ 算 1 次 | 走到了扣血分支 |
+> | 没盾，直接掉血 | ✅ 算 1 次 | 走到了扣血分支 |
+> | 盾**完全**挡下、一点血没掉 | ❌ 不算 | 停在吃盾那一步，不进入扣血分支 |
+>
+> 配套的三条口径：
+>
+> - **不看伤害大小**：打 0.8 点和打 50 点都只算 **1** 次 —— 计的是「事件次数」，不是累计伤害量。
+>   （斗篷更早那版「累计吸收 20 点 DOT」才是按量计，已按Hyberty新裁定废弃，见 §12.1 / §12.5。）
+> - **跨战斗累计**：计数存在**斗篷实例自己身上**，换层、进出战斗都不清零 ——
+>   它的语义是**耐久**（「受伤 50 次后破损」），不是「本场挨了几下」。
+>   实例随道具走：计满 50 次后由 `IChangeable` 把斗篷移出背包 / 饰品栏。
+> - **水淹洞穴判负不算受伤**：那是 `p.Hp = 0` 的直接赋值，**不经过 `TakeDamage`**，
+>   因此不发 `IOnDamaged`，也就不会磨损斗篷。判负是「判负」，不是「受伤」。
+>
+> ⚠️ 本节只描述**已有代码的行为，代码本身没有改动** —— 不要为了「对齐文档」去动
+> `Cloak.cs` / `Player.TakeDamage` 里 `IOnDamaged` 的触发位置。
+>
+> - 「每回合重置」的落地：**玩家回合开始时**清零，再由装备被动重新发一次盾
+>   （`ResetShieldForTurn`）。所以「防御」行动给的 5 点只在**本回合内**有效。
+> - **各来源的护盾数值（代码中的实际取值）**：
+>
+> | 来源 | 数值 |
+> |---|---|
+> | 玩家「2.防御」行动 | **+5 盾** |
+> | 盾(28) 防具被动 | **+5 盾**（每回合重新发） |
+> | 红磷(31) 50% 触发 | **+5 盾** |
+> | 僵尸「格挡」行动 | **+5 盾** |
+> | 龙「蜷起身躯」 | **+5 盾，上限 15** |
+> | 作孽双子 P2 技能 3 | **双子各 +5 盾** |
+>
+> - **变更记录**：原 7.1 是「格挡：每层免疫一次伤害，每免疫一次计数 -1」的**次数制** ——
+>   1 点格挡能完全免疫一次任意大的伤害（连 999 点也全免）。
+>   **Hyberty裁定：太超模，整体删除，改为护盾值制。**
+>   `Player.Block` / `Monster.Block` 已删除，替换为 `double Shield`，加盾统一走 `AddShield(double)`。
+
+### 7.2 DEF 公式
+
+- `RealDmg = Basic - 0.5（困难 1）× def`
+- 最低取 1。
+- **Hyberty 例外**：到最低时反造成玩家最大生命值 5%。
+
+> **实现状态（已对齐，Hyberty裁定 3）**：代码按本节采用系数 ——
+> 普通 **0.5** / 困难 **1.0**，读 `Tools/DifficultyValues.cs` 的 `DefCoefficient`，
+> `ApplyDefense` = `Math.Max(dmg - DefCoefficient × def, 1)`。
+> 本节所有调用点（`Player.TakeDamage` / `Monster.TakeDamageWithDefaultLog`）都不用动，
+> 因为难度是在那一行数值里切的，不在调用点切。
+>
+> ⚠️ 这次把系数从 1 降到 0.5 **会明显改变战斗手感**（防御价值减半、玩家受伤变多），
+> 这是Hyberty明确要的；「最低取 1」的夹取**仍然生效**，只是更难被触发（减免量本来就小了）。
+
+### 7.3 ATK 公式
+
+- `基础ATK = 2 + STR × √ATK`
+- **STR 基础 = 3，ATK = 20**。
+- STR 很难加。
+
+> **实现状态（已对齐）**：代码中 `Player.BaseStr = 3`、`Player.BaseAtk = 20`，
+> 攻击力 = `2 + 3 × √20 = 15.42`（满水量）。水量枯竭时 STR 降到 1.0，攻击力 `6.47`（-58%）。
+>
+> **属性机制（代码形状，供实现参照）**：`Str` / `Atk` / `Def` 都是**派生值** ——
+> 由 `Player.RecomputeStats()` 统一重算：`基础值 + 环境修正 + buff 修正 + 装备加成`。
+> `Shield` / `Hp` 是**资源**，不参与重算。基础值走 `BaseStr/BaseAtk/BaseDef/BaseHp`
+> （可成长，`GrowBaseXxx` 是「永久强化」的唯一入口）。
+
+### 7.4 辐射系统（Radiation）
+
+> **实现状态：✅ 已完成（2026-11-22）**。两个 buff 都落地了：
+> 环境辐射写进 `MapEnvironment\Environments\RadioactiveArea.cs`（后台线程按秒计时），
+> 道具辐射是 `Buffs\Types\NonEnvRadioactive.cs`（按回合、各来源各记一本账）。
+> 本节末尾的**两个前提**（秒钟 + Boss 死亡回调）当时缺，现在都补齐了 ——
+> 秒钟是 `RadioactiveArea` 的后台线程，Boss 回调是 `Environment.OnBossDefeated`。
+
+**辐射由两个 buff 组成，不是一个。** 拆开而不是合成一个，是因为三处差异都发生在同一对概念上：
+
+| 差异 | `EnvRadioactive`（环境辐射） | `NonEnvRadioactive`（非环境辐射） |
+|---|---|---|
+| **来源** | 环境（放射性区域 §5.6） | 道具（放射性矿物 11 / 放射金属罐 18） |
+| **结算轴** | **时间**（秒） | **回合** |
+| **能否被挡** | 碘片(15) 挡 3 次；放射金属罐(18) **挡不住** | 放射金属罐(18) 在饰品栏时**屏蔽**它 |
+
+只要还想保留「环境辐射按秒扣、道具辐射按回合扣、且只有后者能被装备屏蔽」这三条，
+就必须是两个 buff —— 一个 buff 装不下「两套结算轴 + 两套移除条件 + 两套屏蔽规则」。
+
+> **实现上的偏差（写清楚免得后来者找不到）**：`EnvRadioactive` 这个名字**没有对应的 Buff 子类**。
+> 环境辐射走的是环境对象自己的后台线程（`RadioactiveArea.ClockLoop`），
+> 扣血入口是 `Player.ApplyRadiationDamage`（**不走** `TakeDamage`，因为那条路会打日志、
+> 而线程里不能碰控制台）。所以「两个 buff」在代码里是「一个环境 + 一个 Buff」。
+
+#### buff 1：`EnvRadioactive`（环境辐射）
+
+| 项 | 值 |
+|---|---|
+| **驱动** | **按时间** —— 每 **5~15 秒**扣 1 血，**每个房间一个值**（柏林噪声，见 §5.6） |
+| **时长** | **本层永久** |
+| **移除** | **击杀 Boss 后失效**（`Environment.OnBossDefeated` → 间隔归 0） |
+| **来源** | 放射性区域（§5.6）的环境本身 |
+
+- 战斗时计时**不关**；**空房间也照常计时**（Hyberty 2026-11-22 作废旧设计「空房间暂停」—— 现实里站着就在挨辐射）。
+- 换房间时**计时清零**（每间房的间隔不同，把上一间的进度带过来没意义）。
+- 盖革计数器(25)：**有它才在状态栏显示秒数**（背包或饰品栏都算「身上有仪器」）；
+  **戴在饰品栏**时额外把间隔 **×1.25**（只乘一次，不可堆叠）。
+- 碘片(15)：每次扣血前先问碘片，有耐久就挡掉这一次并扣 1 点耐久（3 次用完）。
+- Hard 模式：地图中**始终开启**，间隔再 **×0.5**（`DifficultyValues.RadiationIntervalMultiplier`）。
+- 它是**环境给的**，不随道具增减（盖革那 1.25 倍是唯一例外）。
+
+#### buff 2：`NonEnvRadioactive`（非环境辐射）
+
+| 项 | 值 |
+|---|---|
+| **驱动** | **按回合** —— 每隔 **`Source.Interval` 回合**扣血；**普通每次 1 点，困难每次 2 点**（**困难影响的是【伤害量】，不是间隔**） |
+| **时长** | **只要道具在身上就永久**（`Buff.Permanent`，`survivesBattleEnd: true`） |
+| **移除** | **道具离身时移除**（`IsExpired => _sources.Count == 0`）；或戴上放射金属罐时清空 |
+| **来源** | 放射性矿物(11)、放射金属罐(18) |
+| **叠加规则** | **同一来源叠伤害**（数量 × 单件伤害）；**不同来源各记一条账**（见下） |
+
+- ⚠️ **`Stacks` 在本 buff 里只用于显示/调试**（取最短的那条间隔），
+  真正计时在 `Source.TurnsLeft`。原来的「`Stacks` = 回合间隔」设计在「各记一本账」
+  之后装不下两个不同间隔了 —— **不要再用它当间隔或强度**。
+  （旧设计的提醒仍然成立且值得记住：这个 buff 的间隔**越小越疼**，与流血那种「越大越疼」相反。）
+- 取值来源（**间隔**与**每次伤害**是两个独立的量，都来自道具）：
+  放射性矿物(11) → 间隔 **5**、每次 **1** 血；放射金属罐(18) → 间隔 **10**、每次 **2** 血。
+  数量只在**每次伤害**上相乘（`2 个罐 = 每 10 回合 4 点`），间隔不变。
+  经 `Player.TakeDamage` 逐点结算（一次扣 1 点、扣 N 次），因为 `Calculator.ApplyDefense`
+  最低会取 1，一次扣 N 点会被 DEF 白吃。
+- **「名字」的来历**：Hyberty原话在此处被截断（只留下「noradio...」），并明确授权自行定名。
+  本设计取 **`NonEnvRadioactive`** —— 与 `EnvRadioactive` **成对命名**，
+  一眼能看出是「**非**环境的辐射（道具引起的），环境那种不算」。
+  若将来改名，必须**两个 buff 一起改**，保持这对名字对称。
+- ✅ **「叠伤害」已澄清，与合并规则不再冲突**（本条曾记为一条风险）：`Player.AddBuff` 对**同类**
+  （按运行时类型）会走 `Buff.MergeFrom` 合并成一个对象，所以「道具 2 个 = 挂 2 个 buff」这种
+  **「叠个数」原本是做不到的** —— 那时只能覆写 `MergeFrom` 才能勉强表达。
+  **Hyberty已裁定改成「叠伤害」**：新的辐射来源只是把**每次扣血的量**加进去，**一个 buff 对象就够**，
+  走的正是 `MergeFrom` 既有的同类合并语义 —— **不需要覆写 `MergeFrom`，也不要动 `AddBuff` 的通用合并规则。**
+- ✅ **已裁定（Hyberty 2026-11-22，实现阶段）→ 选「各来源各记一本账」**：
+  两种来源同时在身上时**不合并**，每个辐射源自己有一条账、自己计时，
+  到自己的间隔就扣自己那一次的血。`NonEnvRadioactive` 内部用一张
+  `List<Source>` 表（每项记 `ItemId` / `Interval` / `Damage` / `TurnsLeft`）。
+  - **代价（写清楚免得后来者当成 bug）**：11 和 18 同时在身上时，
+    一个回合里**可能扣两次**（两条账同时到点，例如第 10 / 20 / 30… 回合）。
+    这是「不合并」的字面含义 —— 两个不同的辐射源各算各的。
+  - **`Stacks` 的地位**：因为各来源间隔不同，一个 `Stacks` 已经装不下，
+    它现在**只用于显示/调试**（取最短的那个间隔），真正计时在 `Source.TurnsLeft` 里。
+  - **偏离说明**：这一条**推翻了上面「一个 buff 对象就够」的合并设计**。
+    原因正是原文档写的那句：11 与 18 的间隔不同，「合并后取谁的间隔」没有唯一解。
+    与其发明一个规则，不如让两个来源各算各的。
+- ✅ **同类道具按数量叠伤害**（Hyberty 2026-11-22 同一轮追加）：
+  同一来源的多个道具**不再各占一条账**，而是合并进同一条并把 `Damage` 累加。
+  - `2 个放射金属罐` → **每 10 回合扣 2×2 = 4**
+  - `3 块放射性矿物` → **每 5 回合扣 1×3 = 3**
+  - **叠的是「每次扣多少」，间隔不变**（不会扣得更勤）。
+  - 这正是上面「叠伤害」的本意 —— 作用域从「所有来源」缩小到了「同一来源」。
+- ⚠️ **实现备注（已解决）**：`Buff` 基类的「数位不够」问题最终**不需要动基类** ——
+  各来源各记一本账之后，「间隔」和「每次伤害」都是 `Source` 的字段，
+  `Buff.Stacks` 退化成纯显示值，基类一行没改。
+
+#### 它解释了 §9 里的这三条（交叉引用）
+
+| §9 条目 | 原文 | 与本节的关系 |
+|---|---|---|
+| **11 放射性矿物** | 背包时每 5 回合扣 1（困难 2）血，可叠加 | 挂 `NonEnvRadioactive`：间隔 **5**、每次 **1 血（困难 2 血）**；<br>「可叠加」= **同数量叠伤害**（3 块矿 = 每 5 回合 3 点） |
+| **18 放射金属罐** | 继承 11，重写为 10 回合掉 2；饰品栏时【屏蔽非环境辐射伤害】 | 挂 `NonEnvRadioactive`：间隔 **10**、每次 **2 血**；<br>它屏蔽的**只是 `NonEnvRadioactive`**，**不屏蔽 `EnvRadioactive`**（所以站在放射性区域里，它救不了你）。<br>⚠️ 这两个数**自洽**（11 与 18 的平均伤害相同：1/5 = 2/10 = 0.2 血每回合），但 18 是「**间隔加倍 + 每次伤害加倍**」换来的等量伤害 —— 所以**不能只看间隔判强弱** |
+| **25 盖革计数器** | 永久增加所有辐射计数 5 点，不可堆叠 | **Hyberty 2026-11-22 改口径**：不是 +5 秒，而是把间隔 **×1.25**（10 s → 8 s，更快挨打）。<br>另加一条：**没有它就看不到辐射间隔**（状态栏只显示「测不出间隔」）。<br>「不可堆叠」= 同一时间只乘一次 |
+
+#### 实现前提（✅ 两样都已补齐，2026-11-22）
+
+1. ~~**一个计时器（多线程）**~~ —— ✅ 已有：`RadioactiveArea.ClockLoop` 后台线程（100ms 一跳，
+   按真实秒累加，到点用 `Player.ApplyRadiationDamage` 扣血并把播报塞进线程安全队列，
+   主线程的 `OnScreenRefresh` 再排进信息框）。
+2. ~~**一个「Boss 已死」的回调**~~ —— ✅ 已有：`Environment.OnBossDefeated(Player)`，
+   `BossRoom` 在战斗胜利后调用；`RadioactiveArea` 收到后把间隔归 0 并存
+   `radiationBossDefeated = 1`。
+
+⚠️ **仍然守着的那条纪律**：不要把按时间的东西改成「每回合扣血」凑近似 ——
+那会把「按时间」悄悄改成「按回合」，而盖革计数器改的正是秒数，两者会一起错。
+
+---
+
+## 八、道具系统
+
+### 8.1 存储方式
+
+- **背包**：ArrayList（在 Player 中）。
+- **锁定类型**：Enum（ItemType）。
+- **初始容量**：15。
+- **容量成长**：第 2 次通关 +3（→18），第 4 次 +4（→22）。
+
+### 8.2 饰品
+
+- **类型**：`Accessories[]`
+- **初始**：5 格。
+- **成长**：每通关 +1，上限 15。
+- **可放入的内容（已裁定，方案 B）**：**任何「被动物件」都能放** —— 武器、防具、饰品都算，
+  不限文档类型列写着「饰品」的那几个。饰品栏本质上是**额外 5 个专门放被动物件的格子**。
+  材料、消耗品这类没有被动效果的仍然放不进去。
+
+> **实现状态**：`Player.Accessories`（List）、`AccessorySlots`（初始 5，上限 15）、
+> `GrowAccessorySlots()`、`EquipAccessory(i)`、`UnequipAccessory(i)`、`ShowAccessories()`，
+> 战斗菜单第 **5** 项为「饰品栏」。
+> 被动加成合并计算：`RecomputeStats()` 与 `ResetShieldForTurn()` 都遍历背包 + 饰品栏。
+>
+> **注意**：文档类型列是「饰品」但**效果依赖辐射系统**的那批（放射金属罐 18、盖革计数器 25、
+> Hyberty 变量 33）**尚未实现**，等放射性区域做出来再加。
+> **斗篷(27) 已完整实现**：+5 DEF（`IEquippable`）、20% 免伤（`IDamageReduction`）、
+> 受伤 **50 次**后破损消失（`IOnDamaged` 按次数记账 + `IChangeable` 移除）——
+> 三条效果各走一条通道，互不牵动，见 12.1。
+
+---
+
+## 九、完整道具表
+
+> ### ⚠️ 数量默认规则（通用，适用于本章所有配方表）
+>
+> **材料没写数量的，一律按 × 1 计。** 例：「白磷 + 木头」= 白磷 × 1 + 木头 × 1。
+> 写了数字的按写的来 —— 如布料 = 木头 × 5、斗篷 = 木头 × 3 + 金属 × 1 + 布料 × 1、
+> 压缩沙瓶 = 沙子 × 20 + 玻璃罐 × 1、玻璃罐 = 沙子 × 3。
+>
+> 代码侧同一口径：`Player.AddDefaultRecipes()` / `AddTier1Recipes()` 里，
+> 凡文档没写数量的配方材料都是 1。
+> 因此下表中「⚠️ 数量待确认」一律不再需要 —— 该标记的存在只是因为当时没有这条规则。
+
+> ### 合成表总览（实现状态速查）
+>
+> 配方散在下面四张表里，这里给一份**能一眼看全**的总表。
+> 「已实现」= 代码里真的能合出来；「未实现」= 道具都还不存在。
+>
+> **配方 0 —— 开局自动解锁（12 条，全部已实现）**
+>
+> | 产物 | 材料 | 状态 |
+> |---|---|---|
+> | 热硫 | 白磷 × 1 + 木炭 × 1 + 硫磺 × 1 | ✅ |
+> | 碳 | 白磷 × 1 + 木头 × 1 | ✅ |
+> | 玻璃罐 | 沙子 × 3 | ✅ |
+> | 水瓶 | 玻璃罐 × 1 | ✅ |
+> | 布料 | 木头 × 5 | ✅ |
+> | 热硫罐 | 热硫 × 1 + 玻璃罐 × 1 | ✅ |
+> | 毒气弹 | 热硫 × 1 + 白磷 × 1 + 玻璃罐 × 1 | ✅ |
+> | 斗篷 | 木头 × 3 + 金属 × 1 + 布料 × 1 | ✅ |
+> | 压缩沙瓶 | 沙子 × 20 + 玻璃罐 × 1 | ✅ |
+> | 药 | 红磷 × 1 + 水瓶 × 1 | ✅ |
+> | 硫酸剑 | 铁剑 × 1 + 硫酸 × 1 | ✅ |
+> | 镜子 | 压缩沙瓶 × 5 + 白磷 × 1 + 玻璃罐 × 1 + 金属 × 2 | ✅ |
+>
+> **变更记录（药）**：本条材料原文只写「磷 + 水瓶」，而项目里同时存在 **白磷(5)** 与 **红磷(31)**，
+> 一度被当成歧义而阻塞。**Hyberty裁定：这里的「磷」= 红磷(31)**，配方已按此接上。
+>
+> **配方 1 —— 第 5 次通关解锁（9 条，全部已实现）**
+>
+> | 产物 | 材料 |
+> |---|---|
+> | 镐子 | 金属 × 5 + 木头 × 3 |
+> | 碘片 | 碘 × 1 + 红磷 × 1 + 水瓶 × 1 |
+> | 金属罐 | 金属 × 1 + 白磷 × 1 |
+> | 铁剑 | 木头 × 2 + 金属 × 2 |
+> | 磷化剑 | 铁剑 × 1 + 白磷 × 2 + 红磷 × 2 |
+> | 盔甲 | 金属 × 3 + 白磷 × 1 |
+> | 盾 | 金属 × 3 |
+> | 硫酸 | 水瓶 × 1 + 热硫 × 1 |
+> | 放射金属罐 | 放射性矿物 × 2 + 金属罐 × 1 |
+>
+> **配方 2 / 配方 3 —— 未实现（0 条）**
+>
+> **⚠️ 解锁方式**：配方 0 在 `Player.StartGame` 里自动发放；配方 1 由 `AddTier1Recipes()` 发放，
+> 但**触发它的是「第 5 次通关」，而通关系统尚未实现** —— 所以正常游玩拿不到，
+> 目前只能用调试（战斗中输 `255` 进调试模式，再输 `128` 解锁全部配方，或输 `129` 领道具）。
+
+### 配方 0
+
+| ID | 名称 | 类型 | 堆叠 | 获取/合成 | 效果 |
+|---|---|---|---|---|---|
+| 1 | 硫磺 | 材料 | 99 | 熔岩瀑布事件高概率 | 高温房间 3 回合 → 热硫；**使用**（仅战斗内）：随机削掉自身**一个负面状态**的剩余回合 −2（无可削状态时不消耗）|
+| 2 | 木头 | 材料 | 99 | 普通怪物高概率，全图少量 | 高温战斗 3 回合 / 白磷 → 碳 |
+| 3 | 碳 | 材料 | 99 | 白磷 + 木头 | 可点燃；点燃后清除背包 debuff |
+| 4 | 热硫 | 消耗品 | 99 | 白磷 + 碳 + 硫磺 | 背包 3 回合消失，跨战斗重置；丢出爆炸跳过 1 个敌人 1 回合 + AOE 20 伤害 |
+| 5 | 白磷 | 消耗品 | 99 | 普通怪物中概率 / Mine 概率 | 投掷：3 回合 DOT 30（困难 20）+ 全体溅射 10（困难 7） |
+| 6 | 沙子 | 材料 | 99 | 沙漠每房间 | 灭火（如 Hyberty 技能 5） |
+| 7 | 玻璃罐 | 容器 | 10 | 沙子 × 3 | 基础收容单元 |
+| 8 | 水瓶 | 消耗品 | 10 | 1 玻璃罐制作 | 恢复 5 点血 + AOE 1 伤害；在 LavaWaterfall 时：回满水量 |
+| 9 | 金属 | 材料 | 99 | — | 消耗 +1 DEF，最高 +10 DEF |
+| 11 | 放射性矿物 | 材料 | 99 | Mine / 放射性区域开采 | 背包时每 5 回合扣 1（困难 2）血，可叠加 → **`NonEnvRadioactive`，见 §7.4** |
+| 14 | 碘 | 材料 | 99 | — | 原材料 |
+| 19 | 热硫罐 | 容器 | 10 | 热硫 + 玻璃罐 | 继承 4，重写：消失 → 不消失 |
+| 20 | 药 | 消耗品 | 5 | 红磷 + 水瓶 | +5 最大生命 +15 血；一板可服 3 次，每次耐久 -1，服完 3 次扣掉一板 |
+| 26 | 毒气弹 | 消耗品 | 10 | 热硫 + 白磷 + 玻璃罐 | 1（困难 2）回合 AOE 流血 25（困难 20）+ 自伤 1（困难 2），10% 对非 boss 敌人造成 `int.MAX_VALUE` 伤害 |
+| 27 | 斗篷 | 饰品 | 1 | 3 木头 + 金属 + 布料（合成，配方 0） | +5 DEF，20% 免伤，受伤 **50 次**后破损消失（**按次数，不按点数**） |
+| 29 | 压缩沙瓶 | 消耗品 | 1 | 20 沙子 + 玻璃罐 | 跳过 2 回合并且击杀血量 < 玩家血量 × 0.5 的怪物 |
+| 30 | 咖啡 | 消耗品 | 1 | 城市空房间 70%（困难 50%） | 15（困难 10）内回合 STR 浮动 0.8-1.5 倍；仅 1 次，再次获取自动删除（提示：哎呀，真是不小心，你把咖啡弄洒了）；如果再喝即死（提示：为什么会变成这样呢?）；5% 跳过回合 |
+| 31 | 红磷 | 消耗品 | 99 | Mine | 烟雾 2 回合：全体怪物流血 10（困难 7）+ 50%（困难 40%）概率给玩家加 5 盾 |
+| 37 | hyberty 掉落物 | 材料 | 99 | 不可合成 | Hyberty 死亡后掉落 5-20 个 |
+| 41 | 布料 | 材料 | 99 | 5 木头合成 | 原材料 |
+| 44 | 硫酸剑 | 材料 | 99 | 铁剑 + 硫酸 合成 | 获得后**立刻消失**（提示：你的剑变成氢气飞走了，你不会获得硫酸剑的） · ✅ 已实现（`Items\Materials\SulfuricSword.cs`） |
+| 45 | 镜子 | 消耗品 | 1 | 5 压缩沙瓶 + 白磷 × 1 + 玻璃罐 × 1 + 2 金属（合成） | 使用后做两件事：① **Base 属性两组对换** —— STR↔ATK、DEF↔HP（换完若当前 Hp 超过新的 BaseHp 就夹到上限）；② **背包道具数量轮换** —— 先把镜子自己从背包移除，再让第 n 个道具的数量变成第 n+1 个的数量、最后一个接回第一个（0→1→2→…→末→0，按**记录下来的位置**轮）。<br>**朝向/名字**：提示「你照了照镜子 你现在变成了左旋/右旋-玩家名！」；第一次随机（各 1/2），**之后与上次相反**（「若已经变为左旋则固定打印右旋」）；且玩家的**本局显示名**真的变成「左旋-名字」/「右旋-名字」，状态栏跟着显示。朝向**只属于这一局**（进 save，不进 profile），死亡/开新局清空。 · ✅ 已实现（`Items\Consumables\Mirror.cs` + `Player.NextMirrorSide` / `RunDisplayName`） |
+
+### 配方 1
+
+| ID | 名称 | 类型 | 堆叠 | 合成 | 效果 |
+|---|---|---|---|---|---|
+| 10 | 硫酸 | 消耗品 | 10 | 水瓶 + 热硫 | FloodedCavern 开采金属矿；放射性区域开采放射矿 |
+| 12 | 镐子 | 工具 | 1 | 5 金属 + 3 木头 | 20 耐久：逃离(1) / 采掘(2) / 打破二叉树（直接损坏，地图重置） |
+| 15 | 碘片 | 消耗品 | 5 | 碘 + 红磷 + 水瓶 | 3 耐久，每次 -1；免疫 3 次辐射扣血 → **辐射扣血的来源与结算见 §7.4（两个辐射 buff）** |
+| 17 | 金属罐 | 容器 | 10 | 金属 + 白磷 | — |
+| 18 | 放射金属罐 | 饰品 | 10 | 2 放射矿 + 金属罐 | 继承 11 重写（10 回合掉 2），饰品栏时屏蔽**非环境**辐射伤害 → **屏蔽的只是 `NonEnvRadioactive`，不屏蔽 `EnvRadioactive`，见 §7.4** |
+| 21 | 铁剑 | 武器 | 1 | 2 木头 + 2 金属 | 背包 +7 ATK |
+| 22 | 磷化剑 | 武器 | 1 | 铁剑 + 2 白磷 + 2 红磷 | 背包 +15 ATK，攻击挂 1 流血 |
+| 24 | 盔甲 | 防具 | 1 | 3 金属 + 1 白磷 | 背包 +10 DEF |
+| 28 | 盾 | 防具 | 1 | 3 金属 | 每次格挡 +5 |
+
+### 配方 2
+
+| ID | 名称 | 类型 | 堆叠 | 合成 | 效果 |
+|---|---|---|---|---|---|
+| 13 | 核电池 | 被动+主动 | 1 | 红磷 + 玻璃罐 + 沙子 + 金属 + 2 放射矿 + 硫酸 | STR +2；防 STR 降低；挡死 1 次 → 物品消失 + 5 回合每回合 -1 血；每回合 0.03%（困难 0.1%）炸膛（→1 血）；使用：5 回合无敌 + 之后 15 层辐射；没电时金属 + 硫酸充电 |
+| 16 | 万能药 | 消耗品 | 5 | 碘片 + 药 + 硫 | 3 耐久，跳回合；+0.5 STR +10 ATK +10 最大生命（仅第一次使用）；满血；减 5 层流血 |
+| 23 | 辐射剑 | 武器 | 1 | — | 饰品栏 +20 ATK +3 STR；每 2（困难 1）回合掉 1 血 |
+| 25 | 盖革计数器 | 饰品 | 1 | 2 金属 + 硫酸 | 永久增加所有辐射计数 5 点，不可堆叠。eg：辐射 20s 扣血 → 25s 扣血 → **改的是 `EnvRadioactive` 的秒数，见 §7.4** |
+| 32 | 金药 | 消耗品 | 1 | 万能药 + 2 药 | 耐久 1；10 回合每回合 +50 血；满血时恢复 → +5 最大生命上限 |
+| 33 | Hyberty 变量 | 饰品 | 1 | 5 放射性金属 + 盾 + 困难模式 | 获得 10 DEF，5% 伤害减免；每击杀一个怪物获得 1 DEF；每 3 个回合获得 1 DEF；每有 10 点额外血量获得 1% 伤害减免，最大到 50%。特殊（Hyberty 战时）：10% 免疫伤害；Hyberty 伤害翻倍变为 7 回合一次，伤害变为原本的 60% |
+| 34 | 节奏琴弦 | 武器 | 1 | 5 金属 + 斗篷 + 困难模式 | 在当前战斗且连续攻击时：每次攻击伤害变为 1.2x；每次受伤伤害变为 1.1x；每回合自己受真伤：斐波那契数列 / 2（不参加扣血运算）。若有回合不攻击，则计数清零 |
+| 35 | 除法运算符 | 消耗 | 99 | 1 压缩沙瓶 + 1 金药 + 10 木头 | 当前房间全部非 boss 怪物血量变为当前血量的 1/2 |
+| 36 | 反药 | 消耗 | 99 | 1 万能药 + 碘片 | 1 耐久；使用后生命上限 -5，血量 -20%，之后伤害变为原本的 5 倍 + 剩余血量 / 100 |
+| 42 | 神药（godpotion 而非 godmedicine） | 消耗 | 99 | 金药 + 万能药 + 药 + 碘片 | 1 耐久；在当前战斗获得所有增益 buff；STR 永久 +3，ATK 永久 +10；最大生命 +15；恢复 30 |
+| 43 | 电子云（elecloud） | 饰品 | 1 | 辐射物品消耗后获得 | 第二次获得自动移除。可产生对象**电子 electron**：完成战斗时怪物掉落一个质子和一个电子 / 用金属 + 硫酸合成（你从氢气中抓了一个氢原子）。每个电子提供 **2% 减伤**；可在饰品栏发生**杂化**（规则见下表） |
+
+**43 电子云的杂化规则**（电子数为 `n`）：
+
+| 杂化 | 效果 |
+|---|---|
+| `sp` | 获得 n/2 级力量（⚠️ 代码里「力量」已改名为**锐化**，且效果是 +ATK；见 §12.5） |
+| `sp²` | 每回合提供 n 点盾 |
+| `sp³` | +n/2 DEF |
+| `dsp²` | 第一次选择变**顺**-(玩家名)，第二次变**反**-(玩家名)。<br>**顺式**：记录切换时血量，若当前血量低于切换血量的 2/3 则变为反式；获得 n 点 atk、增加 n/5 点 str。<br>**反式**：切换到反式时 3 回合不能切换杂化方式；获得 n 点 def、每回合恢复 2n 点血 |
+| `dsp³` 及更多键 | 获得放射性 AOE 5n 点穿透伤害 |
+
+可在饰品栏选择丢弃电子或质子（永久丢失，战斗结束后按质子数补齐）。
+
+**价态（Hyberty补充）**：**价态 = 质子数 − 电子数**（正 = 质子多，负 = 电子多）
+- 呈**正 x 价**时（质子数 − 电子数 = +x）：获得 **x 层「锐化」**（`Sharpen`，每层 +2 ATK）。
+  ⚠️ 「锋利」是「锐化」的**同义词**（Hyberty裁定），代码里只有 `Buffs/Types/Sharpen.cs` 这一个 buff。
+- 呈**负 y 价**时（质子数 − 电子数 = −y）：加 **y 点 DEF**。
+- 0 价：两者都不给。
+
+> 🚧 **43 电子云的实现阻塞**（不只是「没写代码」）：
+> 1. **获取条件「辐射物品消耗后获得」** —— 辐射系统（§7.4）没做，也就没有「辐射物品被消耗」这个事件；
+> 2. **质子 / 电子作为可丢弃对象** —— 需要饰品栏支持「非道具的计数型资源」与丢弃界面；
+> 3. **杂化界面** —— 需要在饰品栏里选杂化方式（sp / sp² / sp³ / dsp² / dsp³…），并按电子数 n 生效；
+> 4. **穿透伤害**（`dsp³` 的 5n）—— 伤害管线里没有「穿透」这个位（现有只有 DEF 减免 / 减伤 / 护盾）。
+### 配方 3
+
+| ID | 名称 | 类型 | 堆叠 | 合成 | 效果 |
+|---|---|---|---|---|---|
+| 38 | 变量 i | 消耗 | 99 | fatal 模式下使用 1 hyberty 掉落物合成 | 使背包指定一组道具的编号 n 变为 n+1 |
+| 39 | 骰子 | 消耗 | 99 | 2 除法运算符 | 指定背包一组道具变为已有随机道具并使其数量变为 max(原count/2, 1) |
+| -1 | "null" | 消耗 | inf | 当出现未知 id 道具后获得（addItemByid）或在 fatal 模式通过 hard Hyberty 后获得 | 使用后随机以下数值：更改玩家血量（0-maxHp）/ 更改怪物血量（0-500）/ 更改背包道具数量（0-count）/ 更改玩家 atk（0-100）/ 更改玩家 str（0-10）/ 更改玩家 def（0-10）/ 更改玩家格挡（0-5）/ 立即判定一次回合（结算 DOT 等等） |
+| 40 | 循环泵 | 消耗 | 1 | 3 hyberty 掉落物 + 3 金属 | 你的所有物品堆叠数最大到 3，多余的会删除，但是每次战斗结束会将背包恢复至战斗之前的状态 |
+
+### 配方 2 / 3 的补充条目（锁甲线，46-49）
+
+| ID | 名称 | 类型 | 堆叠 | 合成 | 效果 |
+|---|---|---|---|---|---|
+| 46 | 半成品鳞甲 | 材料 | 1 | 3 金属 | 名称显示为「未完成鳞甲(count)」；**在背包里使用一次 count +1**；count 到 3 时变成 **47 鳞甲** |
+| 47 | 鳞甲 | 材料 | 1 | — | 同 46：在背包里使用 3 次后变成 **48 锁链** |
+| 48 | 锁链 | 材料 | 1 | — | 由鳞甲使用 3 次得到，是 49 的材料 |
+| 49 | 锁子甲 | 饰品 | 1 | 3 锁链 | **DEF +20**；**每回合恢复 5 点血** |
+
+> **获取链（只起于 46，不能直接合）**：3 金属 → 46 半成品鳞甲 →（使用 3 次）→ 47 鳞甲 →（使用 3 次）→ 48 锁链 →（3 个）→ 49 锁子甲。
+> 也就是说做一件锁子甲要 **3 金属 × 3 次使用 × 3 个 = 9 个鳞甲**、共 **27 个金属**，是刻意做长的一条链。
+> ⚠️ 目前 **46-49 全部未实现**（不在 `ItemIds` / `ItemFactory` / `RecipeBook` 里）。
+
+---
+
+## 十、进度解锁
+
+| 通关次数 | 解锁内容 |
+|---|---|
+| 第 1 次死亡 | 合成表 + 配方 0 |
+| 第 1 次通关 | 可自选下一层地图 |
+| 第 2 次通关 | 背包容量 +3（→18），自带 2 个玻璃罐，**自选轮数 +1**（开局道具选择 3→4 轮） |
+| 第 3 次通关 | 可自选下一层地图 |
+| 第 4 次通关 | 背包容量 +4（→22），自带 1 个玻璃罐，**自选轮数 +1**（4→5 轮） |
+| 第 5 次通关 | 解锁配方 1，可自选 |
+| 第 7 次通关 | 可自选下一层地图 |
+| 第 8 次通关 | 解锁配方 2 |
+| 第 9 次通关 | 初始 DEF +10 |
+| 第 10 次通关 | 初始生命值 +20 |
+| fatal 通关 | 解锁配方 3 |
+| 打过 Hyberty | 进入 train 战斗，10 回合后自动退出，怪物只有 Dummy，记录总伤害并在结束后打印历史最高值 |
+
+> **「可自选下一层地图」的口径（Hyberty裁定，方案 A）**：
+> 第 1 / 3 / 5 / 7 次通关各解锁 **+1 层**，从**第 2 层**开始数，且**每局重新享有**：
+>
+> | 累计通关 | 可自选 | 具体哪几层 | 其余层 |
+> |---|---|---|---|
+> | 1 次 | 1 层 | 第 2 层 | 随机 |
+> | 3 次 | 2 层 | 第 2、3 层 | 随机 |
+> | 5 次 | 3 层 | 第 2、3、4 层 | 随机 |
+> | 7 次 | 4 层 | 第 2、3、4、5 层 | 随机 |
+>
+> 换层时弹菜单（清单来自 `EnvironmentCatalog`，**0 = 随机**；输入流结束也按随机）。
+> 判定实现见 `ProgressUnlocks.CanSelfSelectLayer(layer)` —— 它是
+> 「层号 ≤ 解锁层数 + 1」的**纯函数**，不存「剩余自选次数」，所以读档前后不会不一致。
+
+---
+
+## 十一、明确歧义的解释
+
+1. 玩家死亡后仍可在地图移动。
+2. 解决。
+3. 解决。
+4. 解决。
+5. 解决。
+6. 死亡后重新开始时，进度保留（背包及饰品上限、配方解锁、转化仓）。
+7. **镜子(45) 的三处（已裁定，2026-10-31）**：
+   - **「左旋/右旋」只是文案 + 名字** —— 数值效果完全相同（两组对换没有方向）。
+     但**朝向会交替**：第一次随机（各 1/2），之后每次与上次相反
+     （Hyberty原话「下次再使用镜子，若已经变为左旋则固定打印右旋」）。
+     朝向还会改变玩家的**本局显示名**（「左旋-张三」/「右旋-张三」），状态栏一并显示；
+     **只属于这一局**（进 save、不进 profile；死亡或开新局清空）。
+     实现：`Player.NextMirrorSide()` / `Player.RunDisplayName`。
+   - **数量超过堆叠上限就夹到上限** —— 非堆叠道具（`MaxStack` = 1）因此仍是 1，
+     「`Count` 恒为 1」的不变量不会被破坏（`Player.RotateInventoryCounts`）。
+     ⚠️ **超出的部分是「吞掉」的，这是刻意设计（Hyberty 2026-10-31 明确）**：
+     例：背包 `木头x5 / 沙子x3 / 玻璃罐x2 / 斗篷x1`，轮换后
+     `木头←3、沙子←2、玻璃罐←1、斗篷←木头5→夹到1`，总量从 11 变 7，
+     木头那 5 个里的 4 个被斗篷的「上限 1」吃掉。
+     所以镜子是**会丢东西**的道具，丢多少取决于背包顺序和谁的上限低 ——
+     **不要在以后把它当 bug 修掉**（曾用探针验证「镜子+存读档刷物品」，
+     结论是刷不出来、只会变少）。
+   - **玩家名来自 profile**（新档案文件，不是 save）—— 见 §12.1 的「档案」一条；
+     开局第一次运行时问一次名字，回车 / EOF 用「玩家」，之后不再问。
+8. **硫磺(1) 的两条规则（已裁定，2026-11-01）**：
+   - **能使用**（仅战斗内）：随机削掉自身**一个负面状态**的剩余回合 −2，削到 0 即移除；
+     身上没有可削的负面状态时**不消耗**（白扣一个硫磺只会让人不敢用）；
+     只抽「负面的、非永久的」—— 判定走 `Buff.IsDebuff` 能力位，不在道具里 `is` 具体 buff 类；
+     随机抽一个（Hyberty原话「随机 debuff 的 turn −2」），所以它不能当万能解药。
+   - **高温房间 3 回合 → 热硫**（§9 行 1 早就写了，2026-11-01 才实现）：
+     逐字照抄木头那套 —— 判的是**当前房间** `Room.IsHot`（高温是房间级的），
+     倒计时只在这样的环境里推进（按战斗场次，与木头同口径），推进到 0 整叠变热硫，倒计时进存档。
+
+> **⚠️ 原文提醒（本次更新时发现，待Hyberty确认）**：
+> - 第 6 条在Hyberty提供的新版里**被截断**，此处沿用旧文档的完整写法。
+> - 第 2 条的旧文档原文是「**再次进入 FIGHT 和 BOSS 房间会重新战斗**」，
+>   第 5 条的旧文档原文是「**Hyberty 技能 5「背包物品 -1(2)」是减堆叠数量**」。
+>   新版把这两条改成了「解决」 —— 若「解决」指的是别的结论，请改回或补充说明。
+> - **⚠️ 第 1、2 条与当前代码相反**（代码里死亡即整局结束、战斗房间打完不重打），
+>   已记入 12.4 待裁定。
+
+---
+

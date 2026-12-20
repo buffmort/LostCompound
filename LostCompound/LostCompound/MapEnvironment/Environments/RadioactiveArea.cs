@@ -376,12 +376,14 @@ namespace LostCompound.MapEnvironment.Environments
         public override string DescribeStatus()
         {
             double interval;
+            double remaining;
             int ticks;
             bool defeated;
             bool hasGeiger;
             lock (_gate)
             {
                 interval = _intervalSeconds;
+                remaining = Math.Max(0, interval - _elapsedSeconds);
                 ticks = _ticksTaken;
                 defeated = _bossDefeated;
                 hasGeiger = _hasGeigerCounter;
@@ -403,7 +405,7 @@ namespace LostCompound.MapEnvironment.Environments
                 return "辐射：这里有辐射";
             }
 
-            return "辐射：" + interval.ToString("F1") + " 秒/次 已受 " + ticks + " 次";
+            return $"辐射：{interval:F1} 秒/次，已受 {ticks} 次\n下次辐射：{remaining:F1} 秒";
         }
 
         /// <summary>
