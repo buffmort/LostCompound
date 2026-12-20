@@ -69,6 +69,12 @@ namespace LostCompound.Rooms
                     // Hyberty裁定：**所有来源都只给沙子** —— 所以宝箱 / 空房也只放沙子。
                     items.Add(new Sand(5));
                     break;
+                case EnvType.FoggedCity:
+                    items.Add(new Coffee(1));
+                    items.Add(new Metal(1));
+                    items.Add(new GlassJar(1));
+                    items.Add(new RedPhosphorus(1));
+                    break;
                 // 其余环境（矿洞/墓地/放射性区域/雾都城市）尚未实现，
                 // 等做出来后再在这里补各自的掉落表。
                 default:

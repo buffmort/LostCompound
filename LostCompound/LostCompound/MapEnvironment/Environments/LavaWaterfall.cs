@@ -35,7 +35,7 @@ namespace LostCompound.MapEnvironment.Environments
         private static int MaxWaterDrop => DifficultyValues.WaterDropMax;
 
         /// <summary>空房间「山壁岩浆涌下」事件蒸干的水量。</summary>
-        private const int DrainPerLavaEvent = 40;
+        private static int DrainPerLavaEvent => DifficultyValues.LavaEventWaterLoss;
 
         /// <summary>
         /// 每损失 1 点水，STR 的修正量（设计文档 5.1：每降 1 点 STR 降 0.01）。
@@ -47,7 +47,7 @@ namespace LostCompound.MapEnvironment.Environments
         ///   枯竭攻击力 = 2 + 1 × √20 =  6.47（-58%，有压力但不至于打不动）
         /// 所以恢复成文档原值。
         /// </summary>
-        private const double StrPenaltyPerWater = 0.01;
+        private static double StrPenaltyPerWater => DifficultyValues.LavaStrPenaltyPerWater;
 
         /// <summary>当前水量。</summary>
         public int Water { get; private set; } = MaxWater;

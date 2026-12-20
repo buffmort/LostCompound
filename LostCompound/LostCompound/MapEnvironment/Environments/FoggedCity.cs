@@ -8,7 +8,7 @@ namespace LostCompound.MapEnvironment.Environments;
 
 public sealed class FoggedCity() : Environment(EnvType.FoggedCity)
 {
-    public override double MonsterHealthMultiplier => 0.8;
+    public override double MonsterHealthMultiplier => 1.0;
     public override double IncomingDamageMultiplier => DifficultyValues.FoggedCityDamageMultiplier;
     public override int ExtraActionsPerTurn => 1;
 

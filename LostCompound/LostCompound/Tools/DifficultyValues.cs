@@ -86,11 +86,18 @@ namespace LostCompound.Tools
 
         /// <summary>每回合的水量下降（§5.2：「每回合降 5-10（困难 15-20）」）。</summary>
         public static int WaterDropMin =>
-            Difficulty.IsHard ? 15 : 5;
+            Difficulty.IsHard ? 15 : 3;
 
         /// <inheritdoc cref="WaterDropMin"/>
         public static int WaterDropMax =>
-            Difficulty.IsHard ? 20 : 10;
+            Difficulty.IsHard ? 20 : 7;
+
+        public static double LavaStrPenaltyPerWater => Difficulty.IsHard ? 0.01 : 0.006;
+
+        public static int LavaEventWaterLoss => Difficulty.IsHard ? 40 : 25;
+
+        public const int NormalCavernBattleStartWaterCap = 8;
+        public const int NormalCavernVictoryWaterDrain = 3;
 
         /// <summary>
         /// 每回合水位**原地不动**的权重百分比（§5.2：普通 40%、困难 40%）。

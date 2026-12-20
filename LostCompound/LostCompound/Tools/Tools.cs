@@ -49,6 +49,7 @@ namespace LostCompound.Tools
             }
 
             Console.WriteLine("=======战斗开始=======");
+            env?.OnBattleStarted();
             // 标题 = 「战斗」+ 本场战斗里**始终不变**的特殊机制（Hyberty 2026-11-21）。
             // 为什么放在标题而不是打一行日志：高温这类状态整场都不会变，
             // 写进日志会被下一次清屏冲掉，玩家就再也看不到「这场水分流失更快」了。
@@ -188,6 +189,8 @@ namespace LostCompound.Tools
             }
 
             Console.WriteLine("战斗结束 你赢了!");
+            env?.OnBattleWon();
+            p.RefreshStatus();
             p.FinishElectronCloudBattle();
             p.FinishLoopPumpBattle(true);
             return BattleResult.Victory;

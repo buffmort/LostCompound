@@ -106,6 +106,10 @@ namespace LostCompound.MapEnvironment
         /// </summary>
         public abstract void OnBattleTurn(bool hotRoom);
 
+        public virtual void OnBattleStarted() { }
+
+        public virtual void OnBattleWon() { }
+
         /// <summary>
         /// 对玩家 STR 的修正量（负值表示削弱，如熔岩瀑布缺水）。
         /// 默认不修正。Player 重算 STR 时会读它，环境本身不接触 Player。

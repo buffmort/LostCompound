@@ -83,6 +83,22 @@ namespace LostCompound.MapEnvironment.Environments
 
         public FloodedCavern() : base(EnvType.FloodedCavern) { }
 
+        public override void OnBattleStarted()
+        {
+            if (Difficulty.IsHard || WaterLevel <= DifficultyValues.NormalCavernBattleStartWaterCap) return;
+            WaterLevel = DifficultyValues.NormalCavernBattleStartWaterCap;
+            Console.WriteLine($"你找到了一处较高的落脚点，水位降至 {WaterLevel}。");
+        }
+
+        public override void OnBattleWon()
+        {
+            _surgeAmount = 0;
+            if (Difficulty.IsHard || WaterLevel == 0) return;
+            int drained = Math.Min(WaterLevel, DifficultyValues.NormalCavernVictoryWaterDrain);
+            WaterLevel -= drained;
+            Console.WriteLine($"战斗结束后，你排掉了 {drained} 点积水。");
+        }
+
         /// <summary>
         /// 水淹洞穴可开采（设计文档 5.2：硫酸在此开采金属矿；镐子的「采掘」也在这里生效）。
         /// 覆盖基类的 false —— 这是本属性存在的意义：环境自己声明「我能开采」，
