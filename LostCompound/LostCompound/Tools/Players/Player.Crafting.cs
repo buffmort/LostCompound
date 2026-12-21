@@ -146,8 +146,8 @@ namespace LostCompound.Tools.Players
                 if (choice == 2)
                 {
                     ClearLog();
-                    CraftOne();
-                    crafted = true;   // 只要进过一次合成就算用掉了行动（成功后可以继续合）
+                    crafted |= CraftOne();
+                    if (!IsAlive) return crafted;
                     continue;         // 合完回到菜单 —— 可以连续合
                 }
                 Console.WriteLine("选择无效，请输入 1 / 2 / " + MenuBack);

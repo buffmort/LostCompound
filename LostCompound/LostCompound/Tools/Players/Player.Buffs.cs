@@ -381,16 +381,19 @@ namespace LostCompound.Tools.Players
             int show = overflow ? Math.Max(limit - 1, 0) : Buffs.Count;
 
             List<string> lines = [];
+            List<bool?> debuffs = [];
             for (int i = 0; i < show && i < Buffs.Count; i++)
             {
                 Buff b = Buffs[i];
                 lines.Add(b.Name + ": " + b.Describe());
+                debuffs.Add(b.IsDebuff);
             }
             if (overflow)
             {
                 lines.Add("还有 " + (Buffs.Count - show) + " 个状态…");
+                debuffs.Add(null);
             }
-            _screen.DrawBuffs(string.Join("\n", lines));
+            _screen.DrawBuffs(string.Join("\n", lines), debuffs.ToArray());
         }
     }
 }

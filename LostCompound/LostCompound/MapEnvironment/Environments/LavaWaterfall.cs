@@ -198,5 +198,10 @@ namespace LostCompound.MapEnvironment.Environments
                 s += "\n水源告急，力量正在衰退";
             return s;
         }
+
+        public override string DescribeTacticalInfo(LostCompound.Tools.Players.Player player) =>
+            $"水量：{Water}/{MaxWater}  力量惩罚：{StrModifier:F2}\n"
+            + (player.CurrentRoom?.IsHot == true ? "高温：耗水加快" : "普通温度")
+            + $"\n水瓶：{player.CountItemById(ItemIds.WaterBottle)} 个（玻璃罐合成）";
     }
 }

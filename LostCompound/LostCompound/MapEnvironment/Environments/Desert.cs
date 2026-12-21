@@ -63,5 +63,8 @@ namespace LostCompound.MapEnvironment.Environments
         {
             return "沙漠";
         }
+
+        public override string DescribeTacticalInfo(LostCompound.Tools.Players.Player player) =>
+            $"沙子：{player.CountItemById(ItemIds.Sand)} 个\n采沙：每次 {DifficultyValues.SandPerDig} 个\n采沙可使沙虫现身";
     }
 }

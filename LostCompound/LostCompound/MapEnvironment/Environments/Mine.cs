@@ -13,6 +13,8 @@ public sealed class Mine() : Environment(EnvType.Mine)
     public override void ConsumeOreVein(Player player) => player.CurrentRoom?.ConsumeOreVein();
     public override void OnBattleTurn(bool hotRoom) { }
     public override string DescribeStatus() => "矿洞：在有矿脉的矿道使用镐子。";
+    public override string DescribeTacticalInfo(LostCompound.Tools.Players.Player player) =>
+        (player.CurrentRoom?.HasOreVein == true ? "当前房间有矿脉" : "当前房间无矿脉") + "\n可使用镐子采矿";
     public override EmptyRoomEvent RollEmptyRoomEvent() =>
         new() { Message = "这里是矿道。带上镐子就能开采。" };
 

@@ -21,6 +21,8 @@ public sealed class Cemetery() : Environment(EnvType.Cemetery)
     private void ChangeFear(int amount) => _fear = Math.Max(0, _fear + amount);
 
     public override string DescribeStatus() => $"墓地恐惧：{_fear}/100 · 力量 +{StrModifier:F1}";
+    public override string DescribeTacticalInfo(LostCompound.Tools.Players.Player player) =>
+        DescribeStatus() + "\n超过恐惧上限即死亡";
     public override Dictionary<string, int> SaveState() => new() { ["fear"] = _fear };
 
     public override void LoadState(IReadOnlyDictionary<string, int> state)

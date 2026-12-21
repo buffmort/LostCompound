@@ -116,14 +116,14 @@ namespace LostCompound.Tools.Launch
             ConsoleColor previous = Console.ForegroundColor;
             try
             {
-                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.ForegroundColor = ConsoleColor.White;
                 Console.WriteLine("  ── LOST COMPOUND " + new string('─', BANNER.Max(line => line.Length) - 17));
                 Console.ForegroundColor = ConsoleColor.DarkYellow;
                 foreach (string line in BANNER)
                     Console.WriteLine("  " + line);
-                Console.ForegroundColor = ConsoleColor.Gray;
+                Console.ForegroundColor = ConsoleColor.White;
                 Console.WriteLine("  A game by Hyberty");
-                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.ForegroundColor = ConsoleColor.White;
                 Console.WriteLine("  " + new string('─', BANNER.Max(line => line.Length)));
             }
             finally

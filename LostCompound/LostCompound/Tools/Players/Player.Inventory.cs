@@ -315,6 +315,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private void ExplainItemsOutsideBattle()
         {
+            ClearLog();
             if (Inventory.Count == 0)
             {
                 Console.WriteLine("你的背包空空如也！");
@@ -336,6 +337,7 @@ namespace LostCompound.Tools.Players
                 int choice = ReadInt("选择道具");
                 if (choice == -1)
                 {
+                    ClearLog();
                     // 两种来源都走这里：玩家自己输 -1（返回），或输入流结束（ReadInt 置了
                     // _inputClosed 并返回 -1）。后者不需要另判 —— 再问一遍也只会立刻返回 -1。
                     return;
@@ -347,6 +349,7 @@ namespace LostCompound.Tools.Players
                 }
 
                 Item item = Inventory[choice];
+                ClearLog();
                 if (item is IOutsideBattleUsable && item is IUseable outsideUseable)
                 {
                     // 这件道具声明了「战斗外也能用」（如一次性的镜子）：

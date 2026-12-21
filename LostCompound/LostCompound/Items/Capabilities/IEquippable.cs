@@ -22,7 +22,7 @@ namespace LostCompound.Items.Capabilities
     /// <see cref="ApplyPassive"/>：重算在一场战斗里会被调用很多次，写在这里等于每次重算
     /// 都把盾补满。要提供护盾请实现 <see cref="IShieldSource"/>（见 Shield 那件道具）。
     /// </summary>
-    public interface IEquippable
+    public interface IEquippable : ITacticalInfoProvider
     {
         /// <summary>
         /// 把本道具的派生属性加成应用到玩家身上（每次重算派生值时调用一次）。
@@ -33,5 +33,8 @@ namespace LostCompound.Items.Capabilities
 
         /// <summary>给玩家看的一行效果说明，用于列表展示。</summary>
         string DescribePassive();
+
+        string ITacticalInfoProvider.DescribeTacticalInfo(Player player) =>
+            this is Item item ? $"{item.Name}：{DescribePassive()}" : DescribePassive();
     }
 }

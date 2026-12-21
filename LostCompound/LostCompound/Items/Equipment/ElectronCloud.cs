@@ -25,6 +25,8 @@ public sealed class ElectronCloud(int count) : Item(ItemIds.ElectronCloud, "电�
         if (IsCis) player.Atk += Electrons;
     }
     public string DescribePassive() => $"电子 {Electrons} / 质子 {Protons} / 价态 {Charge}，杂化 {HybridName}";
+    public string DescribeTacticalInfo(Player player) =>
+        $"电子云：电子 {Electrons} / 质子 {Protons}\n价态 {Charge} · 杂化 {HybridName}";
     internal string HybridName => Hybrid switch { 1 => "sp", 2 => "sp²", 3 => "sp³", 4 => "dsp² 顺", 5 => "dsp² 反", 6 => "dsp³", _ => "未杂化" };
     internal void SetHybrid(int choice, double hp)
     {

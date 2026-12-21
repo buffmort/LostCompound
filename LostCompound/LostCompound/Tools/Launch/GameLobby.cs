@@ -30,6 +30,7 @@ namespace LostCompound.Tools.Launch
         public void Run()
         {
             AskNameIfNeeded();
+            LostCompound.UI.LoadingAnimation.Play("进入主界面", "正在读取玩家档案", "正在初始化菜单", "正在准备界面");
 
             while (_running)
             {
@@ -281,8 +282,10 @@ namespace LostCompound.Tools.Launch
             int row = Math.Clamp(data.Player.Row, 0, map.Length - 1);
             int col = Math.Clamp(data.Player.Col, 0, map[0].Length - 1);
 
+            LostCompound.UI.LoadingAnimation.Play("恢复游戏进度", "正在读取存档", "正在恢复玩家属性", "正在重建地图", "正在加载背包", "正在初始化界面");
             Console.WriteLine($"已读取存档（{data.SavedAt}），种子 {data.Seed}。");
             p.ContinueGame(map, tmg, row, col);
+            LostCompound.UI.LoadingAnimation.Play("返回主界面", "正在整理玩家档案", "正在初始化菜单");
         }
 
         private void StartNewRun()
@@ -324,7 +327,9 @@ namespace LostCompound.Tools.Launch
             tmg.Generate();
             Room[][] map = tmg.Grid;
             Player p = new Player();
+            LostCompound.UI.LoadingAnimation.Play("进入新游戏", "正在生成种子", "正在生成地图", "正在初始化环境", "正在初始化玩家", "正在准备界面");
             p.StartGame(map, tmg);
+            LostCompound.UI.LoadingAnimation.Play("返回主界面", "正在整理玩家档案", "正在初始化菜单");
         }
 
 

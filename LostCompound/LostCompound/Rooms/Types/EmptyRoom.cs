@@ -21,11 +21,9 @@ namespace LostCompound.Rooms.Types
         {
             if (IsCleaned)
             {
-                Console.WriteLine("这里已经被搜过了。");
                 return;
             }
 
-            Console.WriteLine("这里没有怪物，可能找到些道具。");
 
             // 空房间里**会发生什么**由环境决定（Environment.RollEmptyRoomEvent）。
             // 本类只负责执行：把播报写进日志、把道具塞进背包。

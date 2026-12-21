@@ -64,6 +64,8 @@ namespace LostCompound.UI
         private string _lastStatus;                // 上次画过的状态文本
         private string _lastEnemies = "";          // 上次画过的敌人文本
         private string _lastBuffs = "";            // 上次画过的 Buff 文本
+        private bool?[] _lastBuffDebuffs = [];
+        private string _infoTitle = "信息";
         private string _lastInfo = "";             // 上次画过的信息框文本
 
         // ---- 实时刷新（后台重绘线程）----
@@ -93,24 +95,10 @@ namespace LostCompound.UI
         /// <summary>地图区内容行数。</summary>
         public int MapRows { get; }
         /// <summary>
-        /// 状态区内容行数。固定 **6** 行（原先 4 行，2026-10-31 按Hyberty裁定加高）。
-        ///
-        /// ⚠️ 这个数字决定了状态栏「最多能显示几行」：
-        /// 超出它的行会被 DrawBox 静默丢弃（不报错、不换行），
-        /// 所以往 RefreshStatus 里加新行时，必须同时确认这里够用。
-        /// 每加 1 行，右列总高 +1，多出来的那行会从地图扣（见构造函数的纵向分配）。
-        ///
-        /// 为什么从 4 加到 6：战斗中状态串实际最多 6 行
-        /// （房间+玩家名 / 血量 / 力量 / 环境 1~3 行），4 行会把环境那几行整段丢掉 ——
-        /// 熔岩瀑布的「水源告急！力量大幅下降」、水淹洞穴的「水位逼近极限！」和
-        /// 堵口倒计时都是**决策信息**，玩家看不到就只能瞎猜。
-        ///
-        /// 代价（要知道）：右列总高 +2，地图框能分到的行数少 2。
-        /// 地图文本会按「所有房间的包围盒」裁掉外围空白（见 IsaacMazeGenerator.ToDisplayString），
-        /// 13×13 的层实测最坏也只有 56×21，所以 **100×40 的终端足够放下全部 10 层**；
-        /// 更矮时地图会被按终端高度夹取（底部房间看不见，不报错）。
+        /// 状态区内容行数。环境信息已移到独立信息栏，腾出两行给地图图例。
         /// </summary>
-        public const int StatusRows = 6;
+        public const int StatusRows = 4;
+        private const int MapLegendRows = 2;
         /// <summary>日志区内容行数。两列分完剩下的纵向空间全归它，所以可写。</summary>
         public int LogRows { get; private set; }
 
@@ -201,7 +189,7 @@ namespace LostCompound.UI
 
         // 右列：地图 → 状态 → Buff
         private const int MapBoxTop = 1;
-        private int StatusBoxTop => MapBoxTop + MapRows + 2;
+        private int StatusBoxTop => MapBoxTop + MapRows + MapLegendRows + 2;
         /// <summary>Buff 框顶部行号：状态框正下方（中间不加空隙，两框紧贴成一组）。</summary>
         private int BuffBoxTop => StatusBoxTop + StatusRows + 2;
 
@@ -271,14 +259,14 @@ namespace LostCompound.UI
             // 两列各自的总高（含边框）：
             //   左列 = 敌人框(EnemyRows + 2) + 日志框(LogRows + 2) + 信息框(InfoRows + 2) + 输入框(3)
             //        = EnemyRows + LogRows + InfoRows + 9
-            //   右列 = 地图框(MapRows + 2) + 状态框(StatusRows + 2) + Buff框(BuffRows + 2)
-            //        = MapRows + StatusRows + BuffRows + 6 = MapRows + 12
+            //   右列 = 地图框(MapRows + MapLegendRows + 2) + 状态框(StatusRows + 2) + Buff框(BuffRows + 2)
+            //        = MapRows + MapLegendRows + StatusRows + BuffRows + 6
             // 两者取最大不能超过终端高度，否则会触发终端滚动、绝对定位全废（见 CONVENTIONS 2.6）。
             _terminalHeight = terminalHeight;
 
             // 右列超高时优先压缩地图（日志比地图多显示一行 ≠ 少看一格地图，地图压到 5 行就够辨认方向）
-            // 反推：MapRows ≤ terminalHeight - StatusRows - BuffRows - 6
-            int maxMapRows = terminalHeight - StatusRows - BuffRows - 6;
+            // 反推：MapRows ≤ terminalHeight - MapLegendRows - StatusRows - BuffRows - 6
+            int maxMapRows = terminalHeight - StatusRows - BuffRows - MapLegendRows - 6;
             MapRows = Math.Clamp(mapRows, 5, Math.Max(5, maxMapRows));
 
             // 左列超高时压缩日志：已知「左列总高 = EnemyRows + LogRows + InfoRows + 9」，
@@ -303,7 +291,7 @@ namespace LostCompound.UI
             // （Buff 框是常驻框，压它等于把功能压没了）。
             // 左列已经由上面的 maxEnemyRowsFit / MinimumLogRows 夹到最小 9 行，
             // **不能**再用「压地图」来补左列的差 —— 地图在右列，改它不会让左列变矮。
-            int overRight = (MapRows + StatusRows + BuffRows + 6) - terminalHeight;
+            int overRight = (MapRows + MapLegendRows + StatusRows + BuffRows + 6) - terminalHeight;
             if (overRight > 0)
             {
                 MapRows = Math.Max(3, MapRows - overRight);
@@ -342,7 +330,7 @@ namespace LostCompound.UI
             DrawBoxBottom(LogBoxTop + LogRows + 1, LeftBoxLeft, LeftWidth);
 
             // 信息框：专放「获得物品 / 装备变化 / 中了 debuff」这类状态变化。
-            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, "信息", InfoRows, SplitLines(_lastInfo ?? ""));
+            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, InfoRows, SplitLines(_lastInfo ?? ""));
 
             DrawBoxTop(InputBoxTop, LeftBoxLeft, LeftWidth, "输入");
             DrawBoxBottom(InputBoxTop + 2, LeftBoxLeft, LeftWidth);
@@ -406,6 +394,8 @@ namespace LostCompound.UI
         {
             _liveRunning = false;
             _liveRepaint = null;
+            if (_liveThread != null && _liveThread != Thread.CurrentThread)
+                _liveThread.Join();
         }
 
         /// <summary>
@@ -503,10 +493,24 @@ namespace LostCompound.UI
                 }
             }
 
-            DrawBox(MapBoxTop, MapBoxLeft, MapWidth, "地图", MapRows, lines);
+            DrawMapBox(lines);
 
             // 画地图会把光标留在右下角，这里放回输入框，玩家敲的字才会回显在框里
             RedrawInputBox();
+        }
+
+        private void DrawMapBox(string[] lines)
+        {
+            string[] content = new string[MapRows + MapLegendRows];
+            for (int i = 0; i < MapRows; i++)
+                content[i] = i < lines.Length ? lines[i] : "";
+
+            const string fullFirst = "* 玩家  S 起点  F 战斗  B 首领";
+            const string fullSecond = "E 空房  C 合成  T 宝箱";
+            bool full = MapWidth - 2 - ContentOffset >= DisplayWidth(fullFirst);
+            content[MapRows] = full ? fullFirst : "*我 S起 F战 B王";
+            content[MapRows + 1] = full ? fullSecond : "E空 C合 T宝";
+            DrawBox(MapBoxTop, MapBoxLeft, MapWidth, "地图", content.Length, content);
         }
 
         /// <summary>
@@ -518,12 +522,12 @@ namespace LostCompound.UI
         {
             DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(_lastEnemies));
             if (!TerminalPlay.Enabled) RedrawLogFrame();
-            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, "信息", InfoRows, SplitLines(_lastInfo ?? ""));
+            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, InfoRows, SplitLines(_lastInfo ?? ""));
             RedrawInputFrame();
             RedrawLog();
             RedrawInputBox();
 
-            DrawBox(MapBoxTop, MapBoxLeft, MapWidth, "地图", MapRows, SplitLines(_lastMap ?? ""));
+            DrawMapBox(SplitLines(_lastMap ?? ""));
             DrawBox(StatusBoxTop, MapBoxLeft, MapWidth, "状态", StatusRows, SplitLines(_lastStatus ?? ""));
             // Buff 框的宽度同样绑在 MapWidth 上，地图一变宽它也要跟着重画
             DrawBox(BuffBoxTop, MapBoxLeft, MapWidth, "Buff", BuffRows, SplitLines(_lastBuffs ?? ""));
@@ -607,11 +611,13 @@ namespace LostCompound.UI
         /// 宽度同样用 MapWidth、起始列 MapBoxLeft —— 与状态框左右对齐，右列看起来是一整列。
         /// 空字符串 = 框内全空（没有 buff 时就是一块 2 行的空白框）。
         /// </summary>
-        public void DrawBuffs(string buffText)
+        public void DrawBuffs(string buffText, bool?[] debuffs = null)
         {
+            debuffs ??= [];
             // 与 DrawStatus / DrawEnemies 同一口径：内容没变就不重画，避免每回合整框闪烁
-            if (buffText == _lastBuffs) return;
+            if (buffText == _lastBuffs && _lastBuffDebuffs.SequenceEqual(debuffs)) return;
             _lastBuffs = buffText;
+            _lastBuffDebuffs = debuffs;
             if (TerminalPlay.Report("BUFFS", buffText)) return;
 
             DrawBox(BuffBoxTop, MapBoxLeft, MapWidth, "Buff", BuffRows, SplitLines(buffText));
@@ -695,12 +701,13 @@ namespace LostCompound.UI
         /// 「你获得了木头 x3」「你中了锈蚀」「锈铁傀儡受到 12 点伤害」混在一起，
         /// 打起来之后根本分不清刚才到底发生了什么。分框之后两边各自只说自己那一类事。
         /// </summary>
-        public void DrawInfo(string text)
+        public void DrawInfo(string text, string title = "信息")
         {
-            if (text == _lastInfo) return;
+            if (text == _lastInfo && title == _infoTitle) return;
+            _infoTitle = title;
             _lastInfo = text;
             if (TerminalPlay.Report("INFO", text)) return;
-            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, "信息", InfoRows, SplitLines(text));
+            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, InfoRows, SplitLines(text));
         }
 
         /// <summary>
@@ -720,7 +727,7 @@ namespace LostCompound.UI
             {
                 int idx = end - LogRows + i;
                 string text = idx >= 0 && idx < _log.Count ? _log[idx] : "";
-                DrawBoxContent(LogBoxTop + 1 + i, LeftBoxLeft, LeftWidth, text);
+                DrawBoxContent(LogBoxTop + 1 + i, LeftBoxLeft, LeftWidth, text, TerminalPalette.Log);
             }
         }
 
@@ -765,7 +772,18 @@ namespace LostCompound.UI
 
                 for (int i = 0; i < contentRows; i++)
                 {
-                    DrawBoxContent(topRow + 1 + i, leftCol, width, i < content.Length ? content[i] : "");
+                    Func<string, string> paint = text => TerminalPalette.Box(title, text);
+                    if (title == "Buff" && i < _lastBuffDebuffs.Length)
+                    {
+                        TerminalPalette.Tone tone = _lastBuffDebuffs[i] switch
+                        {
+                            true => TerminalPalette.Tone.Debuff,
+                            false => TerminalPalette.Tone.Recovery,
+                            _ => TerminalPalette.Tone.White
+                        };
+                        paint = text => TerminalPalette.Paint(text, tone);
+                    }
+                    DrawBoxContent(topRow + 1 + i, leftCol, width, i < content.Length ? content[i] : "", paint);
                 }
 
                 DrawBoxBottom(topRow + contentRows + 1, leftCol, width);
@@ -777,7 +795,7 @@ namespace LostCompound.UI
             // ┌─ 标题 ───────────────┐
             string head = "┌─ " + title + " ";
             int fill = Math.Max(0, width - DisplayWidth(head) - 1);
-            WriteRawAt(row, col, head + new string('─', fill) + "┐");
+            WriteRawAt(row, col, "┌─ " + TerminalPalette.Paint(title, TerminalPalette.Tone.Accent) + " " + new string('─', fill) + "┐");
         }
 
         private void DrawBoxBottom(int row, int col, int width)
@@ -795,13 +813,14 @@ namespace LostCompound.UI
         /// 而宽度预算是按 ContentOffset（2 格）扣的，于是每行实宽 = width - 1，正好差这一列。
         /// 改成 ContentOffset 之后：1（│）+ 2（边距）+ clamped + pad + 1（│）= width。
         /// </summary>
-        private void DrawBoxContent(int row, int col, int width, string text)
+        private void DrawBoxContent(int row, int col, int width, string text, Func<string, string> paint = null)
         {
             string clamped = Clamp(StripControl(text), width);
             int inner = width - 2 - ContentOffset;                 // 可用内容宽度
             int pad = Math.Max(0, inner - DisplayWidth(clamped));
 
-            WriteRawAt(row, col, "│" + new string(' ', ContentOffset) + clamped + new string(' ', pad) + "│");
+            // ANSI 只在截断与补齐之后添加，两个边框保持默认颜色。
+            WriteRawAt(row, col, "│" + new string(' ', ContentOffset) + (paint?.Invoke(clamped) ?? clamped) + new string(' ', pad) + "│");
         }
 
         /// <summary>
@@ -872,7 +891,7 @@ namespace LostCompound.UI
         /// 计算字符串在终端里占几列。中文/全角字符算 2 列，其余算 1 列。
         /// 直接用 string.Length 会让带中文的行右边框对不齐。
         /// </summary>
-        private static int DisplayWidth(string text)
+        internal static int DisplayWidth(string text)
         {
             int width = 0;
             foreach (char c in text)

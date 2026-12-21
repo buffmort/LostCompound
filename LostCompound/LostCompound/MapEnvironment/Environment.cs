@@ -30,7 +30,7 @@ namespace LostCompound.MapEnvironment
     ///   「打了多少回合」挂钩，而且水回满了也恢复不了 —— 想永久/临时改属性，只能分别走
     ///   基础值（GrowBaseXxx）与修正量（StrModifier / Buff.StrBonus），见 CONVENTIONS 2.3。
     /// </summary>
-    public abstract class Environment
+    public abstract class Environment : ITacticalInfoProvider
     {
         public EnvType Type { get; }
 
@@ -332,6 +332,8 @@ namespace LostCompound.MapEnvironment
 
         /// <summary>拼进玩家状态栏的一行环境状态。</summary>
         public abstract string DescribeStatus();
+
+        public virtual string DescribeTacticalInfo(Player player) => DescribeStatus();
 
         /// <summary>
         /// 存档：导出**本环境自己持有的**状态（水量、水位……）。

@@ -63,7 +63,7 @@ namespace LostCompound.Buffs.Types
         public override double StrBonus => -StrLossPerTurn * _elapsedTurns * Stacks;
 
         public override string Describe() =>
-            "STR-" + (StrLossPerTurn * _elapsedTurns * Stacks).ToString("F1") + " " + RemainingTurnsText;
+            $"每回合STR-{StrLossPerTurn * Stacks:F1} 当前-{StrLossPerTurn * _elapsedTurns * Stacks:F1} {RemainingTurnsText}";
 
         public override void OnTurnTick(Player owner)
         {

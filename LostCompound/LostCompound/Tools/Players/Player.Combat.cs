@@ -232,7 +232,18 @@ namespace LostCompound.Tools.Players
         /// 所以两者必须共用这段代码 —— 各写一份的话，「盾挡下时不通知受伤」「减伤排在盾前」
         /// 这些口径早晚会在其中一条上走样。
         /// </summary>
-        private double ApplyIncomingDamage(double dmg, bool ignoreDefenseAndShield)
+        internal void TakeRepeatedDamage(double damage, int hits)
+        {
+            double total = 0;
+            int resolved = 0;
+            for (; resolved < hits && IsAlive; resolved++)
+                total += ApplyIncomingDamage(damage, false, summarize: true);
+            Console.WriteLine($"连续受到 {resolved} 次攻击，共 {total:F1} 点伤害。");
+            RefreshStatus();
+            RefreshBuffBox();
+        }
+
+        private double ApplyIncomingDamage(double dmg, bool ignoreDefenseAndShield, bool summarize = false)
         {
             if (InMonsterTurn) dmg *= Difficulty.FatalMonsterDamageMultiplier;
             if (NuclearImmunityTurns > 0) return 0;
@@ -264,12 +275,12 @@ namespace LostCompound.Tools.Players
                 Shield -= realDmg;
                 // 报「原始 → 实际」的差：玩家看到「打来 10」却只听到一句「挡下了」，
                 // 根本不知道自己为什么没掉血（DEF 减免了多少？盾原本多厚？）。
-                Console.WriteLine("你被打了 {0:F1} 点，护盾全部挡下（DEF {1:F1} 减免 {2:F1}，盾剩 {3:F1}）",
+                if (!summarize) Console.WriteLine("你被打了 {0:F1} 点，护盾全部挡下（DEF {1:F1} 减免 {2:F1}，盾剩 {3:F1}）",
                     dmg, Def, dmg - realDmg, Shield);
                 // ⚠️ 这条提前 return 上**不**通知装备「受伤了」（IOnDamaged）：本项目的口径是
                 //   「真的受伤 = 血被扣了」，被盾全挡下的一跳并没有打到身上，斗篷的耐久
                 //   （受伤 50 次后破损）不该因为盾厚而被消耗。realDmg 为 0（如 100% 减伤）也走这里。
-                RefreshStatus();           // 护盾变化后立刻更新状态栏
+                if (!summarize) RefreshStatus();
                 return 0;                  // 血一点没掉：吸血类怪物按这个数算，就吸不到血
             }
 
@@ -288,7 +299,7 @@ namespace LostCompound.Tools.Players
             // 明细只在「真的有减免」时才写，否则就是一串 0 —— 那比不写还吵。
             double defSave = ignoreDefenseAndShield ? 0 : dmg - realDmg;
             double shieldSave = ignoreDefenseAndShield ? 0 : (shieldAtEntry - Shield);
-            if (defSave > 0.05 || shieldSave > 0.05)
+            if (!summarize && (defSave > 0.05 || shieldSave > 0.05))
             {
                 List<string> parts = [];
                 if (defSave > 0.05) parts.Add("DEF " + Def.ToString("F1") + " 减免 " + defSave.ToString("F1"));
@@ -296,7 +307,7 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine("你受到{0:F1}点伤害!（打来 {1:F1}，{2}）",
                     remaining, dmg, string.Join("，", parts));
             }
-            else
+            else if (!summarize)
             {
                 Console.WriteLine("你受到{0:F1}点伤害!", remaining);
             }
@@ -313,10 +324,10 @@ namespace LostCompound.Tools.Players
             NotifyDamaged();
             RegisterRhythmDamage();
 
-            RefreshStatus();               // 受伤后立刻更新状态栏
+            if (!summarize) RefreshStatus();
             // 玩家身上可能有 buff 在结算中（如流血每回合走 TakeDamage），
             // 这里顺手刷新一次 Buff 框，保证「结算完的那一跳」马上反映到框里。
-            RefreshBuffBox();
+            if (!summarize) RefreshBuffBox();
 
             return remaining;              // 实际掉的血量（吸血类怪物用这个数）
         }
@@ -465,27 +476,19 @@ namespace LostCompound.Tools.Players
                 return;
             }
 
-            int count = 0;
-            foreach (Monster i in targets)
+            int choice = 0;
+            if (targets.Count > 1)
             {
-                Console.Write(count + "." + " " + i + "   ");
-                count++;
+                for (int i = 0; i < targets.Count; i++) Console.Write($"{i}. {targets[i]}   ");
+                Console.WriteLine();
+                while (true)
+                {
+                    choice = ReadInt("想攻击谁？");
+                    if (choice >= 0 && choice < targets.Count) break;
+                    if (_inputClosed) return;
+                    Console.WriteLine("没有这个目标，再选一次吧。");
+                }
             }
-            Console.WriteLine();
-
-            // 选错目标不再结束回合：重问直到选到合法编号为止
-            int choice;
-            while (true)
-            {
-                choice = ReadInt("想攻击谁？");
-                if (choice >= 0 && choice < targets.Count) break;
-                // 输入流结束：没有输入就永远选不出目标，再重问就是 ReadInt 立刻返回 -1 的空转。
-                // 本次攻击按取消处理（不消耗回合，也不打错目标），交给战斗循环收场。
-                // 注意手输 -1 走不到这里：那时 _inputClosed 为 false，照旧重问，行为不变。
-                if (_inputClosed) return;
-                Console.WriteLine("没有这个目标，再选一次吧。");
-            }
-
             Monster target = targets[choice];
             ClearLog();
             dmg = ApplyRhythmAttack(dmg);
@@ -552,6 +555,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public int SelectTarget(List<Monster> monsters)
         {
+            if (monsters.Count == 1) return 0;
             int count = 0;
             foreach (Monster i in monsters)
             {

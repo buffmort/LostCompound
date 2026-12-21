@@ -408,6 +408,9 @@ namespace LostCompound.MapEnvironment.Environments
             return $"辐射：{interval:F1} 秒/次，已受 {ticks} 次\n下次辐射：{remaining:F1} 秒";
         }
 
+        public override string DescribeTacticalInfo(Player player) => DescribeStatus() + "\n"
+            + (player.CurrentRoom?.HasOreVein == true ? "当前房间有矿脉" : "当前房间无矿脉");
+
         /// <summary>
         /// 只存「挨了几次」。每间房的间隔**不存** —— 它由地图种子推导出来，
         /// 读档时地图重建，值自然就回来了。存了反而会在旧档里变成 0。

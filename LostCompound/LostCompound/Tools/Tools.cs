@@ -95,7 +95,12 @@ namespace LostCompound.Tools
                 Func<bool> playerAction = () => RunPlayerActionOnce(p, monsters, env);
 
                 TurnPipeline template = new();
-                template.Add(TurnPipeline.BuffStep, () => SettleBuffs(p, monsters));
+                HashSet<Buff> pendingDebuffs = [];
+                template.Add(TurnPipeline.BuffStep, () =>
+                {
+                    pendingDebuffs = p.Buffs.Where(buff => buff.IsDebuff).ToHashSet();
+                    return SettleBuffs(p, monsters, pendingDebuffs);
+                });
                 template.Add(TurnPipeline.EnvironmentStep, () => AdvanceEnvironment(p, monsters, env));
                 template.Add(TurnPipeline.IntentStep, () => { intents.BeginRound(p); return true; });
                 template.Add(TurnPipeline.PlayerTurnStartStep, () =>
@@ -108,6 +113,11 @@ namespace LostCompound.Tools
                 });
                 template.Add(TurnPipeline.PlayerActionStep, () => RunPlayerActions(p, monsters, env, playerAction));
                 template.Add(ExtraTurnStepName, () => RunExtraTurnActions(p, monsters, playerAction));
+                template.Add("玩家负面状态结算", () =>
+                {
+                    ApplyPlayerBuffs(p, pendingDebuffs.Contains);
+                    return p.IsAlive;
+                });
                 template.Add(TurnPipeline.MonsterTurnStep, () => RunMonsterTurns(p, monsters, env));
 
                 while (p.IsAlive && monsters.Count > 0)
@@ -243,9 +253,9 @@ namespace LostCompound.Tools
         /// 这里**不收尸**：buff 跳死的怪由「环境推进」那一步统一处理，
         /// 保持原有的「环境看到的仍是全量名单」顺序，不改变已有的同归于尽判定。
         /// </summary>
-        private static bool SettleBuffs(Player p, List<Monster> monsters)
+        private static bool SettleBuffs(Player p, List<Monster> monsters, HashSet<Buff> pendingDebuffs)
         {
-            ApplyBuffs(p, monsters);
+            ApplyBuffs(p, monsters, buff => !pendingDebuffs.Contains(buff));
             return true;
         }
 
@@ -419,7 +429,7 @@ namespace LostCompound.Tools
          * 倒序遍历是因为结算中要移除失效（剩余回合归零、或伤害归零）的 buff，
          * 正序删会漏掉紧随其后的一个。
          */
-        internal static void ApplyBuffs(Player p, List<Monster> monsters)
+        internal static void ApplyBuffs(Player p, List<Monster> monsters, Func<Buff, bool> playerFilter = null)
         {
             // 怪物 buff
             foreach (Monster m in monsters)
@@ -438,12 +448,18 @@ namespace LostCompound.Tools
                 }
             }
 
+            ApplyPlayerBuffs(p, playerFilter);
+        }
+
+        private static void ApplyPlayerBuffs(Player p, Func<Buff, bool> filter = null)
+        {
             // 玩家 buff
             if (!p.IsAlive) return;
             bool removedAny = false;
             for (int i = p.Buffs.Count - 1; i >= 0; i--)
             {
                 Buff b = p.Buffs[i];
+                if (filter != null && !filter(b)) continue;
                 if (b.IsExpired)
                 {
                     p.Buffs.RemoveAt(i);

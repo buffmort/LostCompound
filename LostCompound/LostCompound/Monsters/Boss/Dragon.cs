@@ -127,10 +127,7 @@ namespace LostCompound.Monsters.Boss
                 case 2:
                     // 第三种：攻击三次，每次造成 3 点伤害
                     Console.WriteLine(Name + "疯狂撕咬三次！");
-                    for (int i = 0; i < 3; i++)
-                    {
-                        p.TakeDamage(3);
-                    }
+                    p.TakeRepeatedDamage(3, 3);
                     break;
             }
         }

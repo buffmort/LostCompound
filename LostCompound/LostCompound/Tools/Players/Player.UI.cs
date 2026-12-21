@@ -140,6 +140,9 @@ namespace LostCompound.Tools.Players
                 //     下面 ReadInt("请选择操作") 自己会打一次，原先连着打两遍。
                 //     选项列表保留 —— 它不在别的固定区域显示。
                 Console.WriteLine("1.攻击  2.防御  3.打开背包  4.合成  5.饰品栏");
+                Console.WriteLine("8. 快捷合成");
+                if (monsters.Any(m => m is LostCompound.Monsters.Normal.LavaSlime && m.IsAlive))
+                    Console.WriteLine("岩浆怪怕水，水瓶可削减其当前生命。");
 
                 // 第 6 项只在「这里能采东西」时出现（目前只有沙漠，DESIGN §5.3 采沙）。
                 // 问的是环境能力位，不是 `env is Desert` —— 将来再有能采的环境不用改这里。
@@ -200,6 +203,13 @@ namespace LostCompound.Tools.Players
                         break;
                     case 5:
                         turnConsumed = OpenPanel("饰品", () => OpenAccessoryMenu());
+                        break;
+                    case 9:
+                        _tacticalInfoPage++;
+                        RefreshTacticalInfo(CurrentEnvironment);
+                        break;
+                    case 8:
+                        turnConsumed = OpenPanel("快捷合成", () => CraftOne());
                         break;
                     case 6 when CurrentEnvironment?.CanDigSand == true:
                         // 采沙：一次行动换一堆沙子（DESIGN §5.3「花费 1 回合获得 5 沙子」）。
@@ -412,11 +422,9 @@ namespace LostCompound.Tools.Players
 
 
         /// <summary>
-        /// 血量条形图（如 `██████░░░░`），10 格宽。
+        /// 血量条形图（如 `██████----`），10 格宽。
         ///
-        /// 为什么不用 Unicode 方块之外的字符：`█` / `░` 在 Windows Terminal 与 conhost 里
-        /// 都是**单宽字符**，不会被 <see cref="ConsoleScreen"/> 的宽字符计算当成 2 列，
-        /// 所以条子的长度是可预期的（用 emoji 或全角字符就会错位）。
+        /// 使用实心块与 ASCII 横线，避免空心方块在部分终端显示为问号。
         ///
         /// 边界：BaseHp ≤ 0（不该发生）时返回全空条并避免除零；Hp 为负时按 0 算。
         /// </summary>
@@ -425,7 +433,7 @@ namespace LostCompound.Tools.Players
             const int cells = 10;
             double ratio = BaseHp <= 0 ? 0 : Math.Clamp(Hp / BaseHp, 0, 1);
             int filled = (int)Math.Round(ratio * cells);
-            return new string('█', filled) + new string('░', cells - filled);
+            return new string('█', filled) + new string('-', cells - filled);
         }
 
         /// <summary>
@@ -473,26 +481,30 @@ namespace LostCompound.Tools.Players
             }
             Environment env = CurrentEnvironment;
             _screen.DrawStatus(s);
-            _screen.DrawInfo(DescribeTacticalInfo(env));
+            RefreshTacticalInfo(env);
         }
 
-        private string DescribeTacticalInfo(Environment env)
+        private int _tacticalInfoPage;
+
+        private void RefreshTacticalInfo(Environment env)
         {
-            string progress = $"第 {GameProgress.Layer}/{GameProgress.LastLayer} 层";
-            return env switch
+            List<string> lines = [];
+            void AddProvider(ITacticalInfoProvider provider)
             {
-                LavaWaterfall lava => $"水量：{lava.Water}/{LavaWaterfall.MaxWater}  力量：{lava.StrModifier:F2}\n"
-                    + (CurrentRoom?.IsHot == true ? "高温：耗水加快" : "普通温度") + $"\n水瓶：{CountItemById(ItemIds.WaterBottle)} 个",
-                FloodedCavern cave => cave.DescribeStatus(),
-                Cemetery cemetery => cemetery.DescribeStatus() + "\n超过恐惧上限即死亡\n" + progress,
-                FoggedCity city => $"额外行动：{city.ExtraActionsPerTurn} 次\n受伤增加：{city.IncomingDamageMultiplier - 1:P0}\n" + progress,
-                Mine => (CurrentRoom?.HasOreVein == true ? "当前房间有矿脉" : "当前房间无矿脉") + "\n可使用镐子采矿\n" + progress,
-                Desert => $"沙子：{CountItemById(ItemIds.Sand)} 个\n采沙：每次 {DifficultyValues.SandPerDig} 个\n采沙可使沙虫现身",
-                RadioactiveArea radiation => radiation.DescribeStatus() + "\n" + (CurrentRoom?.HasOreVein == true ? "当前房间有矿脉" : "当前房间无矿脉"),
-                _ => progress
-            };
-        }
+                if (provider == null) return;
+                lines.AddRange(provider.DescribeTacticalInfo(this).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            }
 
+            AddProvider(env);
+            foreach (Item item in Accessories.ToArray())
+                if (item is ITacticalInfoProvider provider) AddProvider(provider);
+            if (lines.Count == 0) lines.Add($"第 {GameProgress.Layer}/{GameProgress.LastLayer} 层");
+
+            int pageCount = (lines.Count + ConsoleScreen.InfoRows - 1) / ConsoleScreen.InfoRows;
+            _tacticalInfoPage %= pageCount;
+            string title = pageCount > 1 ? $"信息 {_tacticalInfoPage + 1}/{pageCount} (9翻页)" : "信息";
+            _screen?.DrawInfo(string.Join("\n", lines.Skip(_tacticalInfoPage * ConsoleScreen.InfoRows).Take(ConsoleScreen.InfoRows)), title);
+        }
         /// <summary>
         /// 把战场上的敌人列表喂给左列顶部的「敌人框」。
         ///
@@ -771,7 +783,6 @@ namespace LostCompound.Tools.Players
 
                     if (justMoved)
                     {
-                        Console.WriteLine("你移动到了新房间。");
                         justMoved = false;
                     }
 
@@ -797,7 +808,7 @@ namespace LostCompound.Tools.Players
                     if (pendingEnter)
                     {
                         pendingEnter = false;
-                        if (CurrentRoom?.IsHot == true)
+                        if (CurrentRoom is { IsHot: true, IsCleaned: false })
                             Console.WriteLine("【高温房间】空气滚烫，水量消耗加快。");
                         // 经 131 传送到空地时这里没有房间，没有事件可触发（星号仍在地图上）。
                         map[PlayerRow][PlayerCol]?.OnEnter(this);
@@ -830,53 +841,9 @@ namespace LostCompound.Tools.Players
                         }
                         break;      // 通关：退出循环，收尾在 finally 之后处理
                     }
-                    if (NextLayerRequested)
-                    {
-                        ClearNextLayerRequest();
-
-                        // ★ 不再自动换层，改成「输入 -1 才离开」（Hyberty 2026-11-22）。
-                        //
-                        // 为什么要停下来等：原先这里一发现举牌就 AdvanceLayer，
-                        // 玩家打完 Boss 后**连一秒都没有**，下一层的图已经铺好了 ——
-                        // 既看不到「我打赢了」，也没机会整理背包 / 合成 / 换饰品再走。
-                        // 换层会生成新地图、新环境，并按难度恢复生命。
-                        // 值得一次明确的「确认离开」。
-                        //
-                        // 为什么问在这里而不是在 BossRoom 里问（Hyberty 选的 B 方案）：
-                        //   · BossRoom 只举牌不做 UI，地图/生成器/分栏界面都在主循环手里；
-                        //   · 停在这里时玩家**还站在 Boss 房的地图上**，背包/合成/饰品栏
-                        //     都能照常用（那是地图循环的功能，不在这个分支里）；
-                        //   · 不会撞上 ReadInt 的 -1 = EOF 哨兵（这里直接读原始行，不碰 _inputClosed）。
-                        //
-                        // ⚠️ 提示语只写「-1 离开」，**不加「其他输入不会换层」这类限定语**
-                        //   （Hyberty 2026-11-22）：玩家只需要知道怎么走，别的操作本来就能做
-                        //   —— 把机制解释一遍反而像在设防，还每屏重复。
-                        Console.WriteLine("通往下一层的阶梯出现了……");
-                        Console.WriteLine("输 -1 离开这一层。");
-                        while (true)
-                        {
-                            string answer = LostCompound.UI.TerminalPlay.ReadLine();
-                            if (answer == null)
-                            {
-                                // EOF：没有玩家了，直接换（存档钩子那边也不会有交互了）。
-                                // 无输入时死等会 CPU 空转，与 ContinueGame 里「没有输入按随机处理」同一口径。
-                                break;
-                            }
-                            if (answer.Trim() == "-1")
-                            {
-                                break;
-                            }
-                            // 输错不是错误，玩家可能只是想做别的（看背包、合成）——
-                            // 悄悄把提示再放一次即可，别摆出「你错了」的姿态。
-                            Console.WriteLine("输 -1 离开这一层。");
-                        }
-
-                        ClearLog();
-                        AdvanceLayer(ref map, ref tmg, ref screen);
-                        pendingEnter = true;    // 新层的起点房也要走一次 OnEnter（每层都有一次开局选道具）
-                        continue;               // 立刻回到循环顶部重画新图
-                    }
-
+                    if (!IsAlive) break;
+                    bool canAdvance = NextLayerRequested || map.SelectMany(row => row).Any(room => room is BossRoom { IsCleaned: true });
+                    if (canAdvance) Console.WriteLine("-1. 前往下一层（也可继续探索或整理背包）");
                     // ---- 3. 事件可能改变了状态（如水量），重画一次 ----
                     DrawScreen(screen, map, tmg);
 
@@ -895,6 +862,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     ShowAvailableDirections();
+                    Console.WriteLine("8. 快捷合成");
 
                     // 地图上也能用的三项（原先只有战斗菜单里才有 —— 玩家反馈「发现只有战斗才能
                     // 装配道具 / 合成」，这是真的：OpenItems / CraftMenu / OpenAccessoryMenu
@@ -945,6 +913,13 @@ namespace LostCompound.Tools.Players
                             Console.WriteLine("输入无效，请输入数字。");
                             continue;
                         }
+                        if (direction == -1 && canAdvance)
+                        {
+                            ClearNextLayerRequest();
+                            AdvanceLayer(ref map, ref tmg, ref screen);
+                            pendingEnter = true;
+                            continue;
+                        }
                         if (direction == 4)
                         {
                             // 主动退出 = 存档并退出。
@@ -974,6 +949,17 @@ namespace LostCompound.Tools.Players
                         if (direction == 7)
                         {
                             OpenAccessoryMenu();
+                            continue;
+                        }
+                        if (direction == 9)
+                        {
+                            _tacticalInfoPage++;
+                            RefreshTacticalInfo(CurrentEnvironment);
+                            continue;
+                        }
+                        if (direction == 8)
+                        {
+                            CraftOne();
                             continue;
                         }
                         // 地图上也能用调试指令（Hyberty要求）：255 开调试、129 拿道具、130 挂 buff、127 超雄、128 全配方。
@@ -1168,6 +1154,7 @@ namespace LostCompound.Tools.Players
             // 分栏界面的尺寸是按地图算的（现在都是 10×10，所以尺寸不变），
             // 但仍然按新图重建一份：screen 内部还记着敌人框 / Buff 框的状态。
             screen.Uninstall();
+            LoadingAnimation.PlayCentered($"进入第 {GameProgress.Layer} 层 · {envName}", "正在切换环境", "正在生成地图", "正在初始化房间", "正在准备补给", "正在重建界面");
             map = newTmg.Grid;
             tmg = newTmg;
             screen = CreateScreenFor(tmg);

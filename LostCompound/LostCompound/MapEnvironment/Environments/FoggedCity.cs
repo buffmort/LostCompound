@@ -20,4 +20,6 @@ public sealed class FoggedCity() : Environment(EnvType.FoggedCity)
             : new EmptyRoomEvent { Message = "你搜了一圈，没找到东西。" };
 
     public override string DescribeStatus() => $"雾都城市：每回合多一次行动，受到伤害 +{IncomingDamageMultiplier - 1:P0}";
+    public override string DescribeTacticalInfo(LostCompound.Tools.Players.Player player) =>
+        $"额外行动：{ExtraActionsPerTurn} 次\n受伤增加：{IncomingDamageMultiplier - 1:P0}";
 }
