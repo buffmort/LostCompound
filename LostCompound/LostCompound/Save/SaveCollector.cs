@@ -118,6 +118,8 @@ namespace LostCompound.Save
                 InventoryCapacity = p.InventoryCapacity,
                 AccessorySlots = p.AccessorySlots,
                 FightCount = p.FightCount,
+                LastHybertyConversationLayer = p.LastHybertyConversationLayer,
+                SeenHybertyConversations = [.. p.SeenHybertyConversations],
                 FloodedCavernSulphurReceived = p.FloodedCavernSulphurReceived,
                 HasDrunkCoffee = p.HasDrunkCoffee,
                 CoffeeTurnsRemaining = p.CoffeeTurnsRemaining,

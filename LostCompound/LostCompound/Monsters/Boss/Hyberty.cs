@@ -49,7 +49,11 @@ namespace LostCompound.Monsters.Boss
         internal void AnnounceEncounter(Player player)
         {
             player.LimitHybertyInventory();
-            Console.WriteLine(HybertyDialogue.Encounter);
+            if (_hasWindow && !_debugEncounter)
+                HybertyDialogue.Write(Profile.Current.HasEncounteredWindowHyberty
+                    ? HybertyDialogue.RetryEncounter : HybertyDialogue.FirstEncounter);
+            else
+                Console.WriteLine(HybertyDialogue.Encounter);
             if (!_hasWindow) return;
 
             if (!_debugEncounter && !Profile.Current.HasEncounteredWindowHyberty)
@@ -69,9 +73,15 @@ namespace LostCompound.Monsters.Boss
             }
         }
 
-        internal bool TryEscape(Player player)
+        internal bool TryBreakWindow(Player player)
         {
-            if (!WindowCanBeBroken || !ReferenceEquals(player, _player) || !player.IsAlive) return false;
+            if (!ReferenceEquals(player, _player) || !player.IsAlive || !IsAlive || PlayerEscaped) return false;
+            if (!_hasWindow)
+            {
+                HybertyDialogue.Write(HybertyDialogue.RepairedWindow);
+                player.AddSkipTurn(1);
+                return false;
+            }
 
             BattleEnvironment?.OnLeaveLayer();
             if (!player.IsAlive) return false;

@@ -27,17 +27,17 @@ namespace LostCompound.Tools.Players
     ///   · <see cref="Player.AddTier1Recipes"/> 取剩下的（配方 1）；
     ///   · <see cref="BuildAllImplementedRecipes"/> 取全部（合成台的补集全集）。
     ///
-    /// 新增一条配方：**只在这里加一行**，并把档位摆对（配方 0 的一定要排在前 12 条之前）。
+    /// 新增一条配方：**只在这里加一行**，并把档位摆对（配方 0 的一定要排在前 13 条之前）。
     /// </summary>
     public static class RecipeBook
     {
         /// <summary>
-        /// 配方 0 的条数 —— 表里**前 12 条**属于配方 0（开局自动解锁），其余属于配方 1。
-        /// 加配方 0 的条目时记得把它插在前 12 条之内、并把本常量 +1。
+        /// 配方 0 的条数 —— 表里**前 13 条**属于配方 0（开局自动解锁），后续条目按配方 1、2、3 分档。
+        /// 加配方 0 的条目时记得把它插在前 13 条之内、并把本常量 +1。
         /// </summary>
-        public const int Tier0Count = 12;
-        public const int Tier2Start = 22;
-        public const int Tier3Start = 32;
+        public const int Tier0Count = 13;
+        public const int Tier2Start = 23;
+        public const int Tier3Start = 33;
 
         /// <summary>
         /// 全部已实现的配方，**按档位顺序排列**（前 <see cref="Tier0Count"/> 条是配方 0）。
@@ -45,7 +45,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public static readonly (string Name, int[][] Materials, Func<Item> Create)[] All =
         [
-            // ── 配方 0（前 12 条）──
+            // ── 配方 0（前 13 条）──
             ("碳", [[ItemIds.WhitePhosphorus, 1], [ItemIds.Wood, 1]], () => new Charcoal(1)),
             ("热硫", [[ItemIds.WhitePhosphorus, 1], [ItemIds.Charcoal, 1], [ItemIds.Sulphur, 1]], () => new FushionSluphur(1)),
             ("玻璃罐", [[ItemIds.Sand, 3]], () => new GlassJar(1)),
@@ -58,8 +58,9 @@ namespace LostCompound.Tools.Players
             ("毒气弹", [[ItemIds.FushionSluphur, 1], [ItemIds.WhitePhosphorus, 1], [ItemIds.GlassJar, 1]], () => new GasBomb(1)),
             ("斗篷", [[ItemIds.Wood, 3], [ItemIds.Metal, 1], [ItemIds.Cloth, 1]], () => new Cloak(1)),
             ("压缩沙瓶", [[ItemIds.Sand, 20], [ItemIds.GlassJar, 1]], () => new CompressedSandBottle(1)),
+            ("罗盘", [[ItemIds.Metal, 3], [ItemIds.Wood, 1]], () => new Compass(1)),
 
-            // ── 配方 1（第 13 条起）──
+            // ── 配方 1（第 14 条起）──
             ("镐子", [[ItemIds.Metal, 5], [ItemIds.Wood, 3]], () => new Pickaxe(1)),
             ("碘片", [[ItemIds.Iodine, 1], [ItemIds.RedPhosphorus, 1], [ItemIds.WaterBottle, 1]], () => new IodineTablet(1)),
             ("金属罐", [[ItemIds.Metal, 1], [ItemIds.WhitePhosphorus, 1]], () => new MetalCan(1)),
@@ -88,7 +89,7 @@ namespace LostCompound.Tools.Players
             ("循环泵", [[ItemIds.HybertyDrop, 3], [ItemIds.Metal, 3]], () => new LoopPump(1)),
         ];
 
-        /// <summary>按档位造一批配方（`tier0Only` = 只要配方 0 的那前 12 条）。</summary>
+        /// <summary>按档位造一批配方（`tier0Only` = 只要配方 0 的那前 13 条）。</summary>
         public static List<ICraftable> Build(bool tier0Only)
         {
             int count = tier0Only ? Tier0Count : All.Length;

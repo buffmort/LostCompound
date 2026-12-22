@@ -144,5 +144,6 @@ namespace LostCompound.Items
 
         /// <summary>镜子（ID 45）：两组基础属性对换 + 背包数量整体轮换一格，用完即消失</summary>
         public const int Mirror = 45;
+        public const int Compass = 50;
     }
 }

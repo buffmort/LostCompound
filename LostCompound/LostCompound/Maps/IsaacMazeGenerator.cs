@@ -693,7 +693,7 @@ namespace LostCompound.Maps
         ///   · 没房间 → 由这组坐标补画一个 ` * `，墙也不画（那格本来就没有墙可言）。
         /// 传 (-1, -1) 等于「不知道玩家在哪」，行为与旧版完全一致。
         /// </summary>
-        public string ToDisplayString(int playerRow, int playerCol)
+        public string ToDisplayString(int playerRow, int playerCol, bool revealMap = false)
         {
             // ── 先裁掉空白行列 ──
             // 房间是从地图中心长出来的，只占中间一小块：13×13 的图里常常只有 8×8 有内容。
@@ -728,7 +728,7 @@ namespace LostCompound.Maps
             // 调试模式：**全图可见**（去掉迷雾）。
             // 只影响"这一次绘制"，**不改 IsVisited** —— 那是进度，会被存档采集，
             // 改了等于用调试模式永久探索了整层（而且关掉调试后迷雾再也回不来）。
-            bool reveal = DebugState.Enabled;
+            bool reveal = DebugState.Enabled || revealMap;
 
             for (int r = 0; r < _rows; r++)
             {

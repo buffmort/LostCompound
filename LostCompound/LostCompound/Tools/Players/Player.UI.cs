@@ -126,6 +126,7 @@ namespace LostCompound.Tools.Players
 
             while (!turnConsumed)
             {
+                RefreshMapReveal();
                 if (!firstShow)
                 {
                     // 关掉面板后，清掉里面的内容，再把战斗选项摆出来。
@@ -394,6 +395,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         internal void RefreshAfterItemUse()
         {
+            RefreshMapReveal();
             RefreshStatus();
             RefreshBuffBox();
         }
@@ -615,7 +617,9 @@ namespace LostCompound.Tools.Players
         {
             // 把玩家坐标一起交过去：131 传送可以把人送到**没有房间**的格子上，
             // 那种格子不画星号的话地图上就找不到自己了（见 IsaacMazeGenerator.ToDisplayString(int,int)）。
-            screen.DrawMap(tmg.ToDisplayString(PlayerRow, PlayerCol));
+            _displayMapGenerator = tmg;
+            _displayMapRevealed = HasMapRevealSource;
+            screen.DrawMap(tmg.ToDisplayString(PlayerRow, PlayerCol, _displayMapRevealed));
 
             // 辐射热力图（radmap.log）：给独立窗口的脚本读。
             // 放在这里而不是每帧：地图内容只在换房/换层时变，Refresh 内部还会比对内容、没变不写盘。
@@ -630,6 +634,19 @@ namespace LostCompound.Tools.Players
             CurrentEnvironment?.OnScreenRefresh(this);
 
             RefreshStatus();
+        }
+
+        private IsaacMazeGenerator _displayMapGenerator;
+        private bool _displayMapRevealed;
+        private bool HasMapRevealSource => Inventory.Concat(Accessories).Any(item => item.Count > 0 && item is IMapRevealSource);
+
+        private void RefreshMapReveal()
+        {
+            if (_screen == null || _displayMapGenerator == null) return;
+            bool reveal = HasMapRevealSource;
+            if (reveal == _displayMapRevealed) return;
+            _displayMapRevealed = reveal;
+            _screen.DrawMap(_displayMapGenerator.ToDisplayString(PlayerRow, PlayerCol, reveal));
         }
 
         /// <summary>
@@ -737,6 +754,40 @@ namespace LostCompound.Tools.Players
         /// 两个入口的差异全部收成参数，**循环本身只有一份** ——
         /// 否则以后改循环（加楼层、加存档点）会漏掉其中一条路径。
         /// </summary>
+        private void ShowHybertyExplorationConversation(bool firstRoomVisit)
+        {
+            if (!IsAlive || Difficulty.Current != GameDifficulty.Normal || Profile.Clears != 0)
+                return;
+
+            int layer = GameProgress.Layer;
+            if (LastHybertyConversationLayer == 0 && firstRoomVisit)
+            {
+                HybertyDialogue.Write(HybertyDialogue.Introduction);
+                LastHybertyConversationLayer = layer;
+                return;
+            }
+
+            if (layer == GameProgress.LastLayer && CurrentRoom is StartRoom
+                && LastHybertyConversationLayer < layer)
+            {
+                HybertyDialogue.Write(HybertyDialogue.FinalLayer);
+                LastHybertyConversationLayer = layer;
+                return;
+            }
+
+            if (!firstRoomVisit || Random.Shared.NextDouble() >= HybertyDialogue.ExplorationChance)
+                return;
+
+            var candidates = HybertyDialogue.Exploration.Where(dialogue =>
+                layer >= dialogue.EarliestLayer && layer <= dialogue.LatestLayer
+                && !SeenHybertyConversations.Contains(dialogue.Id)).ToArray();
+            if (candidates.Length == 0) return;
+
+            var selected = candidates[Random.Shared.Next(candidates.Length)];
+            SeenHybertyConversations.Add(selected.Id);
+            HybertyDialogue.Write(selected.Lines);
+        }
+
         private void RunMainLoop(Room[][] map, IsaacMazeGenerator tmg, bool pendingEnter, bool unlockRecipes)
         {
 
@@ -808,24 +859,28 @@ namespace LostCompound.Tools.Players
                     if (pendingEnter)
                     {
                         pendingEnter = false;
+                        bool firstRoomVisit = CurrentRoom is { IsCleaned: false } and (EmptyRoom or FightRoom or TreasureRoom);
                         if (CurrentRoom is { IsHot: true, IsCleaned: false })
                             Console.WriteLine("【高温房间】空气滚烫，水量消耗加快。");
                         // 经 131 传送到空地时这里没有房间，没有事件可触发（星号仍在地图上）。
                         map[PlayerRow][PlayerCol]?.OnEnter(this);
                         OfferFloodedCavernSulphur();
+                        ShowHybertyExplorationConversation(firstRoomVisit);
 
                         // 换层后的那一次存档：等起点房的 OnEnter（开局三选一）走完再存，
                         // 否则会存下「本层开局道具还没发」的状态（见 _saveAfterEnter 的注释）。
-                        if (_saveAfterEnter)
-                        {
-                            _saveAfterEnter = false;
-                            SaveCurrentProgress(map, tmg);
-                        }
+
                     }
 
                     // ---- 2.5 换层 / 通关（BossRoom 打完 Boss 时举的牌）----
                     // 放在房间事件之后、画图之前：换完图要立刻画新的那张，
                     // 而不是先画一遍旧图再画新图（会闪一下，而且旧图的房间不该再触发事件）。
+
+                    if (_saveAfterEnter)
+                    {
+                        _saveAfterEnter = false;
+                        SaveCurrentProgress(map, tmg);
+                    }
                     if (GameCleared)
                     {
                         if (Difficulty.Current == GameDifficulty.Fatal && !Difficulty.FatalSecondStage)

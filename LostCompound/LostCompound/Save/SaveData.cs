@@ -162,6 +162,8 @@ namespace LostCompound.Save
         public int InventoryCapacity { get; set; } = 15;
         public int AccessorySlots { get; set; } = 5;
         public int FightCount { get; set; }
+        public int LastHybertyConversationLayer { get; set; }
+        public List<int> SeenHybertyConversations { get; set; }
         public bool FloodedCavernSulphurReceived { get; set; }
         public bool HasDrunkCoffee { get; set; }
         public int CoffeeTurnsRemaining { get; set; }

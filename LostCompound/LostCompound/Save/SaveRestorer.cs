@@ -117,6 +117,16 @@ namespace LostCompound.Save
 
             // 镜子(45) 留下的朝向（只属于这一局）：名字要跟着复原成「左旋-张三」。
             player.RestoreMirrorSide(data.Player.MirrorSide);
+            player.LastHybertyConversationLayer = data.Player.LastHybertyConversationLayer;
+            if (data.Player.SeenHybertyConversations is { } seen)
+                player.SeenHybertyConversations.UnionWith(seen);
+            else
+            {
+                // 旧存档已读过的固定台词也不能再次出现。
+                foreach (var (layer, id) in new[] { (2, 2), (4, 5), (5, 6), (6, 7), (7, 8), (8, 11), (9, 12) })
+                    if (player.LastHybertyConversationLayer >= layer)
+                        player.SeenHybertyConversations.Add(id);
+            }
             player.FloodedCavernSulphurReceived = data.Player.FloodedCavernSulphurReceived;
             player.HasDrunkCoffee = data.Player.HasDrunkCoffee;
             player.CoffeeTurnsRemaining = data.Player.CoffeeTurnsRemaining;

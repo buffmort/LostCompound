@@ -40,10 +40,10 @@ namespace LostCompound.Items.Equipment
                 return;
             }
 
-            Hyberty hyberty = m.OfType<Hyberty>().FirstOrDefault(boss => boss.WindowCanBeBroken);
+            Hyberty hyberty = m.OfType<Hyberty>().FirstOrDefault(boss => boss.IsAlive);
             if (hyberty != null)
             {
-                if (hyberty.TryEscape(p)) Durability -= WindowDurabilityCost;
+                if (hyberty.TryBreakWindow(p)) Durability -= WindowDurabilityCost;
                 return;
             }
 

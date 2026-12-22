@@ -79,5 +79,6 @@ namespace LostCompound.Items
         Dice,
         LoopPump,
         NullItem,
+        Compass,
     }
 }

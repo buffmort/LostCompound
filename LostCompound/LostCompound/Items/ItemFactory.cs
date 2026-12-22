@@ -80,6 +80,7 @@ namespace LostCompound.Items
             (ItemIds.SulfuricSword, "硫酸剑", count => new SulfuricSword(count)),
             (ItemIds.Mirror, "镜子", count => new Mirror(count)),
             (ItemIds.GeigerCounter, "盖革计数器", count => new GeigerCounter(count)),
+            (ItemIds.Compass, "罗盘", count => new Compass(count)),
         ];
 
         /// <summary>

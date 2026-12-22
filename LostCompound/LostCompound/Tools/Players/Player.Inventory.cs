@@ -69,7 +69,7 @@ namespace LostCompound.Tools.Players
             ItemIds.HeatSulphurCan or ItemIds.Medicine or ItemIds.Coffee or ItemIds.IronSword or
             ItemIds.PhosphorusSword or ItemIds.Armor or ItemIds.GasBomb or ItemIds.Cloak or
             ItemIds.CompressedSandBottle or ItemIds.Shield or ItemIds.RedPhosphorus or ItemIds.Cloth or
-            ItemIds.SulfuricSword or ItemIds.Mirror;
+            ItemIds.SulfuricSword or ItemIds.Mirror or ItemIds.Compass;
 
         internal void BeginLoopPumpBattle()
         {
@@ -152,6 +152,8 @@ namespace LostCompound.Tools.Players
             SyncRadiationBuff();
             RecomputeStats();
         }
+        internal int LastHybertyConversationLayer { get; set; }
+        internal HashSet<int> SeenHybertyConversations { get; } = [];
         internal bool FloodedCavernSulphurReceived { get; set; }
         private bool _warnedAboutSulphurSpace;
 
