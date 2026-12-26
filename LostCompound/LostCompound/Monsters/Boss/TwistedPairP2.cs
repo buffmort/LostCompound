@@ -102,12 +102,12 @@ namespace LostCompound.Monsters.Boss
             switch (choice)
             {
                 case 1:
-                    Console.WriteLine(Name + "攻击了你!");
+                    Console.WriteLine(Name + "攻向你！");
                     p.TakeDamage(5);
                     break;
                 case 2:
                     // 技能2：造成1点伤害5次
-                    Console.WriteLine(Name + "攻击了你5次!");
+                    Console.WriteLine(Name + "连续攻击了你 5 次！");
                     for (int i = 0; i < 5; i++)
                     {
                         p.TakeDamage(1);
@@ -129,7 +129,7 @@ namespace LostCompound.Monsters.Boss
                     p.TakeDamage(5);
                     if (allowExtra && !_state.P1AttackedThisTurn)
                     {
-                        Console.WriteLine("因为p1未行动,所以" + Name + "再行动一次!");
+                        Console.WriteLine("P1 没有行动，" + Name + "再行动一次！");
                         return true; // 触发额外行动
                     }
                     break;

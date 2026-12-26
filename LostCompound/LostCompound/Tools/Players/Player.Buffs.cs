@@ -25,6 +25,7 @@ namespace LostCompound.Tools.Players
 
         public int SkipTurn { get; set; }
         internal bool HasDrunkCoffee { get; set; }
+        internal bool HasUsedGodPotion { get; set; }
         internal int CoffeeTurnsRemaining { get; set; }
         internal int GoldenMedicineTurns { get; set; }
         internal bool ReverseMedicineActive { get; set; }
@@ -34,14 +35,30 @@ namespace LostCompound.Tools.Players
         {
             if (HasDrunkCoffee)
             {
-                Console.WriteLine("为什么会变成这样呢?");
-                Hp = 0;
-                return;
+                Hp *= 0.5;
+                if (!Buffs.Any(buff => buff is SuddenDeathRisk))
+                    AddBuff(new SuddenDeathRisk(0));
+                Console.WriteLine("你的心脏跳得很快，当前生命减半，猝死风险将伴随这次旅程。");
             }
 
             HasDrunkCoffee = true;
             CoffeeTurnsRemaining = DifficultyValues.CoffeeTurns;
             Console.WriteLine($"接下来 {CoffeeTurnsRemaining} 回合，你的力量会忽高忽低。");
+        }
+
+        internal void ApplyGodPotion()
+        {
+            GrowBaseHp(15, increaseCurrentHp: false);
+            if (HasUsedGodPotion)
+            {
+                Console.WriteLine("神药使你的最大生命提高 15 点。");
+                return;
+            }
+
+            HasUsedGodPotion = true;
+            GrowBaseStr(1);
+            GrowBaseAtk(5);
+            Console.WriteLine("神药使你的力量提高 1、攻击提高 5、最大生命提高 15。");
         }
 
         private void UpdateCoffeeEffect()
@@ -200,7 +217,7 @@ namespace LostCompound.Tools.Players
         {
             if (SkipTurn <= 0) return false;
             SkipTurn--;
-            Console.WriteLine("你被跳过回合！");
+            Console.WriteLine("你这回合无法行动。");
             return true;
         }
 
@@ -306,8 +323,8 @@ namespace LostCompound.Tools.Players
             if (GoldenMedicineTurns > 0)
             {
                 GoldenMedicineTurns--;
-                if (Hp >= BaseHp) GrowBaseHp(5);
-                else Heal(50);
+                if (Hp >= BaseHp) GrowBaseHp(GoldenMedicine.MaxHealthGrowthPerTurn);
+                else Heal(GoldenMedicine.HealPerTurn);
             }
             SkippedThisTurn = TryConsumeSkipTurn();
 

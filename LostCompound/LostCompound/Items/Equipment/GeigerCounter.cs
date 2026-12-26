@@ -36,6 +36,6 @@ namespace LostCompound.Items.Equipment
         public void ApplyPassive(Player p) { }
 
         public string DescribePassive() =>
-            "放在饰品栏里：放射间隔 ×" + RadioactiveArea.GeigerMultiplier;
+            "放在饰品栏里：环境辐射间隔 ×" + RadioactiveArea.GeigerMultiplier;
     }
 }

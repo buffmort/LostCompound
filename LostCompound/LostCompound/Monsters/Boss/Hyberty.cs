@@ -11,7 +11,7 @@ namespace LostCompound.Monsters.Boss
     public sealed class Hyberty : Monster
     {
         private readonly Player _player;
-        private readonly double _maxHp;
+        private double _maxHp;
         private readonly bool _hasWindow;
         private readonly bool _debugEncounter;
         private int _turnsTaken;
@@ -36,6 +36,12 @@ namespace LostCompound.Monsters.Boss
 
         public override MonsterRank Rank => MonsterRank.Boss;
 
+        public override void ApplyStartingHealthMultiplier(double multiplier)
+        {
+            base.ApplyStartingHealthMultiplier(multiplier);
+            _maxHp *= multiplier;
+        }
+
         internal static bool CanUseWindowEnding =>
             Difficulty.Current == GameDifficulty.Normal && Profile.Clears == 0
             && GameProgress.Layer == GameProgress.LastLayer;
@@ -50,10 +56,10 @@ namespace LostCompound.Monsters.Boss
         {
             player.LimitHybertyInventory();
             if (_hasWindow && !_debugEncounter)
-                HybertyDialogue.Write(Profile.Current.HasEncounteredWindowHyberty
+                player.WriteRoomDialogue(Profile.Current.HasEncounteredWindowHyberty
                     ? HybertyDialogue.RetryEncounter : HybertyDialogue.FirstEncounter);
             else
-                Console.WriteLine(HybertyDialogue.Encounter);
+                player.WriteRoomDialogue([HybertyDialogue.Encounter]);
             if (!_hasWindow) return;
 
             if (!_debugEncounter && !Profile.Current.HasEncounteredWindowHyberty)
@@ -78,7 +84,7 @@ namespace LostCompound.Monsters.Boss
             if (!ReferenceEquals(player, _player) || !player.IsAlive || !IsAlive || PlayerEscaped) return false;
             if (!_hasWindow)
             {
-                HybertyDialogue.Write(HybertyDialogue.RepairedWindow);
+                player.WriteRoomDialogue(HybertyDialogue.RepairedWindow);
                 player.AddSkipTurn(1);
                 return false;
             }

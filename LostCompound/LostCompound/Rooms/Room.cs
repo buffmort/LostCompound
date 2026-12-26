@@ -16,6 +16,7 @@ namespace LostCompound.Rooms
         public bool IsVisited { get; set; }
         public bool IsCleaned { get; set; }
         public bool IsPlayerHere { get; set; }
+        internal List<string> ExplorationLog { get; } = [];
         // 环境对象引用（可为 null：该环境尚未实现或本层没有环境）
         public Environment Environment { get; }
 

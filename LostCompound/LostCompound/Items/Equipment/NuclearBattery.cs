@@ -12,7 +12,7 @@ public sealed class NuclearBattery(int count) : Item(ItemIds.NuclearBattery, "�
     internal bool Charged { get; private set; } = true;
     public override ItemType? Type => ItemType.NuclearBattery;
     public void ApplyPassive(Player player) { }
-    public string DescribePassive() => Charged ? "有电：力量 +2，防力量降低，可挡死一次" : "没电：使用金属和硫酸充电";
+    public string DescribePassive() => Charged ? "已充电：力量 +2，抵消力量降低，抵挡一次致命伤害" : "未充电：消耗金属和硫酸各 1 份充电";
 
     public void Use(Player player, List<Monster> monsters)
     {

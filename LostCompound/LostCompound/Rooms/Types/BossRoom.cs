@@ -24,7 +24,7 @@ namespace LostCompound.Rooms.Types
         {
             if (!IsCleaned)
             {
-                Console.WriteLine("Boss出现了!");
+                Console.WriteLine("首领现身了！");
                 // 层数与 FightRoom 同一口径：读全局进度，本房间只读不写。
                 int currentLayer = GameProgress.Layer;
 
@@ -37,7 +37,7 @@ namespace LostCompound.Rooms.Types
                 // Boss 按**环境**选，而不是写死龙（Hyberty 2026-11-22：沙葬者是沙漠层专属 Boss）。
                 // 为什么放这里而不是 MobSpawner：Boss 是「这一层的主角」，与随机刷怪的池子不是一回事；
                 // 将来每张地图加专属 Boss，就在 CreateBoss 里加一条，别的地方都不用动。
-                Monster boss = CreateBoss(p);
+                Monster boss = CreateBoss(p, EnvKind, p.IsDebugExploration);
                 List<Monster> monsters = [boss];
                 if (boss is not Hyberty)
                 {
@@ -67,6 +67,7 @@ namespace LostCompound.Rooms.Types
                     {
                         // 本局最后一层 Boss = 通关（层数每局不一样，普通 10-12 / 困难 7-11）。
                         Console.WriteLine("恭喜通关！你走完了全部 " + GameProgress.LastLayer + " 层。");
+                        if (result == BattleResult.Escaped) p.LandOutsideBossRoom();
                         p.MarkGameCleared(result == BattleResult.Escaped);
                     }
                     else
@@ -84,7 +85,7 @@ namespace LostCompound.Rooms.Types
             }
             else
             {
-                Console.WriteLine("你回到了boss房间");
+                Console.WriteLine("你回到了首领房间。");
             }
         }
 
@@ -98,14 +99,14 @@ namespace LostCompound.Rooms.Types
         /// 为什么默认是龙：龙是第 1 层（熔岩瀑布）的 Boss，也是其余所有还没配专属 Boss 的环境的兜底。
         ///   将来每张图加专属 Boss，在这里加一条 case 即可，别的地方不用动。
         /// </summary>
-        private Monster CreateBoss(Player player)
+        internal static Monster CreateBoss(Player player, EnvType envKind, bool debugEncounter = false)
         {
-            return EnvKind switch
+            return envKind switch
             {
                 EnvType.Desert => new SandBurial(),
                 EnvType.FloodedCavern => new Tidecaller(),
                 EnvType.RadioactiveArea when GameProgress.Layer == GameProgress.LastLayer =>
-                    new Hyberty(player, Hyberty.CanUseWindowEnding),
+                    new Hyberty(player, !debugEncounter && Hyberty.CanUseWindowEnding, debugEncounter),
                 _ => new Dragon(),
             };
         }

@@ -29,12 +29,12 @@ namespace LostCompound.Rooms.Types
         {
             if (!IsCleaned)
             {
-                Console.WriteLine("这里是起始房间");
+                Console.WriteLine("你来到了这一层的起点。");
                 IsCleaned = true;
             }
             else
             {
-                Console.WriteLine("你回到了起始房间");
+                Console.WriteLine("你回到了起点。");
             }
 
             // 只在第一次进入（本层）时发放起始道具。
@@ -91,7 +91,7 @@ namespace LostCompound.Rooms.Types
                 available.Add(i);
             }
 
-            Console.WriteLine("===== 初始物品选择 =====");
+            Console.WriteLine("===== 选择补给 =====");
 
             // 每轮从 5 个候选里选 1 个
             const int OptionsPerRound = 5;
@@ -99,12 +99,12 @@ namespace LostCompound.Rooms.Types
             // 轮数不是常数：DESIGN 第十章第 2 / 4 次通关各「自选轮数 +1」（基础 3 轮，最多 5 轮）。
             // 轮数从 ProgressUnlocks 现算，不存状态 —— 通关次数单调递增，重算就够了。
             int rounds = ProgressUnlocks.StartItemRounds;
-            Console.WriteLine("（本次可选 " + rounds + " 轮）");
+            Console.WriteLine("（共 " + rounds + " 轮）");
 
             // 进行 rounds 轮选择
             for (int round = 1; round <= rounds; round++)
             {
-                Console.WriteLine("第 " + round + " 轮，请选择一种道具（输入 1~" + OptionsPerRound + "）：");
+                Console.WriteLine("第 " + round + " 轮，选一件道具（输入 1–" + OptionsPerRound + "）：");
 
                 // 从当前可用索引中随机抽取 OptionsPerRound 个不重复的索引
                 // 注意用 Math.Min 兜底：可用道具不足时不能硬抽，否则会拿到 -1 索引而崩
@@ -162,7 +162,7 @@ namespace LostCompound.Rooms.Types
                 bool valid = false;
                 while (!valid)
                 {
-                    Console.Write("输入你的选择: ");
+                    Console.Write("输入道具编号：");
                     string input = LostCompound.UI.TerminalPlay.ReadLine();
                     if (input == null)
                     {
@@ -187,12 +187,12 @@ namespace LostCompound.Rooms.Types
                         }
                         else
                         {
-                            Console.WriteLine("无效，请输入 1~" + roundIndices.Count + "。");
+                            Console.WriteLine($"请输入 1 到 {roundIndices.Count} 之间的编号。");
                         }
                     }
                     else
                     {
-                        Console.WriteLine("无效，请输入数字。");
+                        Console.WriteLine("请输入道具编号。");
                         // 非数字的整行已被 ReadLine 读走，不需要额外丢弃
                     }
                 }

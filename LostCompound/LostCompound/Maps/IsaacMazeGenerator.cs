@@ -693,7 +693,7 @@ namespace LostCompound.Maps
         ///   · 没房间 → 由这组坐标补画一个 ` * `，墙也不画（那格本来就没有墙可言）。
         /// 传 (-1, -1) 等于「不知道玩家在哪」，行为与旧版完全一致。
         /// </summary>
-        public string ToDisplayString(int playerRow, int playerCol, bool revealMap = false)
+        public string ToDisplayString(int playerRow, int playerCol, bool revealMap = false, bool compact = false)
         {
             // ── 先裁掉空白行列 ──
             // 房间是从地图中心长出来的，只占中间一小块：13×13 的图里常常只有 8×8 有内容。
@@ -701,6 +701,9 @@ namespace LostCompound.Maps
             // 裁切按**所有房间**的包围盒算（而不是「已访问的房间」）：
             //   用已访问算的话，边走地图边走大，框会一路抖着变宽变高。
             (int MinRow, int MaxRow, int MinCol, int MaxCol) box = RoomBounds();
+            if (playerRow >= 0 && playerRow < _rows && playerCol >= 0 && playerCol < _cols)
+                box = (Math.Min(box.MinRow, playerRow), Math.Max(box.MaxRow, playerRow),
+                    Math.Min(box.MinCol, playerCol), Math.Max(box.MaxCol, playerCol));
             int rowOffset = box.MinRow;
             int colOffset = box.MinCol;
             int rows = box.MaxRow - box.MinRow + 1;
@@ -751,6 +754,38 @@ namespace LostCompound.Maps
                 }
             }
 
+            if (compact)
+            {
+                // 每格三个字符：房型、四向连通图形、间隔。保留房间及门的拓扑，纵向只占一行。
+                const string doorGlyphs = "·╵╷│╴┘┐┤╶└┌├─┴┬┼";
+                StringBuilder compactMap = new();
+                for (int r = box.MinRow; r <= box.MaxRow; r++)
+                {
+                    for (int c = box.MinCol; c <= box.MaxCol; c++)
+                    {
+                        Room room = _grid[r][c];
+                        bool isPlayer = r == playerRow && c == playerCol;
+                        if (!isPlayer && (!visible[r][c] || room == null || room.Type == RoomType.Blank))
+                        {
+                            compactMap.Append("   ");
+                            continue;
+                        }
+                        int doors = 0;
+                        if (room != null)
+                        {
+                            if (room.HasDoor(Direction.Up)) doors |= 1;
+                            if (room.HasDoor(Direction.Down)) doors |= 2;
+                            if (room.HasDoor(Direction.Left)) doors |= 4;
+                            if (room.HasDoor(Direction.Right)) doors |= 8;
+                        }
+                        compactMap.Append(isPlayer ? '*' : GetRoomTypeLabel(room.Type)[1]);
+                        compactMap.Append(doorGlyphs[doors]).Append(' ');
+                    }
+                    compactMap.Append('\n');
+                }
+                return compactMap.ToString();
+            }
+
             // 2. 设置可见房间的中心标签
             for (int r = 0; r < _rows; r++)
             {
@@ -766,7 +801,7 @@ namespace LostCompound.Maps
                     string label;
                     if (_grid[r][c].IsVisited && _grid[r][c].IsPlayerHere)
                     {
-                        label = "  *  ";
+                        label = " * ";
                     }
                     else
                     {

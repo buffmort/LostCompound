@@ -55,7 +55,7 @@ namespace LostCompound.Buffs.Types
         /// 所以用「伤」而不是「伤害」，并用空格代替「 · 」分隔。
         /// </summary>
         public override string Describe() =>
-            "每回合" + Stacks + "伤 " + RemainingTurnsText;
+            "每回合" + TickDamage + " 点伤害 · " + RemainingTurnsText;
 
         /// <summary>每回合伤害上限（设计文档 3.2 技能 6：「上限 7（困难 10）」）。</summary>
         public override int MaxStacks => DifficultyValues.BleedMaxDamagePerTurn;

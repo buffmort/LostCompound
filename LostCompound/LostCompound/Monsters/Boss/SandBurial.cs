@@ -279,12 +279,12 @@ namespace LostCompound.Monsters.Boss
 
         protected override void LogShieldAbsorbed()
         {
-            Console.WriteLine(Name + "的沙甲挡下了攻击！（剩余护盾:" + Shield.ToString("F1") + "）");
+            Console.WriteLine(Name + "的沙甲挡下了攻击！（剩余护盾：" + Shield.ToString("F1") + "）");
         }
 
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到{0:F1}点伤害!", hpLoss);
+            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
 
         protected override int RollIndex(int count) => count <= 0 ? 0 : Random.Shared.Next(count);

@@ -89,7 +89,7 @@ namespace LostCompound.Tools.Launch
                 // 已经被注册的名字：拒绝，重问（与「重名」无关，纯粹是彩蛋）
                 if (string.Equals(name, "Hyberty", StringComparison.OrdinalIgnoreCase))
                 {
-                    Console.WriteLine("该名称已经被注册!");
+                    Console.WriteLine("这个名字已经有人用了，换一个吧。");
                     continue;
                 }
 
@@ -135,11 +135,12 @@ namespace LostCompound.Tools.Launch
                 Console.WriteLine("  2. 退出游戏");
             }
 
-            // debug 项永远排在最后两个：编号按「前面有几项」算，避免手抄两套编号。
+            // 调试项编号随正式菜单项数量变化。
             if (DebugState.Enabled)
             {
                 Console.WriteLine("  " + DebugBattleChoice + ". 调试战斗");
                 Console.WriteLine("  " + GiveItemsChoice + ". 获取道具");
+                Console.WriteLine("  " + DebugFloorChoice + ". 进入调试楼层");
             }
 
             // 困难模式解锁后才显示一行提示（Hyberty 2026-12-05：一周目结束以后解锁）。
@@ -150,6 +151,7 @@ namespace LostCompound.Tools.Launch
                 Console.WriteLine();
                 Console.WriteLine("  " + DifficultyChoice + ". 难度：" + Difficulty.NameOf(Difficulty.Current));
             }
+            Console.WriteLine("  " + JournalChoice + ". 图鉴");
             Console.WriteLine("--------------------------------");
         }
 
@@ -161,19 +163,23 @@ namespace LostCompound.Tools.Launch
         private static int ExitChoice => HasSave ? 3 : 2;
         private static int DebugBattleChoice => HasSave ? 4 : 3;
         private static int GiveItemsChoice => HasSave ? 5 : 4;
+        private static int DebugFloorChoice => GiveItemsChoice + 1;
+        private static int JournalChoice => DebugState.Enabled
+            ? DebugFloorChoice + (ProgressUnlocks.HardModeUnlocked ? 2 : 1)
+            : ProgressUnlocks.HardModeUnlocked ? GiveItemsChoice + 1 : DebugBattleChoice;
 
         /// <summary>
-        /// 「切换难度」的编号。它紧跟在「获取道具」之后 ——
-        /// 但注意它排在那儿是**为了不跟调试项抢编号**，而不是它属于调试：
-        /// 正式玩家通关一次之后也是用这个号切难度。
-        ///
-        /// 没开 debug 时 GetItemsChoice 那个位置是空的，
-        /// 所以这里直接复用同一个数，菜单里也就只有一行 —— 不会出现断号。
+        /// 正式难度选择在 Debug 关闭时沿用原编号，开启时排在调试楼层之后。
         /// </summary>
-        private static int DifficultyChoice => GiveItemsChoice;
+        private static int DifficultyChoice => DebugState.Enabled ? DebugFloorChoice + 1 : GiveItemsChoice;
 
         private void HandleChoice(int choice)
         {
+            if (choice == JournalChoice)
+            {
+                DiscoveryMenu.Show();
+                return;
+            }
             // 255 是「开启 debug 模式」而不是菜单项，所以它不出现在菜单里，先单独处理。
             if (choice == 255)
             {
@@ -181,7 +187,7 @@ namespace LostCompound.Tools.Launch
                 // 开的是全局开关（DebugState），所以战斗中输 255 也开的是同一个，
                 // 两处不会再各开一份、各看一份。
                 DebugState.Enable();
-                Console.WriteLine("已进入 debug 模式！\n");
+                Console.WriteLine("已开启调试模式。\n");
                 return;
             }
 
@@ -215,9 +221,12 @@ namespace LostCompound.Tools.Launch
                 DebugMenu.GiveItems();
                 return;
             }
+            if (choice == DebugFloorChoice && DebugState.Enabled)
+            {
+                DebugMenu.RunDebugFloor();
+                return;
+            }
 
-            // 难度：排在 GiveItemsChoice 同一个编号上，所以必须**先判 debug 那一支**，
-            // 否则开了 debug 时这个号会同时想做两件事（上一行已 return）。
             if (choice == DifficultyChoice && ProgressUnlocks.HardModeUnlocked)
             {
                 SwitchDifficulty();
@@ -241,13 +250,13 @@ namespace LostCompound.Tools.Launch
                 _ => GameDifficulty.Normal
             });
 
-            Console.WriteLine("难度已切换为「" + Difficulty.NameOf(Difficulty.Current) + "」。");
-            Console.WriteLine("（下一局开始新游戏时生效，当前的存档不受影响。）");
+            Console.WriteLine("新游戏难度设为「" + Difficulty.NameOf(Difficulty.Current) + "」。");
+            Console.WriteLine("继续游戏时仍沿用存档中的难度。");
 
             if (ProgressUnlocks.HardModeUnlocked)
             {
                 // 提醒一句层数也会变 —— 困难只有 7-11 层，比普通短。
-                Console.WriteLine("本局层数：" + GameProgress.LastLayer + " 层（已开局的局不受影响）");
+                Console.WriteLine("新游戏层数：" + GameProgress.LastLayer + " 层（仅对新游戏生效）");
             }
         }
 

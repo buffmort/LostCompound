@@ -51,7 +51,6 @@ namespace LostCompound.Items
             (ItemIds.Coffee, "咖啡", count => new Coffee(count)),
             (ItemIds.UniversalMedicine, "万能药", count => new UniversalMedicine(count)),
             (ItemIds.GoldenMedicine, "金药", count => new GoldenMedicine(count)),
-            (ItemIds.DivisionOperator, "除法运算符", count => new DivisionOperator(count)),
             (ItemIds.ReverseMedicine, "反药", count => new ReverseMedicine(count)),
             (ItemIds.GodPotion, "神药", count => new GodPotion(count)),
             (ItemIds.RadiationSword, "辐射剑", count => new RadiationSword(count)),

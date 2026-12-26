@@ -317,7 +317,7 @@ namespace LostCompound.Buffs
         /// ⚠️ 直接返回「剩余N」/「永久」，调用方**不要再自己加「剩余」前缀**
         ///    （永久时加前缀会写出「剩余永久」，那读起来是错的）。
         /// </summary>
-        protected string RemainingTurnsText => IsPermanent ? "永久" : "剩余" + RemainingTurns;
+        protected string RemainingTurnsText => IsPermanent ? "永久" : "剩余 " + RemainingTurns + " 回合";
 
         /// <summary>
         /// 状态栏「Buff 框」里显示的一行效果说明（不含显示名，名字由调用方拼在前面）。
@@ -340,6 +340,8 @@ namespace LostCompound.Buffs
         /// 所以这里**不要**再拼「剩余」。
         /// </summary>
         public virtual string Describe() => RemainingTurnsText;
+
+        public virtual void OnBattleStart(Player owner) { }
 
         /// <summary>
         /// 每回合结算一次。由战斗回合管线（Tools.ApplyBuffs）调用。

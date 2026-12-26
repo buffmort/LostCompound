@@ -104,7 +104,7 @@ namespace LostCompound.Monsters
                         Mummy.MinLootSand, Mummy.MaxLootSand + 1)));
                     break;
                 case MonsterType.Dummy:
-                    Console.WriteLine("哇,你杀了一个假人! 你好棒!");
+                    Console.WriteLine("假人倒了。它大概没想到会有这一天。");
                     break;
                 case MonsterType.RustedGolem:
                     // 锈铁傀儡（助手设计，2026-11-08）：**60% 掉 1 个金属**。
@@ -271,7 +271,7 @@ namespace LostCompound.Monsters
                     // 三样东西都贴着水淹洞穴的既有玩法，不是随手凑数：
                     //   玻璃罐 —— 容器，水淹洞穴的通用产出；
                     //   水瓶   —— 它是「吸水」的 Boss，掉水最直白；
-                    //   硫酸   —— 本环境用硫酸采金属矿（<c>FloodedCavern.MineOreWithAcid</c>），
+                    //   硫酸   —— 本环境用硫酸采金属矿（<c>Environment.MineOreWithAcid</c>），
                     //             打完 Boss 给一瓶才对得上「这层能挖矿」。
                     // ⚠️ 与沙葬者一样：水淹洞穴有自己的掉落规则，这条未必跑到 ——
                     //    保留它是「环境抑制掉落是能力位、不是永久规则」的余地。
@@ -295,7 +295,7 @@ namespace LostCompound.Monsters
                     }
                     break;
                 default:
-                    Console.WriteLine("你获得了一个大大的空集!");
+                    Console.WriteLine("你搜了搜假人的口袋，摸到一个空集。");
                     break;
             }
             return loots;

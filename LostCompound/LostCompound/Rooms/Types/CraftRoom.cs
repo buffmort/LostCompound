@@ -43,11 +43,11 @@ namespace LostCompound.Rooms.Types
 
             if (_temporaryRecipes.Count == 0)
             {
-                Console.WriteLine("（合成台上没有你还不会的配方。）");
+                Console.WriteLine("这里的配方你都学过了。");
                 return;
             }
 
-            Console.WriteLine("合成台让你能做这些平时做不了的东西：" + string.Join("、", _temporaryRecipes.Select(r => r.Name)));
+            Console.WriteLine("在这张合成台旁，你还可以制作：" + string.Join("、", _temporaryRecipes.Select(r => r.Name)));
             p.CraftWithStation();
         }
 

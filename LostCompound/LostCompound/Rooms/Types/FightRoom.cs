@@ -22,7 +22,7 @@ namespace LostCompound.Rooms.Types
         {
             if (!IsCleaned)
             {
-                Console.WriteLine("敌人出现了!");
+                Console.WriteLine("有敌人！");
                 // 层数：读全局进度（CONVENTIONS 2.11 / DESIGN §6.2 的「出现层数」口径）。
                 // 以前这里是 `const int CurrentLayer = 1` —— const 是编译期烧死的数字，
                 // 运行时根本没有这个变量，所以第 N 层永远刷第 1 层的怪（盾兵永远 10 血）。
@@ -50,7 +50,7 @@ namespace LostCompound.Rooms.Types
             }
             else
             {
-                Console.WriteLine("这是一个战斗过后的遗迹");
+                Console.WriteLine("这里还留着战斗的痕迹。");
             }
         }
     }

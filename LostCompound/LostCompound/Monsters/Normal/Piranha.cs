@@ -50,7 +50,7 @@ namespace LostCompound.Monsters.Normal
 
         public override void Attack(Player p)
         {
-            Console.WriteLine(Name + "咬了你一口!");
+            Console.WriteLine(Name + "咬了你一口！");
             p.TakeDamage(BiteDamage);
         }
 

@@ -46,6 +46,8 @@ namespace LostCompound.Save
         /// </summary>
         private static volatile SaveData _lastSafeSnapshot;
 
+        internal static bool IsActiveFor(Player player) => ReferenceEquals(_player, player);
+
         /// <summary>进入对局：登记当前玩家 / 地图 / 生成器。</summary>
         public static void Begin(Player player, Room[][] map, IsaacMazeGenerator tmg)
         {

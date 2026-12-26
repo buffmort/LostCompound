@@ -52,7 +52,7 @@ namespace LostCompound.Items.Consumables
             //    朝向会改变玩家的**本局显示名**（RunDisplayName → 「左旋-张三」），
             //    状态栏和之后的提示都用那个名字，所以这里不自己拼名字，直接问玩家。
             p.NextMirrorSide();
-            Console.WriteLine("你照了照镜子 你现在变成了" + p.RunDisplayName + "！");
+            Console.WriteLine("镜中人转过身来。你现在是" + p.RunDisplayName + "！");
         }
 
         /// <summary>

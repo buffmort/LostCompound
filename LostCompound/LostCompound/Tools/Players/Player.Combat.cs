@@ -135,7 +135,7 @@ namespace LostCompound.Tools.Players
                 if (Hp <= 0) TryNuclearDeathSave();
             }
 
-            Console.WriteLine("你受到{0:F1}点伤害!", dmg);
+            Console.WriteLine("你受到 {0:F1} 点伤害。", dmg);
 
             RefreshStatus();
             RefreshBuffBox();
@@ -275,7 +275,7 @@ namespace LostCompound.Tools.Players
                 Shield -= realDmg;
                 // 报「原始 → 实际」的差：玩家看到「打来 10」却只听到一句「挡下了」，
                 // 根本不知道自己为什么没掉血（DEF 减免了多少？盾原本多厚？）。
-                if (!summarize) Console.WriteLine("你被打了 {0:F1} 点，护盾全部挡下（DEF {1:F1} 减免 {2:F1}，盾剩 {3:F1}）",
+                if (!summarize) Console.WriteLine("护盾全部挡下了这次攻击（原伤害 {0:F1}，DEF {1:F1} 减免 {2:F1}，剩余护盾 {3:F1}）",
                     dmg, Def, dmg - realDmg, Shield);
                 // ⚠️ 这条提前 return 上**不**通知装备「受伤了」（IOnDamaged）：本项目的口径是
                 //   「真的受伤 = 血被扣了」，被盾全挡下的一跳并没有打到身上，斗篷的耐久
@@ -304,12 +304,12 @@ namespace LostCompound.Tools.Players
                 List<string> parts = [];
                 if (defSave > 0.05) parts.Add("DEF " + Def.ToString("F1") + " 减免 " + defSave.ToString("F1"));
                 if (shieldSave > 0.05) parts.Add("护盾挡下 " + shieldSave.ToString("F1"));
-                Console.WriteLine("你受到{0:F1}点伤害!（打来 {1:F1}，{2}）",
+                Console.WriteLine("你受到 {0:F1} 点伤害（原伤害 {1:F1}，{2}）。",
                     remaining, dmg, string.Join("，", parts));
             }
             else if (!summarize)
             {
-                Console.WriteLine("你受到{0:F1}点伤害!", remaining);
+                Console.WriteLine("你受到 {0:F1} 点伤害。", remaining);
             }
 
             // ── 装备的「受伤」通知（IOnDamaged，如斗篷按次数记耐久）──
@@ -468,7 +468,7 @@ namespace LostCompound.Tools.Players
             if (targets.Count == 0)
             {
                 // 没有目标就不能进入重问循环，否则会死循环
-                Console.WriteLine("没有可以攻击的目标！");
+                Console.WriteLine("没有可攻击的目标。");
                 if (monsters.Count > 0)
                 {
                     Console.WriteLine("敌人躲起来了，试试范围攻击道具吧。");
@@ -483,10 +483,10 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine();
                 while (true)
                 {
-                    choice = ReadInt("想攻击谁？");
+                    choice = ReadInt("选择攻击目标");
                     if (choice >= 0 && choice < targets.Count) break;
                     if (_inputClosed) return;
-                    Console.WriteLine("没有这个目标，再选一次吧。");
+                    Console.WriteLine("请从列表中选择目标。");
                 }
             }
             Monster target = targets[choice];
@@ -506,7 +506,7 @@ namespace LostCompound.Tools.Players
             }
             double hpLoss = Math.Max(0, hpBefore - target.Hp);
 
-            Console.WriteLine("你攻击了" + target + "!");
+            Console.WriteLine("你攻向" + target + "。");
 
             // 武器命中特效：遍历身上（背包 + 饰品栏）所有 IOnHit 各触发一次。
             // 原先这里是 `if (target.IsAlive && HasPhosphorusSword()) { AddBuff(BleedBuff) + 播报 }`
@@ -566,14 +566,14 @@ namespace LostCompound.Tools.Players
             if (monsters.Count == 0)
             {
                 // 没有目标就不能进入重问循环，否则会死循环
-                Console.WriteLine("没有可以选择的对象！");
+                Console.WriteLine("没有可选目标。");
                 return -1;
             }
 
             // 越界不再直接放弃：重问直到选到合法编号（不消耗回合）
             while (true)
             {
-                int choice = ReadInt("想对谁使用？");
+                int choice = ReadInt("选择目标");
                 if (choice >= 0 && choice < monsters.Count)
                 {
                     return choice;
@@ -582,7 +582,7 @@ namespace LostCompound.Tools.Players
                 // 按本方法既有的「没有可选对象」语义返回 -1，让调用方收场。
                 // 手输 -1 时 _inputClosed 为 false，照旧重问，行为不变。
                 if (_inputClosed) return -1;
-                Console.WriteLine("没有这个目标，再选一次吧。");
+                Console.WriteLine("请从列表中选择目标。");
             }
         }
 

@@ -47,6 +47,10 @@ namespace LostCompound.Save
         public int PendingHybertyDrops { get; set; }
         public int PendingNullItems { get; set; }
 
+        public HashSet<int> DiscoveredItems { get; set; } = [];
+        public Dictionary<string, BestiaryEntry> DiscoveredMonsters { get; set; } = [];
+        public HashSet<LostCompound.MapEnvironment.EnvType> DiscoveredEnvironments { get; set; } = [];
+
         /// <summary>转化仓内容（未实现，占位）。</summary>
         public List<ItemData> ConversionChamber { get; set; } = [];
     }
@@ -178,6 +182,11 @@ namespace LostCompound.Save
                     return new ProfileData();
                 }
                 data.ConversionChamber ??= [];
+                data.ConversionChamber.RemoveAll(item => item.Id == Items.ItemIds.RetiredDivisionOperator);
+                data.DiscoveredItems ??= [];
+                data.DiscoveredItems.Remove(Items.ItemIds.RetiredDivisionOperator);
+                data.DiscoveredMonsters ??= [];
+                data.DiscoveredEnvironments ??= [];
                 return data;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

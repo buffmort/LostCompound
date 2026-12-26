@@ -29,7 +29,8 @@ namespace LostCompound.Tools
         public static int HybertyGrowthPeriod => Difficulty.IsHard ? 3 : 5;
         public static int HybertyBurnCount => Difficulty.IsHard ? 2 : 1;
         public static int HybertyBleedDamage => Difficulty.IsHard ? 2 : 1;
-        public static double HybertyDuelHp => Difficulty.IsHard ? 400 : 320;
+        public static double HybertyDuelHp => Difficulty.IsHard ? 512 : 256;
+        public static double BossHealthMultiplier(int layer) => 1.0 + layer * (Difficulty.IsHard ? 0.1 : 0.05);
         public static double FoggedCityDamageMultiplier => Difficulty.IsHard ? 1.2 : 1.1;
         public static double CityCoffeeChance => Difficulty.IsHard ? 0.5 : 0.7;
         public static int CoffeeTurns => Difficulty.IsHard ? 10 : 15;
@@ -137,12 +138,12 @@ namespace LostCompound.Tools
         // ==================== 通用 · 合成（§5.7） ====================
 
         /// <summary>
-        /// 合成一次扣的血（§5.7：「普通 -1（困难 2）」，最后一层额外 -2（困难 3）且与困难叠加）。
+        /// 合成一次的基础生命代价：普通 0、困难 2，最后一层另计额外代价。
         ///
         /// 这里是**基础那条**；最后一层的额外扣血另见 <see cref="LastLayerCraftCost"/>。
         /// </summary>
         public static int CraftHpCost =>
-            Difficulty.IsHard ? 2 : 1;
+            Difficulty.IsHard ? 2 : 0;
 
         /// <summary>最后一层合成一次的额外扣血（§5.7：「每合成一次扣血 2（困难 3）」）。</summary>
         public static int LastLayerCraftCost =>

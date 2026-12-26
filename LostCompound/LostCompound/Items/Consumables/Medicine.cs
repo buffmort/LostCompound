@@ -61,7 +61,7 @@ namespace LostCompound.Items.Consumables
                 return;
             }
 
-            Console.WriteLine("====你使用了药!====");
+            double previousHp = p.Hp;
 
             // 先抬上限（同时抬 5 点当前血），再补 15 点当前血并夹到上限。
             if (Durability == UsesPerTablet) p.GrowBaseHp(MaxHpGain);
@@ -74,9 +74,10 @@ namespace LostCompound.Items.Consumables
             //   都会刷到新值，所以最多滞后一个动作，且下面这行日志已经把新血量打出来了。
 
             Durability -= 1;
-            Console.WriteLine("你服下了药：最大生命 +" + (Durability == UsesPerTablet - 1 ? MaxHpGain : 0) + "，回复 " + HealAmount +
-                              " 点血量（当前 " + p.Hp.ToString("F1") + "/" + p.BaseHp.ToString("F1") +
-                              "，这颗药剩余 " + Durability + " 次）");
+            string growth = Durability == UsesPerTablet - 1 ? $"最大生命 +{MaxHpGain}，" : "";
+            Console.WriteLine($"服下药片：{growth}恢复 {p.Hp - previousHp:F1}" +
+                              " 点生命（当前 " + p.Hp.ToString("F1") + "/" + p.BaseHp.ToString("F1") +
+                              "，本片还可用 " + Durability + " 次）");
 
             if (Durability <= 0)
             {

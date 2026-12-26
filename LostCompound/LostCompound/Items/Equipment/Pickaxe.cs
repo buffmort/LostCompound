@@ -51,13 +51,13 @@ namespace LostCompound.Items.Equipment
             // 将来矿洞(5.4) 的矿道、放射性区域(5.6) 覆写 CanMine 之后，本方法不用改
             if (p.CurrentEnvironment?.CanMine(p) != true)
             {
-                Console.WriteLine("这里没有可以开采的东西。");
+                Console.WriteLine("这里没有可开采的矿脉。");
                 // 没东西可挖：不扣耐久，玩家可以留着到矿洞/水淹洞穴再用
                 return;
             }
 
             Durability -= MineDurabilityCost;
-            Console.WriteLine("你挥镐开采起来 剩余耐久 " + Durability);
+            Console.WriteLine("你挥镐开采。剩余耐久 " + Durability);
 
             // 产物规则集中在 Tools.Mining（文档 5.4：3-5 个矿物，全类别随机，10% 放射矿；
             // 放射性区域 §5.6 困难档 1-3 个 —— 由 DifficultyValues 控制），

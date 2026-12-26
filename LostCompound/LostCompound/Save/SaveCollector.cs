@@ -80,6 +80,9 @@ namespace LostCompound.Save
                     Room room = map[r][c];
                     int index = r * cols + c;   // 压平编号，与 SaveData.Visited 的约定一致
 
+                    if (room.ExplorationLog.Count > 0)
+                        data.RoomLogs[index] = [.. room.ExplorationLog];
+
                     if (room.IsVisited)
                     {
                         data.Visited.Add(index);
@@ -122,6 +125,7 @@ namespace LostCompound.Save
                 SeenHybertyConversations = [.. p.SeenHybertyConversations],
                 FloodedCavernSulphurReceived = p.FloodedCavernSulphurReceived,
                 HasDrunkCoffee = p.HasDrunkCoffee,
+                HasUsedGodPotion = p.HasUsedGodPotion,
                 CoffeeTurnsRemaining = p.CoffeeTurnsRemaining,
                 GoldenMedicineTurns = p.GoldenMedicineTurns,
                 ReverseMedicineActive = p.ReverseMedicineActive,

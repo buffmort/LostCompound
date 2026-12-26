@@ -82,7 +82,7 @@ namespace LostCompound.Tools.Players
                 ConsumeItem(ItemIds.Metal, 1);
                 ConsumeItem(ItemIds.SulfuricAcid, 1);
                 CollectElectronCloudParticle();
-                Console.WriteLine("你从氢气中抓了一个氢原子。");
+                Console.WriteLine("你从氢气里抓住了一个氢原子。");
             }
             else return false;
             RecomputeStats();
@@ -308,7 +308,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     Console.WriteLine("-1. 返回");
-                    int pick = ReadInt("想装备哪个道具？");
+                    int pick = ReadInt("选择要装备的道具");
                     if (pick == -1)
                     {
                         // 取消选装备 ⇒ 回到饰品栏菜单那一步（菜单还在，不用重画）。
@@ -334,7 +334,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     Console.WriteLine("-1. 返回");
-                    int pick = ReadInt("想卸下哪个道具？");
+                    int pick = ReadInt("选择要卸下的道具");
                     if (pick == -1)
                     {
                         // 取消选卸下 ⇒ 回到饰品栏菜单那一步。
@@ -389,7 +389,7 @@ namespace LostCompound.Tools.Players
 
             if (Accessories.Count >= AccessorySlots)
             {
-                Console.WriteLine("饰品栏满了。");
+                Console.WriteLine("饰品栏已满，先卸下一件装备。");
                 return false;
             }
 
@@ -424,7 +424,7 @@ namespace LostCompound.Tools.Players
         {
             if (index < 0 || index >= Accessories.Count)
             {
-                Console.WriteLine("饰品栏没有这个位置！");
+                Console.WriteLine("请选择已装备的道具。");
                 return false;
             }
 
@@ -432,7 +432,7 @@ namespace LostCompound.Tools.Players
             // 它既不在饰品栏也不在背包里 —— 直接消失。
             if (Inventory.Count >= InventoryCapacity)
             {
-                Console.WriteLine($"背包满了，腾个位置再卸下 {Accessories[index].Name} 吧。");
+                Console.WriteLine($"背包已满，腾出一格再卸下 {Accessories[index].Name} 吧。");
                 return false;
             }
 

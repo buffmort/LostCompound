@@ -47,7 +47,7 @@ namespace LostCompound.Monsters.Elite
 
         public override void Attack(Player p)
         {
-            Console.WriteLine("穿模骆驼踢了你一脚!");
+            Console.WriteLine("穿模骆驼踢了你一脚！");
             p.TakeDamage(BiteDamage);
         }
 
@@ -81,7 +81,7 @@ namespace LostCompound.Monsters.Elite
             // 骰子已经在 PlanIntent 里摇好（TakePlannedOption），这里不再掷
             if (TakePlannedOption(2) == 0)
             {
-                Console.WriteLine("穿模骆驼从你的模型里穿了过去，你这一回合动不了！");
+                Console.WriteLine("穿模骆驼从你身上穿了过去。下回合无法行动！");
                 p.AddSkipTurn(1);
                 return;
             }

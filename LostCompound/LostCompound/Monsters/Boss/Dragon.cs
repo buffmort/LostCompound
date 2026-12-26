@@ -69,13 +69,13 @@ namespace LostCompound.Monsters.Boss
         protected override void LogShieldAbsorbed()
         {
             // 全部被鳞甲护盾吸收：血量没掉，所以不播报「受到伤害」
-            Console.WriteLine(Name + "用鳞甲挡下了攻击！（剩余护盾:" + Shield.ToString("F1") + "）");
+            Console.WriteLine(Name + "用鳞甲挡下了攻击！（剩余护盾：" + Shield.ToString("F1") + "）");
         }
 
         /// <summary>实际扣血时的播报（文案与重构前逐字一致，含 {0}/{1:F1} 的写法与空格）。</summary>
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine("{0}受到 {1:F1} 点伤害！", Name, hpLoss);
+            Console.WriteLine("{0}受到 {1:F1} 点伤害。", Name, hpLoss);
         }
 
         /// <summary>回合开始摇：0 = 加盾、1 = 咬一口、2 = 连咬三次。</summary>

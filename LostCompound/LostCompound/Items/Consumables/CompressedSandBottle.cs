@@ -45,11 +45,11 @@ namespace LostCompound.Items.Consumables
 
         public void Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("====你砸开了压缩沙瓶!====");
+            Console.WriteLine("你砸开压缩沙瓶。");
 
             if (m.Count == 0)
             {
-                Console.WriteLine("这里没有可以作用的对象！");
+                Console.WriteLine("没有可选目标。");
                 return;
             }
 

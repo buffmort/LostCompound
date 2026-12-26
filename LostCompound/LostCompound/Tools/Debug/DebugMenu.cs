@@ -89,36 +89,72 @@ namespace LostCompound.Tools.Debug
         ];
 
         /// <summary>
-        /// 调试战斗：选怪物 → 选地形 → 开打 → 回到主菜单。
+        /// 调试战斗：选择难度、层数、地形与战斗类型后开打。
         /// 任一步取消（空行 / 输入流结束）都会直接返回主菜单，不会开一场空战斗。
         /// </summary>
-        public static void RunDebugBattle()
+        public static void RunDebugBattle() => RunWithDebugConfiguration(RunSelectedDebugBattle);
+
+        public static void RunDebugFloor() => RunWithDebugConfiguration(RunSelectedDebugFloor);
+
+        private static void RunWithDebugConfiguration(Action run)
         {
-            int? choice = ReadIntOrCancel("调试难度：1. 普通  2. 困难（回车取消）");
-            if (choice is not (1 or 2)) return;
+            int? choice = ReadIntOrCancel("调试难度：1. 普通  2. 困难  3. Fatal 第一阶段  4. Fatal 第二阶段（回车取消）");
+            if (choice is not (1 or 2 or 3 or 4)) return;
+            int? layer = ReadDebugLayer("调试楼层", GameProgress.FirstLayer, GameProgress.MaxLastLayer);
+            if (layer == null) return;
+            int? lastLayer = ReadDebugLayer("本局总层数", Math.Max(layer.Value, GameProgress.MinLastLayer), GameProgress.MaxLastLayer);
+            if (lastLayer == null) return;
+
             GameDifficulty previous = Difficulty.Current;
             bool previousFatalStage = Difficulty.FatalSecondStage;
+            int previousLayer = GameProgress.Layer;
+            int previousLastLayer = GameProgress.LastLayer;
+            long previousSeed = GameProgress.RunSeed;
             try
             {
-                Difficulty.StartRun(choice == 2 ? GameDifficulty.Hard : GameDifficulty.Normal);
-                RunSelectedDebugBattle();
+                Difficulty.StartRun(choice switch
+                {
+                    2 => GameDifficulty.Hard,
+                    3 or 4 => GameDifficulty.Fatal,
+                    _ => GameDifficulty.Normal
+                });
+                if (choice == 4) Difficulty.EnterFatalSecondStage();
+                GameProgress.Restore(layer.Value, lastLayer.Value, Random.Shared.NextInt64());
+                run();
             }
             finally
             {
+                GameProgress.Restore(previousLayer, previousLastLayer, previousSeed);
                 Difficulty.Restore(previous);
                 Difficulty.RestoreFatalStage(previousFatalStage);
             }
         }
 
+        private static void RunSelectedDebugFloor()
+        {
+            Environment env = SelectEnvironment();
+            if (env == null) return;
+
+            (int rows, int cols) = GameProgress.MapSizeForLayer(GameProgress.Layer);
+            IsaacMazeGenerator generator = new(rows, cols, env.Type, GameProgress.LayerSeed, GameProgress.Layer, env);
+            generator.Generate();
+            Console.WriteLine($"进入调试楼层：第 {GameProgress.Layer}/{GameProgress.LastLayer} 层 · {EnvironmentCatalog.NameOf(env.Type)}");
+            Player player = new();
+            player.StartDebugFloor(generator.Grid, generator);
+        }
+
+        private static int? ReadDebugLayer(string title, int min, int max)
+        {
+            while (true)
+            {
+                int? value = ReadIntOrCancel($"{title}（{min}–{max}，回车取消）：");
+                if (value == null || value >= min && value <= max) return value;
+                Console.WriteLine($"请输入 {min}–{max} 之间的整数。");
+            }
+        }
+
         private static void RunSelectedDebugBattle()
         {
-            List<Monster> monsters = SelectMonsters();
-            if (monsters == null)
-            {
-                Console.WriteLine("已取消。\n");
-                return;
-            }
-
             Environment env = SelectEnvironment();
             if (env == null)
             {
@@ -129,6 +165,31 @@ namespace LostCompound.Tools.Debug
             // 注意：RunBattle 的第三个参数是 Environment 对象，不是 EnvType，
             // 所以上面必须先过一遍 EnvironmentFactory.Create。
             Player p = DebugPlayer();
+            int? battleType = ReadIntOrCancel("战斗类型：1. 自选怪物  2. 随机普通战斗  3. 本层 Boss 战（回车取消）");
+            List<Monster> monsters;
+            switch (battleType)
+            {
+                case 1:
+                    monsters = SelectMonsters();
+                    break;
+                case 2:
+                    monsters = MobSpawner.Spawn(env.Type, GameProgress.Layer, p.FightCount);
+                    break;
+                case 3:
+                    Monster boss = BossRoom.CreateBoss(p, env.Type, debugEncounter: true);
+                    monsters = [boss];
+                    if (boss is not Hyberty)
+                        monsters.AddRange(MobSpawner.SpawnExtras(env.Type, GameProgress.Layer, p.FightCount));
+                    break;
+                default:
+                    return;
+            }
+            if (monsters == null) return;
+
+            string difficultyName = Difficulty.NameOf(Difficulty.Current);
+            if (Difficulty.Current == GameDifficulty.Fatal)
+                difficultyName += Difficulty.FatalSecondStage ? " 第二阶段" : " 第一阶段";
+            Console.WriteLine($"调试配置：第 {GameProgress.Layer}/{GameProgress.LastLayer} 层 · {difficultyName} · {EnvironmentCatalog.NameOf(env.Type)}");
 
             // ⚠️ 必须让玩家"站在地图上"，否则环境只生效一半：
             //   RunBattle(env) 走的是传进去的 env 对象 → 掉水 / 涨水位 / STR 惩罚都正常；
@@ -142,7 +203,7 @@ namespace LostCompound.Tools.Debug
             //
             // 为什么这么做是安全的：JoinMap 只调用 StartRoom.MarkArrived()，
             // 不会触发 OnEnter —— 所以不会弹「初始物品选择」、不会重复发初始道具。
-            // 层数用当前值（调试不推进度）：这样在调试菜单里也能看到「第 N 层的盾兵是 N×10 血」。
+            // 层数使用本场调试配置，怪物与地形均读取同一层数。
             IsaacMazeGenerator tmg = new(10, 10, env.Type, Random.Shared.NextInt64(), GameProgress.Layer, env);
             tmg.Generate();
             Room[][] map = tmg.Grid;
@@ -607,7 +668,7 @@ namespace LostCompound.Tools.Debug
                     (int row, int col, _) = targets[slot];
                     parts.Add(slot + "(" + row + "," + col + ")");
                 }
-                Console.WriteLine("  " + RoomTypeName(pair.Key) + ": " + string.Join("  ", parts));
+                Console.WriteLine("  " + pair.Key.DisplayName() + "：" + string.Join("  ", parts));
             }
 
             // 用本类的 ReadIntOrCancel：回车 = 取消。这里**不能**走 Player.ReadInt ——
@@ -627,27 +688,8 @@ namespace LostCompound.Tools.Debug
 
             (int targetRow, int targetCol, Room target) = targets[choice.Value];
             p.JoinMap(map, targetRow, targetCol);
-            Console.WriteLine("TP 到 " + RoomTypeName(target.Type) + " (" + targetRow + "," + targetCol + ")。");
+            Console.WriteLine("已传送至" + target.Type.DisplayName() + " (" + targetRow + "," + targetCol + ")。");
             return true;
-        }
-
-        /// <summary>
-        /// 房间类型 → 人话名字，只给 <see cref="TeleportPlayer"/> 的列表用。
-        /// 地图上的单字母（B/F/E/C/S）在「选一个」的列表里认不出来，这里给全名；
-        /// 两处各管一处、互不影响。
-        /// </summary>
-        private static string RoomTypeName(RoomType type)
-        {
-            return type switch
-            {
-                RoomType.Start => "起点房",
-                RoomType.Boss => "Boss房",
-                RoomType.Fight => "战斗房",
-                RoomType.Empty => "空房",
-                RoomType.Craft => "合成房",
-                RoomType.Treasure => "宝箱房",
-                _ => type.ToString(),
-            };
         }
 
         /// <summary>

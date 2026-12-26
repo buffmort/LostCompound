@@ -67,5 +67,6 @@ namespace LostCompound.Buffs
         /// 放射僵尸按它的层数给自己加攻击（10 + 层数 × 5）。
         /// </summary>
         public const int RadiationStack = 13;
+        public const int SuddenDeathRisk = 14;
     }
 }

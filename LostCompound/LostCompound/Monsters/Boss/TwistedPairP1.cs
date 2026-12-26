@@ -78,19 +78,19 @@ namespace LostCompound.Monsters.Boss
             switch (choice)
             {
                 case 1:
-                    Console.WriteLine(Name + "攻击了你!");
+                    Console.WriteLine(Name + "攻向你！");
                     _state.P1AttackedThisTurn = true;// 标记p1已行动
                     p.TakeDamage(10);
                     break;
                 case 2:
-                    Console.WriteLine(Name + "向你喷了火!");
+                    Console.WriteLine(Name + "向你喷出火焰！");
                     // 原先是 DOT 3 / 5 回合；DOT 机制已删除，改为等值的流血（唯一输出变化是这句文案）
-                    Console.WriteLine("你受到持续5回合的3点流血伤害!");
+                    Console.WriteLine("你开始流血，持续 5 回合，每回合 3 点伤害。");
                     p.AddBuff(new BleedBuff(3, 5));
                     break;
                 case 3:
                     Console.WriteLine(Name + "困住了你！");
-                    Console.WriteLine("你下一回合无法行动!");
+                    Console.WriteLine("你下回合无法行动。");
                     // 走 AddSkipTurn（累加语义，见 CONVENTIONS 2.3）而不是裸写 p.SkipTurn = 1：
                     // 本技能每个怪物回合都可能抽到，「困住两次就该被跳两回合」，
                     // 赋值写法会把第二次覆盖成 1。技能文案「你下一回合无法行动」不变。

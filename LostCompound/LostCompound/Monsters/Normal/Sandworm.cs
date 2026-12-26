@@ -118,7 +118,7 @@ namespace LostCompound.Monsters.Normal
         public override string IntentText()
         {
             double dmg = Atk * (IsBurrowed ? BurrowDamageMultiplier : 1.0);
-            return IsBurrowed ? $"遁地攻 {dmg:F0} · 挖沙破" : $"打 {dmg:F0}";
+            return IsBurrowed ? $"遁地攻击 {dmg:F0} · 采沙可破" : $"打 {dmg:F0}";
         }
         public override void OnMonsterTurn(Player p)
         {
@@ -128,13 +128,13 @@ namespace LostCompound.Monsters.Normal
         /// <summary>护盾吃光整刀时的播报。</summary>
         protected override void LogShieldAbsorbed()
         {
-            Console.WriteLine(Name + "的护盾挡下了伤害！（剩余护盾:" + Shield.ToString("F1") + "）");
+            Console.WriteLine(Name + "的护盾挡下了伤害！（剩余护盾：" + Shield.ToString("F1") + "）");
         }
 
         /// <summary>实际扣血时的播报。</summary>
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到{0:F1}点伤害!", hpLoss);
+            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
 
         /// <summary>没有多技能，但基类要求实现；按「返回 0..count-1」的约定实现。</summary>

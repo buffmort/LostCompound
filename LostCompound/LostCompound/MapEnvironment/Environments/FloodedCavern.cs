@@ -21,25 +21,6 @@ namespace LostCompound.MapEnvironment.Environments
     /// </summary>
     public sealed class FloodedCavern : Environment
     {
-        /// <summary>
-        /// 水淹洞穴可用硫酸开采金属矿（设计文档第九章）。
-        /// 与 <see cref="CanMine"/>（镐子）分开声明：见基类 CanMineOre 的说明。
-        /// </summary>
-        public override bool CanMineOre => true;
-
-        /// <summary>硫酸在水淹洞穴腐蚀出的金属数量区间（含两端）。文档只写「开采金属矿」，未给数量，沿用 1-3。</summary>
-        private const int MinAcidMetal = 2;
-        private const int MaxAcidMetal = 3;
-
-        /// <summary>
-        /// 硫酸在水淹洞穴的产出：一块金属矿脉（数量 1-3）。
-        ///
-        /// 这条规则原先写在 SulfuricAcid.Use 里（`new Metal(Random.Shared.Next(MinMetal, MaxMetal))`），
-        /// 也就是「环境决定能不能挖、道具决定挖出什么」—— 等放射性区域（5.6）覆写
-        /// `CanMineOre => true` 时，硫酸会静默产出金属矿。现在产物归环境：
-        /// 水淹洞穴给金属，放射性区域自己给放射矿，硫酸只负责搬运。
-        /// </summary>
-        public override Item MineOreWithAcid() => new Metal(Random.Shared.Next(MinAcidMetal, MaxAcidMetal + 1));
 
         /// <summary>水位上限。到 15 就是设计文档 5.2 的「15 计数」。</summary>
         public const int MaxWaterLevel = 15;
@@ -114,7 +95,7 @@ namespace LostCompound.MapEnvironment.Environments
         public override bool IsFatalToPlayer => WaterLevel >= MaxWaterLevel;
 
         /// <summary>判负文案：与原先写死在战斗循环里的那句逐字一致。</summary>
-        public override string FatalMessage => "水位涨到了极限，整个洞穴被淹没——你失去了意识……";
+        public override string FatalMessage => "水没过了头顶。你再也找不到落脚的地方。";
 
         /// <summary>
         /// 每回合推进水位。<paramref name="hotRoom"/> 在这里不用 —— 高温房间只影响水量消耗，
@@ -185,7 +166,7 @@ namespace LostCompound.MapEnvironment.Environments
         {
             if (turns <= 0) return;
             if (turns > _pluggedTurns) _pluggedTurns = turns;
-            Console.WriteLine($"你用热硫堵住了出水口，水位在{_pluggedTurns}回合内不再上涨。");
+            Console.WriteLine($"你用热硫堵住了出水口，水位在 {_pluggedTurns} 回合内不再上涨。");
         }
 
         /// <summary>
@@ -206,18 +187,20 @@ namespace LostCompound.MapEnvironment.Environments
         private const string StateKeyPluggedTurns = "pluggedTurns";
 
         /// <summary>
-        /// 水淹洞穴要存的是**水位**和**出水口还堵着几回合**。
+        /// 除了酸蚀金属余量，还要保存水位和出水口还堵着几回合。
         /// 后者不存的话，读档后堵住状态丢失 —— 水位会立刻开始涨，玩家手里的热硫白用了。
         /// </summary>
-        public override Dictionary<string, int> SaveState() => new()
+        public override Dictionary<string, int> SaveState()
         {
-            [StateKeyWaterLevel] = WaterLevel,
-            [StateKeyPluggedTurns] = _pluggedTurns,
-        };
+            var state = base.SaveState();
+            state[StateKeyWaterLevel] = WaterLevel;
+            state[StateKeyPluggedTurns] = _pluggedTurns;
+            return state;
+        }
 
         public override void LoadState(IReadOnlyDictionary<string, int> state)
         {
-            // 两个键各自独立判缺：缺哪个就保持哪个的默认值，不要因为一个键缺失就整体放弃
+            base.LoadState(state);
             if (state.TryGetValue(StateKeyWaterLevel, out int level))
             {
                 WaterLevel = Math.Clamp(level, 0, MaxWaterLevel);
@@ -236,7 +219,7 @@ namespace LostCompound.MapEnvironment.Environments
             else if (WaterLevel >= 12)
                 s += "\n水位逼近极限！";
             if (IsPlugged)
-                s += $"\n出水口已堵住 剩余 {_pluggedTurns} 回合";
+                s += $"\n出水口已堵住，还剩 {_pluggedTurns} 回合";
             return s;
         }
     }

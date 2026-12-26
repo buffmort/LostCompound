@@ -9,6 +9,7 @@ using LostCompound.Buffs;
 
 using LostCompound.Tools.Players;
 using LostCompound.Tools.Debug;
+using LostCompound.UI;
 
 namespace LostCompound.Tools
 {
@@ -43,18 +44,21 @@ namespace LostCompound.Tools
             // ★ 跨战斗清理（Hyberty 2026-11-21）：上一场战斗的尾巴不能和新一场混在一起。
             //   日志区只有十几行，不清的话玩家会看到"上一场谁打了我"夹在"这一场开始"里。
             p.ClearLog();
-            if (env != null)
+            foreach (Monster monster in monsters)
             {
-                foreach (Monster monster in monsters) monster.Hp *= env.MonsterHealthMultiplier;
+                double multiplier = env?.MonsterHealthMultiplier ?? 1.0;
+                if (monster.Rank == MonsterRank.Boss)
+                    multiplier *= DifficultyValues.BossHealthMultiplier(GameProgress.Layer);
+                monster.ApplyStartingHealthMultiplier(multiplier);
             }
 
-            Console.WriteLine("=======战斗开始=======");
+            Console.WriteLine("===== 战斗开始 =====");
             env?.OnBattleStarted();
             // 标题 = 「战斗」+ 本场战斗里**始终不变**的特殊机制（Hyberty 2026-11-21）。
             // 为什么放在标题而不是打一行日志：高温这类状态整场都不会变，
             // 写进日志会被下一次清屏冲掉，玩家就再也看不到「这场水分流失更快」了。
             p.SetLogTitle(BattleTitleFor(p.CurrentRoom?.IsHot == true));
-            int round = 1;
+            int round = 0;
 
 
 
@@ -63,10 +67,13 @@ namespace LostCompound.Tools
             // 所有怪物子类和所有调用点（含 BleedBuff），所以由战斗循环在开打前把
             // 「当前环境 → 怪物抗性」一次性写进怪物自身（见 LavaSlime._highTempImmunity 注释）。
             ApplyEnvironmentMonsterTraits(env, monsters);
+            Save.DiscoveryJournal.DiscoverMonsters(p, monsters);
             Hyberty hyberty = monsters.OfType<Hyberty>().FirstOrDefault();
 
             // 战斗期间状态栏会显示血量/防御/护盾/攻击力；用 try/finally 保证异常退出也能恢复
             p.SetInBattle(true);
+            if (PlaytestRecorder.Enabled)
+                PlaytestRecorder.Record("BATTLE_START", new { layer = GameProgress.Layer, fight = p.FightCount, hp = p.Hp, enemies = monsters.Select(m => new { m.Name, m.Hp }).ToArray() });
             p.BeginLoopPumpBattle();
 
             // 把「本场的队友名单」介绍给每只怪：盾兵要给其它怪加盾、医生要给全员回血，
@@ -78,7 +85,12 @@ namespace LostCompound.Tools
             }
             try
             {
-                hyberty?.AnnounceEncounter(p);
+                foreach (Buff buff in p.Buffs.ToArray())
+                {
+                    if (!p.IsAlive) break;
+                    buff.OnBattleStart(p);
+                }
+                if (p.IsAlive) hyberty?.AnnounceEncounter(p);
                 // 意图编排者：整场战斗一个
                 MonsterIntents intents = new(monsters);
 
@@ -122,14 +134,16 @@ namespace LostCompound.Tools
 
                 while (p.IsAlive && monsters.Count > 0)
                 {
+                    round++;
                     // ── 1. 回合头 ──
                     // 这行原先由 ApplyDotEffects 打印。DOT 机制已删除、那个方法整体删掉了，
                     // 所以必须把它搬到这里，否则战斗日志里再也没有「第N回合」的分隔。
                     // 回合头不再清屏（Hyberty 2026-11-21 的调整）：清屏改到「玩家回合结束之后」，
                     // 这样玩家做决定时**能看见上一轮怪物阶段的明细**（谁打了我多少、怎么减的），
                     // 那是决策最需要的上下文。原先在回合头清、再补一行摘要，等于把明细擦掉只留总数。
-                    Console.WriteLine("=====第" + round + "回合=====");
+                    Console.WriteLine("===== 第 " + round + " 回合 =====");
                     TimelineWindow.WriteRound(round);
+                    PlaytestRecorder.Record("ROUND", new { round, hp = p.Hp, actions = p.ActionCount });
                     BattleDelay.Tick();     // 回合分隔前停一下（关键节点，见 BattleDelay）
 
                     // 每回合**克隆**一份再让环境追加：
@@ -148,7 +162,6 @@ namespace LostCompound.Tools
                     p.FinishNuclearTurn();
                     if (!continued) break;
 
-                    round++;
                 }
             }
             finally
@@ -176,12 +189,13 @@ namespace LostCompound.Tools
                 p.ClearSkippedThisTurn();
 
                 p.SetInBattle(false);
+                PlaytestRecorder.Record("BATTLE_END", new { fight = p.FightCount, round, hp = p.Hp, remaining = monsters.Count, escaped = hyberty?.PlayerEscaped == true, interrupted = p.InputClosed });
             }
 
             if (!p.IsAlive)
             {
                 p.FinishLoopPumpBattle(false);
-                Console.WriteLine("你死了!");
+                Console.WriteLine("你死了。");
                 return BattleResult.Defeat;
             }
 
@@ -198,7 +212,7 @@ namespace LostCompound.Tools
                 return BattleResult.Escaped;
             }
 
-            Console.WriteLine("战斗结束 你赢了!");
+            Console.WriteLine("战斗结束，你赢了！");
             env?.OnBattleWon();
             p.RefreshStatus();
             p.FinishElectronCloudBattle();
@@ -308,7 +322,7 @@ namespace LostCompound.Tools
                 // 第 2 次开始才打分隔：计数为 1 时不该多出一行标题。
                 if (i > 0)
                 {
-                    Console.WriteLine("=====第" + (i + 1) + "次行动=====");
+                    Console.WriteLine("===== 第 " + (i + 1) + " 次行动 =====");
                     BattleDelay.Tick();
                 }
 

@@ -163,11 +163,13 @@ namespace LostCompound.Tools.Players
                 CurrentEnvironment?.Type != EnvType.FloodedCavern) return;
 
             int before = CountItemById(ItemIds.FushionSluphur);
+            string speaker = Difficulty.Current == GameDifficulty.Normal && Save.Profile.Clears == 0 &&
+                LastHybertyConversationLayer == 0 ? "???" : "Hyberty";
             if (Inventory.Count >= InventoryCapacity &&
                 !Inventory.Any(item => item is FushionSluphur && item.Count < item.MaxStack))
             {
                 if (!_warnedAboutSulphurSpace)
-                    Console.WriteLine("Hyberty 的留言：给你留了个热硫。背包腾个位置再拿，打起来能用它堵出水口。");
+                    WriteRoomDialogue([$"{speaker} 的留言：{HybertyDialogue.FloodedCavernInventoryFull}"]);
                 _warnedAboutSulphurSpace = true;
                 return;
             }
@@ -176,7 +178,7 @@ namespace LostCompound.Tools.Players
             if (CountItemById(ItemIds.FushionSluphur) <= before) return;
 
             FloodedCavernSulphurReceived = true;
-            Console.WriteLine($"Hyberty 的留言：水涨得快。送你一个热硫，打起来从背包选它，再选个敌人，就能堵住出水口 {DifficultyValues.FusionSulphurPlugTurns} 回合。热硫放不了太久，别一直舍不得用。");
+            WriteRoomDialogue([$"{speaker} 的留言：{HybertyDialogue.FloodedCavernGift(DifficultyValues.FusionSulphurPlugTurns)}"]);
         }
 
 
@@ -222,17 +224,12 @@ namespace LostCompound.Tools.Players
         {
             RemoveSpentIodine();
             if (newItem == null || newItem.Count <= 0) return;
+            Save.DiscoveryJournal.DiscoverItem(this, newItem);
             if (LoopPumpActive) newItem.Count = Math.Min(newItem.Count, 3);
             if (newItem is ElectronCloud && Inventory.Concat(Accessories).Any(item => item is ElectronCloud))
             {
                 Console.WriteLine("多余的电子云消散了。");
                 return;
-            }
-            if (newItem is Coffee && (newItem.Count > 1 || CountItemById(ItemIds.Coffee) > 0))
-            {
-                Console.WriteLine("哎呀，真是不小心，你把咖啡弄洒了。");
-                if (CountItemById(ItemIds.Coffee) > 0) return;
-                newItem.Count = 1;
             }
 
             if (!newItem.IsStackable)
@@ -320,7 +317,7 @@ namespace LostCompound.Tools.Players
             ClearLog();
             if (Inventory.Count == 0)
             {
-                Console.WriteLine("你的背包空空如也！");
+                Console.WriteLine("背包是空的。");
                 return;
             }
 
@@ -332,11 +329,17 @@ namespace LostCompound.Tools.Players
                 bool outside = Inventory[i] is IOutsideBattleUsable;
                 Console.WriteLine(i + "." + Inventory[i] + (outside ? "[可用]" : usable ? "[仅战斗中]" : ""));
             }
+            Console.WriteLine("-2. 丢弃");
             Console.WriteLine("-1. 返回");
 
             while (true)
             {
                 int choice = ReadInt("选择道具");
+                if (choice == -2)
+                {
+                    DiscardItem();
+                    return;
+                }
                 if (choice == -1)
                 {
                     ClearLog();
@@ -346,7 +349,7 @@ namespace LostCompound.Tools.Players
                 }
                 if (choice < 0 || choice >= Inventory.Count)
                 {
-                    Console.WriteLine("没有这个编号，再选一次吧。");
+                    Console.WriteLine("请从列表中选择道具。");
                     continue;
                 }
 
@@ -370,7 +373,7 @@ namespace LostCompound.Tools.Players
                 }
                 else
                 {
-                    Console.WriteLine(item.Name + " 不能直接使用。");
+                    Console.WriteLine(item.Name + " 无法直接使用。");
                 }
                 return;
             }
@@ -395,7 +398,7 @@ namespace LostCompound.Tools.Players
             {
                 if (!Buffs[i].BlocksInventory) continue;
 
-                Console.WriteLine("泥沙糊住了你的背包，这一回合打不开！");
+                Console.WriteLine("泥沙堵住了背包，暂时打不开。");
                 Buffs.RemoveAt(i);
                 RefreshBuffBox();
                 return false;
@@ -426,7 +429,7 @@ namespace LostCompound.Tools.Players
             if (Inventory.Count == 0)
             {
                 // 空背包没有任何合法编号，重问会死循环
-                Console.WriteLine("你的背包空空如也！");
+                Console.WriteLine("背包是空的。");
                 return false;
             }
 
@@ -440,7 +443,7 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                choice = ReadInt("想用哪个道具？");
+                choice = ReadInt("选择道具");
                 if (choice == -1)
                 {
                     // 直接返回。原来是 break，但那样 choice 仍是 -1，
@@ -450,18 +453,18 @@ namespace LostCompound.Tools.Players
                 }
                 if (choice == -2)
                 {
-                    DiscardItemInBattle(monsters);
+                    DiscardItem();
                     return false;   // 丢弃不算行动
                 }
                 if (choice >= 0 && choice < Inventory.Count && Inventory[choice].Contaminated)
                 {
                     // 被污染的道具本场战斗不可使用。
                     // 不在提示里解释「还能拿去合成」之类的补救办法 —— Hyberty：直接一句拒绝就够了。
-                    Console.WriteLine("这个道具被污染了。");
+                    Console.WriteLine("道具已被污染，战斗结束后才能用。");
                     continue;
                 }
                 if (choice >= 0 && choice < Inventory.Count) break;
-                Console.WriteLine("没有这个编号，再选一次吧。");
+                Console.WriteLine("请从列表中选择道具。");
             }
 
             // ★ 面板"关闭"的这一刻再清一次：接下来要打的是**使用结果**（谁掉血、谁中了什么）。
@@ -472,6 +475,10 @@ namespace LostCompound.Tools.Players
             Item item = Inventory[choice];
             if (item is IUseable useable)
             {
+                if (item is IConfirmableUse confirmable && confirmable.ConfirmationMessage(this) is { } warning &&
+                    ReadInt(warning + " 1. 确定  0. 取消") != 1)
+                    return false;
+
                 // **不在战斗中**（地图上按 5 使用道具）时 monsters 传的是 null。
                 // 这里换成空列表再交给道具：毒气弹 / 红磷 / 白磷 / 压缩沙瓶 都是
                 // `foreach (Monster x in m)`，对 null 会直接 NullReferenceException。
@@ -510,9 +517,9 @@ namespace LostCompound.Tools.Players
         }
 
         /// <summary>
-        /// 战斗中的丢弃入口（背包面板里选 -2 进来）。
+        /// 探索和战斗共用的丢弃入口（背包面板里选 -2 进来）。
         ///
-        /// 流程：列背包 → 选编号 → 问数量 → 确认 → 扣数量 → 刷新界面。
+        /// 流程：列背包 → 选编号 → 必要时问数量 → 直接丢弃 → 刷新界面。
         /// 数量询问是 **C 方案**（Hyberty 2026-11-22 选的）：堆叠道具（硫磺 x5）
         /// 要丢几个由玩家当场决定，而不是固定丢 1 个或整格。
         ///
@@ -525,11 +532,12 @@ namespace LostCompound.Tools.Players
         /// 判定按 <see cref="Item.Id"/> 而不是实例引用：某个类型只要有一件挂在饰品栏上，
         /// 背包里同 ID 的那堆也不许丢（现在同一 ID 的实例只有一份，将来不保证）。
         /// </summary>
-        private void DiscardItemInBattle(List<Monster> monsters)
+        private void DiscardItem()
         {
+            ClearLog();
             if (Inventory.Count == 0)
             {
-                Console.WriteLine("你的背包空空如也！");
+                Console.WriteLine("背包是空的。");
                 return;
             }
 
@@ -543,17 +551,17 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                choice = ReadInt("想丢掉哪个道具？");
+                choice = ReadInt("选择要丢弃的道具");
                 if (choice == -1) return;
                 if (choice >= 0 && choice < Inventory.Count) break;
-                Console.WriteLine("没有这个编号，再选一次吧。");
+                Console.WriteLine("请从列表中选择道具。");
             }
 
             Item item = Inventory[choice];
 
             if (IsEquipped(item))
             {
-                Console.WriteLine(item.Name + " 正装备在饰品栏上，先卸下才能丢弃。");
+                Console.WriteLine(item.Name + " 已装备，先卸下再丢弃。");
                 return;
             }
 
@@ -563,18 +571,18 @@ namespace LostCompound.Tools.Players
             {
                 while (true)
                 {
-                    int input = ReadInt("想丢几个？最多 " + item.Count + " 个，输入 -1 取消。");
+                    int input = ReadInt("丢弃数量（最多 " + item.Count + " 个，-1 取消）");
                     if (input == -1) return;
                     if (input >= 1 && input <= item.Count)
                     {
                         amount = input;
                         break;
                     }
-                    Console.WriteLine("数量不对，再输一次吧。");
+                    Console.WriteLine("请输入有效数量，或输入 -1 取消。");
                 }
             }
 
-            if (!ConfirmDiscard(item.Name, amount)) return;
+            ClearLog();
 
             lock (_radiationGate)
             {
@@ -591,7 +599,7 @@ namespace LostCompound.Tools.Players
 
         /// <summary>
         /// 这件道具当前是否挂在饰品栏上。
-        /// 按 <see cref="Item.Id"/> 比，不按实例引用 —— 理由见 <see cref="DiscardItemInBattle"/>。
+        /// 按 <see cref="Item.Id"/> 比，不按实例引用 —— 理由见 <see cref="DiscardItem"/>。
         /// </summary>
         private bool IsEquipped(Item item)
         {
@@ -600,18 +608,6 @@ namespace LostCompound.Tools.Players
                 if (equipped.Id == item.Id) return true;
             }
             return false;
-        }
-
-        /// <summary>
-        /// 丢弃前的二次确认。<c>y</c> / <c>Y</c> 才算确认，其余（含直接回车）都算取消。
-        /// 输入流结束时（EOF）也当取消 —— 不能让「读不到输入」变成「默默丢掉」。
-        /// </summary>
-        private static bool ConfirmDiscard(string name, int amount)
-        {
-            Console.Write("确定丢弃 " + name + " x" + amount + "？(y/n) ");
-            string answer = LostCompound.UI.TerminalPlay.ReadLine();
-            if (answer == null) return false;
-            return answer.Trim().Equals("y", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

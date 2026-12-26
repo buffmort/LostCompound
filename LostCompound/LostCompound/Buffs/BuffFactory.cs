@@ -43,6 +43,7 @@ namespace LostCompound.Buffs
             (BuffIds.ExtraTurn, "额外回合", (stacks, turns) => new ExtraTurn(stacks, turns)),
             (BuffIds.NonEnvRadioactive, "非环境辐射", (stacks, turns) => new NonEnvRadioactive(stacks, turns)),
             (BuffIds.RadiationStack, "辐照", (stacks, turns) => new RadiationStack(stacks, turns)),
+            (BuffIds.SuddenDeathRisk, "猝死风险", (stacks, turns) => new SuddenDeathRisk(stacks)),
         ];
 
         /// <summary>

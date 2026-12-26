@@ -82,6 +82,8 @@ namespace LostCompound.Monsters
         /// </summary>
         public abstract MonsterRank Rank { get; }
 
+        public virtual void ApplyStartingHealthMultiplier(double multiplier) => Hp *= multiplier;
+
         public abstract void Attack(Player p);
         public abstract void TakeDamage(double dmg);
         public abstract void OnMonsterTurn(Player p);
@@ -407,7 +409,7 @@ namespace LostCompound.Monsters
             // 注意：**掉落表都不摇**（不摇骰子也就不会打印「掉了几件」），而不是摇完再丢。
             if (player.CurrentEnvironment?.SuppressMonsterLoot == true)
             {
-                Console.WriteLine("（这里的环境让怪物什么也没留下。）");
+                Console.WriteLine("（怪物没有留下任何东西。）");
                 return [];
             }
 
@@ -488,7 +490,7 @@ namespace LostCompound.Monsters
             if (SkipTurn <= 0) return false;
             SkipTurn--;
             if (Rank == MonsterRank.Boss) _bossMustActBeforeNextSkip = true;
-            Console.WriteLine(Name + " 被跳过回合！");
+            Console.WriteLine(Name + "这回合无法行动。");
             return true;
         }
     }

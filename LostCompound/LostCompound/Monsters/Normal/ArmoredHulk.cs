@@ -57,7 +57,7 @@ namespace LostCompound.Monsters.Normal
             string attack = $"打 {Atk:F0}";
             if (_counterFired) return attack;
             return Def <= ArmorLossPerHit
-                ? $"近战慎！反刺 {Atk:F0}真 / {attack}"
+                ? $"碎甲反刺 {Atk:F0} 真伤 / {attack}"
                 : $"{attack} · 近战碎甲反刺";
         }
 
@@ -132,7 +132,7 @@ namespace LostCompound.Monsters.Normal
 
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到{0:F1}点伤害!", hpLoss);
+            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
     }
 }

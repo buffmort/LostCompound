@@ -83,6 +83,7 @@ namespace LostCompound.Tools.Launch
         public static void Main(string[] args)
         {
             // 必须在任何输出之前开启：banner 之后马上就会用到 ANSI 定位
+            LostCompound.UI.PlaytestRecorder.Initialize();
             if (!LostCompound.UI.TerminalPlay.Enabled) TryEnableAnsi();
 
             // 打开战斗日志的节奏停顿（每个关键节点 80ms）。

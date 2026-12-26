@@ -22,7 +22,7 @@ public sealed class Cemetery() : Environment(EnvType.Cemetery)
 
     public override string DescribeStatus() => $"墓地恐惧：{_fear}/100 · 力量 +{StrModifier:F1}";
     public override string DescribeTacticalInfo(LostCompound.Tools.Players.Player player) =>
-        DescribeStatus() + "\n超过恐惧上限即死亡";
+        DescribeStatus() + "\n恐惧超过 100 时死亡";
     public override Dictionary<string, int> SaveState() => new() { ["fear"] = _fear };
 
     public override void LoadState(IReadOnlyDictionary<string, int> state)

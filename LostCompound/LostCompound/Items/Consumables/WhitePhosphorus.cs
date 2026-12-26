@@ -18,11 +18,11 @@ namespace LostCompound.Items.Consumables
 
         public void Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("====你使用了白磷!====");
+            Console.WriteLine("你掷出白磷。");
             int choice = p.SelectTarget(m);
             if (choice == -1)
             {
-                Console.WriteLine("你输入了错误的序号 跳过");
+                Console.WriteLine("没有这个目标。");
                 return;   // 修复：原先缺少 return，会继续执行下面的 m[-1] 导致越界崩溃
             }
             Monster target = m[choice];
@@ -44,7 +44,7 @@ namespace LostCompound.Items.Consumables
 
         public void ExplainBattleOnly(Player p)
         {
-            Console.WriteLine("你不能单独用他!");
+            Console.WriteLine("白磷只能在战斗中使用。");
         }
 
         public bool ShouldRemove()

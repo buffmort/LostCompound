@@ -163,7 +163,7 @@ namespace LostCompound.MapEnvironment.Environments
             }
 
             // ---- 40%：白跑一趟 ----
-            return new EmptyRoomEvent { Message = "你搜刮了一番，但什么也没找到。" };
+            return new EmptyRoomEvent { Message = "你搜了一圈，一无所获。" };
         }
 
         /// <summary>

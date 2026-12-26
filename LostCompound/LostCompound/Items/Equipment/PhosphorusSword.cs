@@ -54,6 +54,6 @@ namespace LostCompound.Items.Equipment
             Console.WriteLine("磷化剑的磷毒让" + target + "开始流血！");
         }
 
-        public string DescribePassive() => "背包 +" + AtkBonus + " ATK，攻击挂 " + BleedDamagePerHit + " 流血";
+        public string DescribePassive() => "背包 +" + AtkBonus + " ATK，命中施加 " + BleedDamagePerHit + " 点流血";
     }
 }

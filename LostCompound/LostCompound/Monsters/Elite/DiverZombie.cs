@@ -58,7 +58,7 @@ namespace LostCompound.Monsters.Elite
 
         public override void Attack(Player p)
         {
-            Console.WriteLine("洞潜僵尸拽住了你!");
+            Console.WriteLine("洞潜僵尸拽住了你！");
             double dmg = Calculator.CalculateAttack(Str, Atk);
             p.TakeDamage(dmg);
         }
@@ -131,15 +131,15 @@ namespace LostCompound.Monsters.Elite
             {
                 case 0:
                     p.AddBuff(new DecompressionSickness(1, DecompressionTurns));
-                    Console.WriteLine("你得了减压病！STR-1 ATK-2（" + DecompressionTurns + " 回合）");
+                    Console.WriteLine($"减压病：STR -{DecompressionSickness.StrLossPerStack}，ATK -{DecompressionSickness.AtkLossPerStack}，持续 {DecompressionTurns} 回合。");
                     break;
                 case 1:
                     p.AddBuff(new RespiratoryAlkalosis(1, AlkalosisTurns));
-                    Console.WriteLine("你呼吸性碱中毒了！每回合 -2 血（" + AlkalosisTurns + " 回合）");
+                    Console.WriteLine($"呼吸性碱中毒：每回合 {RespiratoryAlkalosis.DamagePerStack} 点伤害，持续 {AlkalosisTurns} 回合。");
                     break;
                 case 2:
                     p.AddBuff(new MuddyWater(1, MuddyWaterTurns));
-                    Console.WriteLine("泥沙搅了起来，你这一回合打不开背包！");
+                    Console.WriteLine($"泥沙堵住了背包，接下来 {MuddyWaterTurns} 回合无法打开。");
                     break;
                 default:
                     p.AddBuff(new Hypoxia(1, HypoxiaTurns));

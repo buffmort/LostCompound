@@ -44,16 +44,16 @@ namespace LostCompound.Items.Containers
         /// </summary>
         public void Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("====你使用了热硫罐!====");
+            Console.WriteLine("你砸开热硫罐。");
             int choice = p.SelectTarget(m);
             if (choice == -1)
             {
-                Console.WriteLine("你输入了错误的对象代号!");
+                Console.WriteLine("没有这个目标。");
                 return;
             }
             Monster target = m[choice];
             target.AddSkipTurn(1);
-            Console.WriteLine("你给" + target + "造成了眩晕 他跳过了一回合!");
+            Console.WriteLine($"{target}被热硫击晕，下回合无法行动。");
             foreach (Monster monster in m)
             {
                 monster.TakeAoeDamage(10);

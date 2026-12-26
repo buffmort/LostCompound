@@ -42,7 +42,7 @@ namespace LostCompound.Rooms.Types
                 }
 
                 Item picked = pool[Random.Shared.Next(pool.Count)];
-                Console.WriteLine("第 " + roll + " 次摇取：");
+                Console.WriteLine("第 " + roll + " 次搜寻：");
                 // 获得播报已统一由 Player.AddItem 负责，这里不再重复打印
                 p.AddItem(picked);
             }

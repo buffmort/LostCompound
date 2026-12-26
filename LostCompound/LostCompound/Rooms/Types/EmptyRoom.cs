@@ -79,7 +79,7 @@ namespace LostCompound.Rooms.Types
             }
             else
             {
-                Console.WriteLine("你搜刮了一番，但什么也没找到。");
+                Console.WriteLine("你搜了一圈，一无所获。");
             }
         }
 

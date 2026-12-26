@@ -54,8 +54,7 @@ namespace LostCompound.Tools
         ///
         /// 为什么必须封顶：普通模式现在最多 12 层，按 <see cref="MapSizeForLayer"/> 的
         /// 「第 7 层起每层 +1」推下去，第 11、12 层会长到 14×14 / 15×15。
-        /// 实测 13×13 要 56×21 个字符才能完整画出来，已是终端 100×40 的两屏极限；
-        /// 再大下去 ConsoleScreen 会把地图底部截掉（不报错，玩家看不见下面的房间）。
+        /// 13×13 是地图生成的上限，显示尺寸由 ConsoleScreen 按窗口大小调整。
         /// </summary>
         public const int MaxMapSize = 13;
 
@@ -77,8 +76,7 @@ namespace LostCompound.Tools
         ///    <see cref="IsaacMazeGenerator.ToDisplayString"/> 会按「所有房间的包围盒」把外围空白行裁掉，
         ///    所以 13×13 的层实际画出来远没有 66×27。实测（每层 100 次取最坏）：
         ///      第 1 层 36×15、第 5 层 46×19、第 8 层 51×21、第 10 层 56×21。
-        ///    结论：**终端 100×40 就能放下全部 10 层**（80×30 不行）。
-        ///    终端更矮时 ConsoleScreen 会把 MapRows 压小，**地图底部会被截掉**（不报错）。
+        ///    ConsoleScreen 根据窗口尺寸切换完整地图、紧凑地图或跟随玩家的局部视野。
         /// ⚠️ 尺寸只影响「新生成」的地图；旧存档的 Rows/Cols 存在档里，读档仍按原尺寸重建。
         /// ⚠️ **放射性区域**固定 10×10，不吃这个公式。
         /// </summary>

@@ -32,8 +32,8 @@ namespace LostCompound.Items.Materials
         /// <summary>消失时播报那句玩笑；不留下替代品。</summary>
         public Item Become()
         {
-            Console.WriteLine("你的剑变成氢气飞走了，你不会获得硫酸剑的！");
-            Console.WriteLine("你得到了一滩绿糊糊的东西 真恶心! 你给他扔了");
+            Console.WriteLine("铁剑冒起了泡。氢气跑了，剑也没了。");
+            Console.WriteLine("你捞起一团绿糊糊的东西。……还是扔了吧。");
             return null;
         }
     }

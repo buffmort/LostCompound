@@ -62,7 +62,7 @@ namespace LostCompound.Items
         Coffee,
         UniversalMedicine,
         GoldenMedicine,
-        DivisionOperator,
+        RetiredDivisionOperator,
         ReverseMedicine,
         GodPotion,
         RadiationSword,

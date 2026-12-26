@@ -364,7 +364,7 @@ namespace LostCompound.MapEnvironment.Environments
                 _bossDefeated = true;
             }
 
-            _pendingInfo.Enqueue("辐射源已经沉寂——这一层不再有辐射。");
+            _pendingInfo.Enqueue("辐射源沉寂了。这一层的环境辐射已停止。");
         }
 
         /// <summary>Boss 已经打过了（状态栏据此显示「已解除」而不是「这里没有辐射源」）。</summary>
@@ -392,7 +392,7 @@ namespace LostCompound.MapEnvironment.Environments
             if (interval <= 0)
             {
                 // Boss 打完之后间隔也会归 0，但含义不同 —— 别让玩家以为「跑到了安全房」。
-                return defeated ? "辐射：Boss 已死，这一层不再有辐射" : "辐射：这里没有辐射源";
+                return defeated ? "首领已倒下，环境辐射停止。" : "辐射：这里没有辐射源";
             }
 
             // Hyberty 2026-11-22：**没有盖革计数器就不显示扣血间隔**。
@@ -405,7 +405,7 @@ namespace LostCompound.MapEnvironment.Environments
                 return "辐射：这里有辐射";
             }
 
-            return $"辐射：{interval:F1} 秒/次，已受 {ticks} 次\n下次辐射：{remaining:F1} 秒";
+            return $"辐射：每 {interval:F1} 秒一次，累计 {ticks} 次\n距下次辐射还有 {remaining:F1} 秒";
         }
 
         public override string DescribeTacticalInfo(Player player) => DescribeStatus() + "\n"
@@ -415,17 +415,18 @@ namespace LostCompound.MapEnvironment.Environments
         /// 只存「挨了几次」。每间房的间隔**不存** —— 它由地图种子推导出来，
         /// 读档时地图重建，值自然就回来了。存了反而会在旧档里变成 0。
         /// </summary>
-        public override Dictionary<string, int> SaveState() => new()
+        public override Dictionary<string, int> SaveState()
         {
-            ["radiationTicks"] = _ticksTaken,
-            // Boss 打没打过要存：读档回到第 10 层时，地图是按种子重建的，
-            // 但「这一层的 Boss 已经死了」这种进度不在种子里的。
-            ["radiationBossDefeated"] = _bossDefeated ? 1 : 0,
-        };
+            var state = base.SaveState();
+            state["radiationTicks"] = _ticksTaken;
+            state["radiationBossDefeated"] = _bossDefeated ? 1 : 0;
+            return state;
+        }
 
         public override void LoadState(IReadOnlyDictionary<string, int> state)
         {
             if (state == null) return;
+            base.LoadState(state);
             if (state.TryGetValue("radiationTicks", out int ticks)) _ticksTaken = ticks;
             if (state.TryGetValue("radiationBossDefeated", out int defeated) && defeated != 0)
             {

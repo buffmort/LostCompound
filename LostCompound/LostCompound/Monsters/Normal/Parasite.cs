@@ -137,7 +137,7 @@ namespace LostCompound.Monsters.Normal
 
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到{0:F1}点伤害!", hpLoss);
+            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
     }
 }

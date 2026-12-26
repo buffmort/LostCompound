@@ -114,13 +114,13 @@ namespace LostCompound.Monsters.Normal
         /// <summary>护盾吃光整刀时的播报。</summary>
         protected override void LogShieldAbsorbed()
         {
-            Console.WriteLine(Name + "的护盾挡下了伤害！（剩余护盾:" + Shield.ToString("F1") + "）");
+            Console.WriteLine(Name + "的护盾挡下了伤害！（剩余护盾：" + Shield.ToString("F1") + "）");
         }
 
         /// <summary>实际扣血时的播报。</summary>
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到{0:F1}点伤害!", hpLoss);
+            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
 
         /// <summary>

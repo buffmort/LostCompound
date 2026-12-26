@@ -83,7 +83,7 @@ namespace LostCompound.Items
         public const int Coffee = 30;
         public const int UniversalMedicine = 16;
         public const int GoldenMedicine = 32;
-        public const int DivisionOperator = 35;
+        internal const int RetiredDivisionOperator = 35;
         public const int ReverseMedicine = 36;
         public const int GodPotion = 42;
         public const int RadiationSword = 23;

@@ -20,20 +20,21 @@ public sealed class UniversalMedicine(int count) : Item(ItemIds.UniversalMedicin
         if (Count <= 0) return;
         if (_usesLeft == UsesPerTablet)
         {
-            player.GrowBaseStr(0.5);
-            player.GrowBaseAtk(10);
-            player.GrowBaseHp(10);
+            player.GrowBaseStr(0.25);
+            player.GrowBaseAtk(5);
+            player.GrowBaseHp(5);
         }
 
-        player.Heal(player.BaseHp);
-        foreach (BleedBuff bleed in player.Buffs.OfType<BleedBuff>()) bleed.RemoveStacks(5);
+        double previousHp = player.Hp;
+        player.Heal(player.BaseHp * 0.5);
+        foreach (BleedBuff bleed in player.Buffs.OfType<BleedBuff>()) bleed.RemoveStacks(3);
         player.AddSkipTurn(1);
         if (--_usesLeft == 0)
         {
             Count--;
             _usesLeft = UsesPerTablet;
         }
-        Console.WriteLine("万能药让你恢复了全部生命。下一回合需要休息。");
+        Console.WriteLine($"万能药恢复了 {player.Hp - previousHp:F1} 点生命。下回合无法行动。");
     }
 
     public bool ShouldRemove() => Count <= 0;
@@ -48,45 +49,22 @@ public sealed class UniversalMedicine(int count) : Item(ItemIds.UniversalMedicin
 
 public sealed class GoldenMedicine(int count) : Item(ItemIds.GoldenMedicine, "金药", 1, false, count), IUseable, IChangeable
 {
+    public const int Duration = 5;
+    public const int HealPerTurn = 20;
+    public const int MaxHealthGrowthPerTurn = 2;
     public override ItemType? Type => ItemType.GoldenMedicine;
 
     public void Use(Player player, List<Monster> monsters)
     {
         if (Count <= 0) return;
         Count--;
-        player.GoldenMedicineTurns = 10;
-        Console.WriteLine("金药将在接下来的 10 回合恢复生命。");
+        player.GoldenMedicineTurns = Duration;
+        Console.WriteLine($"金药将在接下来的 {Duration} 回合恢复生命。");
     }
 
     public bool ShouldRemove() => Count <= 0;
     public Item Become() => null;
     public void ExplainBattleOnly(Player player) => Console.WriteLine("金药可以在战斗中使用。");
-}
-
-public sealed class DivisionOperator(int count) : Item(ItemIds.DivisionOperator, "除法运算符", 99, true, count), IUseable, IChangeable
-{
-    public override ItemType? Type => ItemType.DivisionOperator;
-
-    public void Use(Player player, List<Monster> monsters)
-    {
-        if (Count <= 0) return;
-        var targets = monsters.Where(monster => monster.IsAlive && monster.Rank != MonsterRank.Boss).ToList();
-        if (targets.Count == 0)
-        {
-            Console.WriteLine("场上没有可以被除法运算符影响的敌人。");
-            return;
-        }
-        Count--;
-        foreach (Monster monster in targets)
-        {
-            monster.Hp /= 2;
-            Console.WriteLine($"{monster.Name} 的生命减半，剩余 {monster.Hp:F1}。");
-        }
-    }
-
-    public bool ShouldRemove() => Count <= 0;
-    public Item Become() => null;
-    public void ExplainBattleOnly(Player player) => Console.WriteLine("除法运算符可以在战斗中使用。");
 }
 
 public sealed class ReverseMedicine(int count) : Item(ItemIds.ReverseMedicine, "反药", 99, true, count), IUseable, IChangeable
@@ -116,13 +94,7 @@ public sealed class GodPotion(int count) : Item(ItemIds.GodPotion, "神药", 99,
     {
         if (Count <= 0) return;
         Count--;
-        player.GrowBaseStr(3);
-        player.GrowBaseAtk(10);
-        player.GrowBaseHp(15);
-        player.Heal(30);
-        player.AddBuff(new Sharpen(1, Buff.Permanent));
-        player.AddBuff(new ExtraTurn(1, Buff.Permanent));
-        Console.WriteLine("神药提升了你的属性，并给予锐化和额外行动。");
+        player.ApplyGodPotion();
     }
 
     public bool ShouldRemove() => Count <= 0;

@@ -80,7 +80,7 @@ namespace LostCompound.Tools.Players
 
         public void ShowAvailableDirections()
         { //检查可以走的方向
-            Console.WriteLine("可行动方向：");
+            Console.WriteLine("可通行方向：");
             if (_map == null) return;
 
             // 判据统一走 CanStep —— 只列**真能走过去**的方向。
@@ -94,7 +94,7 @@ namespace LostCompound.Tools.Players
         {
             if (!Enum.IsDefined(direction))
             {
-                Console.WriteLine("无效方向！");
+                Console.WriteLine("请选择可通行的方向。");
                 return false;
             }
             Room current = _map[PlayerRow][PlayerCol];
@@ -102,13 +102,13 @@ namespace LostCompound.Tools.Players
             // 不判空的话 `current.HasDoor` 会空引用，直接崩在移动里。
             if (current == null)
             {
-                Console.WriteLine("?你是怎么到这里的 快快回去。");
+                Console.WriteLine("这里没有通往其他房间的路。");
                 Console.WriteLine();
                 return false;
             }
             if (!current.HasDoor(direction))
             {
-                Console.WriteLine("这个方向没有门！");
+                Console.WriteLine("这面墙上没有门。");
                 return false;
             }
 
@@ -124,18 +124,18 @@ namespace LostCompound.Tools.Players
             // 边界检查
             if (newRow < 0 || newRow >= _map.Length || newCol < 0 || newCol >= _map[0].Length)
             {
-                Console.WriteLine("撞墙了！");
+                Console.WriteLine("前面是墙，换个方向吧。");
                 return false;
             }
 
             if (_map[newRow][newCol] is BossRoom { IsCleaned: false, EnvKind: EnvType.RadioactiveArea } bossRoom
                 && Hyberty.CanUseWindowEnding && LostCompound.Save.Profile.Current.HasEncounteredWindowHyberty && !Hyberty.HasUsablePickaxe(this))
             {
-                Console.WriteLine("你没有能破窗的镐子。");
+                Console.WriteLine("你没有能用的镐子。");
                 bool canSearch = !Difficulty.IsHard && !bossRoom.PickaxeCacheUsed;
                 int choice = ReadInt(canSearch
-                    ? "0.折返准备  1.继续进门  2.搜查维修箱并在门外组装镐子"
-                    : "0.折返准备  1.继续进门");
+                    ? "0.折返  1.进门  2.搜维修箱，组装镐子"
+                    : "0.折返  1.进门");
                 if (!IsAlive) return false;
                 if (choice == 2 && canSearch)
                 {
@@ -147,7 +147,7 @@ namespace LostCompound.Tools.Players
                         if (missing > 0) AddItem(ItemFactory.Create(material[0], missing));
                     }
                     CraftAndSettle(recipe);
-                    Console.WriteLine("你在门外组装好了镐子。准备好后再进门。");
+                    Console.WriteLine("你组装好了镐子。准备好后，再推开这扇门。");
                     return false;
                 }
                 if (choice != 1) return false;
@@ -166,6 +166,22 @@ namespace LostCompound.Tools.Players
 
             return true;
         }
+        /// <summary>破窗越过房间边界，优先落在相邻空地。结局落点不触发进房事件。</summary>
+        internal void LandOutsideBossRoom()
+        {
+            var neighbors = Enum.GetValues<Direction>()
+                .Select(dir => (Row: PlayerRow + DRows[(int)dir], Col: PlayerCol + DCols[(int)dir]))
+                .Where(cell => cell.Row >= 0 && cell.Row < _map.Length &&
+                    cell.Col >= 0 && cell.Col < _map[cell.Row].Length)
+                .ToArray();
+            if (neighbors.Length == 0) return;
+
+            var landing = neighbors.FirstOrDefault(
+                cell => _map[cell.Row][cell.Col] is null or BlankRoom, neighbors[0]);
+            CurrentRoom.LeaveSetup(this);
+            JoinMap(_map, landing.Row, landing.Col);
+        }
+
         // ========== 加入地图（自动寻找 StartRoom） ==========
         public void JoinMap(Room[][] map)
         {

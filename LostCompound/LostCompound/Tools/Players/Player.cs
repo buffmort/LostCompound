@@ -150,12 +150,12 @@ namespace LostCompound.Tools.Players
         /// 奖励看起来会像没生效（这与 Shield 是同一个「资源不能重算」的道理）。
         /// 目前没有调用者；传负数即为降低上限（当前血量也会跟着降，调用方自己保证别把玩家扣死）。
         /// </summary>
-        public void GrowBaseHp(double amount)
+        public void GrowBaseHp(double amount, bool increaseCurrentHp = true)
         {
             lock (_radiationGate)
             {
                 BaseHp += amount;
-                if (Hp > 0) Hp += amount;
+                if (increaseCurrentHp && Hp > 0) Hp += amount;
             }
         }
 

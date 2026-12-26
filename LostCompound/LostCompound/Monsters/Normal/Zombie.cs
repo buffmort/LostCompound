@@ -44,7 +44,7 @@ namespace LostCompound.Monsters.Normal
 
         public override void Attack(Player p)
         {
-            Console.WriteLine("僵尸咬了你一口!");
+            Console.WriteLine("僵尸咬了你一口！");
             double dmg = Calculator.CalculateAttack(Str, Atk);
             p.TakeDamage(dmg);
 
@@ -61,13 +61,13 @@ namespace LostCompound.Monsters.Normal
         /// <summary>护盾吃光整刀时的播报（文案与重构前逐字一致）。</summary>
         protected override void LogShieldAbsorbed()
         {
-            Console.WriteLine(Name + "的护盾挡下了伤害！（剩余护盾:" + Shield.ToString("F1") + "）");
+            Console.WriteLine(Name + "的护盾挡下了伤害！（剩余护盾：" + Shield.ToString("F1") + "）");
         }
 
         /// <summary>实际扣血时的播报（文案与重构前逐字一致）。</summary>
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到{0:F1}点伤害!", hpLoss);
+            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
 
         /// <summary>

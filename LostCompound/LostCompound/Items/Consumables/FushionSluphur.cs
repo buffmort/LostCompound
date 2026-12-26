@@ -39,11 +39,11 @@ namespace LostCompound.Items.Consumables
         {
             if (Timer > 0)
             {
-                Console.WriteLine("热硫将在" + Timer + "回合后消失!");
+                Console.WriteLine("热硫还剩 " + Timer + " 回合。");
             }
             else
             {
-                Console.WriteLine("热硫已消失!");
+                Console.WriteLine("热硫冷却了，已从背包移除。");
             }
             return Count <= 0 || Timer <= 0;
         }
@@ -57,16 +57,16 @@ namespace LostCompound.Items.Consumables
 
         public void Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("====你使用了热硫!====");
+            Console.WriteLine("你掷出热硫。");
             int choice = p.SelectTarget(m);
             if (choice == -1)
             {
-                Console.WriteLine("你输入了错误的对象代号!");
+                Console.WriteLine("没有这个目标。");
                 return;
             }
             Monster target = m[choice];
             target.AddSkipTurn(1);
-            Console.WriteLine("你给" + target + "造成了眩晕 他跳过了一回合!");
+            Console.WriteLine($"{target}被热硫击晕，下回合无法行动。");
             foreach (Monster monster in m)
             {
                 monster.TakeAoeDamage(10);

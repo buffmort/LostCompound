@@ -18,7 +18,7 @@ namespace LostCompound.Rooms.Types
         public override void OnEnter(Player p)
         {
             // 待定房间，默认什么都不做
-            Console.WriteLine("这是一个空房间");
+            Console.WriteLine("房间里空无一人。");
         }
 
         public override void OnLeave(Player p)

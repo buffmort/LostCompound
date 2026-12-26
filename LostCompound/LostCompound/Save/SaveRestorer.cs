@@ -129,8 +129,9 @@ namespace LostCompound.Save
             }
             player.FloodedCavernSulphurReceived = data.Player.FloodedCavernSulphurReceived;
             player.HasDrunkCoffee = data.Player.HasDrunkCoffee;
+            player.HasUsedGodPotion = data.Player.HasUsedGodPotion;
             player.CoffeeTurnsRemaining = data.Player.CoffeeTurnsRemaining;
-            player.GoldenMedicineTurns = data.Player.GoldenMedicineTurns;
+            player.GoldenMedicineTurns = Math.Clamp(data.Player.GoldenMedicineTurns, 0, Items.Consumables.GoldenMedicine.Duration);
             player.ReverseMedicineActive = data.Player.ReverseMedicineActive;
             player.NuclearImmunityTurns = data.Player.NuclearImmunityTurns;
             player.NuclearAftermathTurns = data.Player.NuclearAftermathTurns;
@@ -192,6 +193,12 @@ namespace LostCompound.Save
                 map[index / cols][index % cols].IsCleaned = true;
             }
 
+            foreach (var (index, lines) in data.RoomLogs ?? [])
+            {
+                if (index >= 0 && index < total && lines != null)
+                    map[index / cols][index % cols].ExplorationLog.AddRange(lines);
+            }
+
             foreach (int index in data.UsedPickaxeCaches ?? [])
             {
                 if (index >= 0 && index < total &&
@@ -231,6 +238,7 @@ namespace LostCompound.Save
             List<Item> result = [];
             foreach (ItemData d in source ?? [])
             {
+                if (d.Id == ItemIds.RetiredDivisionOperator) continue;
                 Item item = ItemFactory.Create(d.Id, d.Count);
                 if (item == null)
                 {

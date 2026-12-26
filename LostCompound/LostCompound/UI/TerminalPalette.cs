@@ -42,14 +42,14 @@ internal static partial class TerminalPalette
             return Paint(colored, Tone.Damage);
         }
 
-        if (Has(text, "护盾", "格挡", "抵挡", "挡下", "减免", "防御增加", "进行了防御")) return Paint(text, Tone.Defense);
-        if (Has(text, "背包已满", "丢弃", "告急", "逼近极限", "枯竭", "无法", "没有这个", "材料不足", "输入无效", "高温房间"))
+        if (Has(text, "护盾", "格挡", "抵挡", "挡下", "减免", "防御增加", "架起防御")) return Paint(text, Tone.Defense);
+        if (Has(text, "背包已满", "丢弃", "告急", "逼近极限", "枯竭", "无法", "没有这个", "材料不足", "输入无效", "请选择", "高温房间"))
             return Paint(text, Tone.Warning);
         if (Has(text, "死亡", "你死了", "处决", "死了。")) return Paint(text, Tone.Damage);
         if (Has(text, "回复", "恢复", "回满", "治疗", "净化", "解锁", "获得了增益")) return Paint(text, Tone.Recovery);
-        if (Has(text, "中了 ", "流血效果", "眩晕", "被跳过回合", "负面状态", "缺氧", "锈蚀", "污染")) return Paint(text, Tone.Debuff);
+        if (Has(text, "中了 ", "开始流血", "击晕", "回合无法行动", "负面状态", "缺氧", "锈蚀", "污染")) return Paint(text, Tone.Debuff);
         if (Has(text, "获得 ", "获得了", "装备 ", "卸下 ", "掉落", "合成成功")) return Paint(text, Tone.Loot);
-        if (text.StartsWith("=====") || text.StartsWith("Hyberty：") || text.StartsWith("Hyberty 的留言") || Has(text, "Boss出现", "通关", "战斗结束"))
+        if (text.StartsWith("=====") || text.StartsWith("Hyberty：") || text.StartsWith("Hyberty 的留言") || Has(text, "首领现身", "通关", "战斗结束"))
             return Paint(text, Tone.Accent);
 
         return text;
@@ -98,7 +98,7 @@ internal static partial class TerminalPalette
 
     private static bool Has(string text, params string[] terms) => terms.Any(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
 
-    [GeneratedRegex(@"[-\d.]+\s*点(?:流血|机制|反弹)?伤害|扣(?:除)?\s*[-\d.]+\s*点(?:血|生命)|损失\s*[-\d.]+\s*点(?:血|生命)|辐射：你受到|生命扣除")]
+    [GeneratedRegex(@"[-\d.]+\s*点(?:流血|碱中毒|机制|反弹)?伤害|扣(?:除)?\s*[-\d.]+\s*点(?:血|生命)|损失\s*[-\d.]+\s*点(?:血|生命)|辐射：你受到|生命扣除")]
     private static partial Regex DamageText();
 
     [GeneratedRegex(@"DEF\s*[-\d.]+\s*减免\s*[-\d.]+|护盾挡下\s*[-\d.]+|护盾(?:吸收|减免)\s*[-\d.]+")]

@@ -9,4 +9,19 @@ namespace LostCompound.Rooms
     {
         Start, Blank, Fight, Empty, Craft, Boss, Treasure
     }
+
+    internal static class RoomTypeExtensions
+    {
+        internal static string DisplayName(this RoomType type) => type switch
+        {
+            RoomType.Start => "起点",
+            RoomType.Blank => "空地",
+            RoomType.Fight => "战斗房",
+            RoomType.Empty => "空房",
+            RoomType.Craft => "合成房",
+            RoomType.Boss => "首领房",
+            RoomType.Treasure => "宝箱房",
+            _ => type.ToString(),
+        };
+    }
 }

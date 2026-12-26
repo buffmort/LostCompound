@@ -35,7 +35,7 @@ namespace LostCompound.Tools.Players
             // 留着作为第二道防线，将来若有别的调用点也不会绕过开关。
             if (!DebugState.Enabled)
             {
-                Console.WriteLine("你不能使用这个命令!");
+                Console.WriteLine("当前无法使用此指令。");
                 return;
             }
             AddDefaultRecipes();
@@ -55,7 +55,7 @@ namespace LostCompound.Tools.Players
             if (_defaultRecipesAdded) return;
             _defaultRecipesAdded = true;
 
-            Console.WriteLine("解锁了配方 0！");
+            Console.WriteLine("已解锁配方 0。");
             foreach (ICraftable recipe in RecipeBook.Build(tier0Only: true))
             {
                 Recipes.Add(recipe);
@@ -71,7 +71,7 @@ namespace LostCompound.Tools.Players
             // 幂等守卫：理由同 AddDefaultRecipes；另外「你解锁了配方1!」重复打印会误导玩家。
             if (Tier1RecipesUnlocked) return;
 
-            Console.WriteLine("你解锁了配方1!");
+            Console.WriteLine("已解锁配方 1。");
 
             // 存档只需要知道「解锁到第几档」，不需要把 Recipes 列表本身写进文件
             // （列表里是 Func<Item>，不可序列化）。读档时按这个标记重新解锁一次。
@@ -91,7 +91,7 @@ namespace LostCompound.Tools.Players
             AddTier1Recipes();
             Tier2RecipesUnlocked = true;
             Recipes.AddRange(RecipeBook.Build(tier0Only: false).Skip(RecipeBook.Tier2Start).Take(RecipeBook.Tier3Start - RecipeBook.Tier2Start));
-            Console.WriteLine("你解锁了配方2！");
+            Console.WriteLine("已解锁配方 2。");
         }
 
         public void AddTier3Recipes()
@@ -100,7 +100,7 @@ namespace LostCompound.Tools.Players
             AddTier2Recipes();
             Tier3RecipesUnlocked = true;
             Recipes.AddRange(RecipeBook.Build(tier0Only: false).Skip(RecipeBook.Tier3Start));
-            Console.WriteLine("你解锁了配方3！");
+            Console.WriteLine("已解锁配方 3。");
         }
 
         /// <summary>
@@ -150,7 +150,7 @@ namespace LostCompound.Tools.Players
                     if (!IsAlive) return crafted;
                     continue;         // 合完回到菜单 —— 可以连续合
                 }
-                Console.WriteLine("选择无效，请输入 1 / 2 / " + MenuBack);
+                Console.WriteLine("输入 1 查看配方，2 合成，或输入 " + MenuBack + " 返回。");
             }
         }
 
@@ -194,7 +194,7 @@ namespace LostCompound.Tools.Players
 
             if (available.Count == 0)
             {
-                Console.WriteLine("材料不够，暂时合成不了道具。");
+                Console.WriteLine("材料不足。打开「合成」查看所需材料。");
                 return false;
             }
 
@@ -251,7 +251,7 @@ namespace LostCompound.Tools.Players
                     ? "  n=下一页  p=上一页  " + MenuBack + "=返回"
                     : "  " + MenuBack + "=返回");
 
-                Console.WriteLine("请选择配方");
+                Console.WriteLine("输入本页配方编号");
                 string line = LostCompound.UI.TerminalPlay.ReadLine();
                 if (line == null)
                 {
@@ -288,7 +288,7 @@ namespace LostCompound.Tools.Players
                     Console.WriteLine("这一页没有这个编号。");
                     continue;
                 }
-                Console.WriteLine("输入无法识别，请输入编号 / n / p。");
+                Console.WriteLine("输入配方编号，或按页面提示翻页、返回。");
             }
         }
 
@@ -345,7 +345,7 @@ namespace LostCompound.Tools.Players
         }
 
         /// <summary>
-        /// 合成一次扣的血（设计文档 §5.7：「困难模式：合成 -1（困难 2）血」，
+        /// 合成一次扣的血（普通难度基础代价为 0、困难为 2，
         /// 最后一层「每合成一次扣血 2（困难 3）」，**与困难模式相叠加**）。
         ///
         /// 三件事要说清楚：
@@ -362,7 +362,9 @@ namespace LostCompound.Tools.Players
                 cost += DifficultyValues.LastLayerCraftCost;
             }
 
-            Console.WriteLine("你割开手掌，滴下 " + cost.ToString("F0") + " 点血作为代价。");
+            if (cost == 0) return;
+
+            Console.WriteLine("合成消耗 " + cost.ToString("F0") + " 点生命。");
             TakeMechanicDamage(cost);
         }
     }

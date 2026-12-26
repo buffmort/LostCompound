@@ -163,7 +163,7 @@ namespace LostCompound.MapEnvironment
         /// 为什么需要这个钩子（而不是「能挖就一直能挖」）：
         ///   放射性区域（§5.6）的矿源是**房间**上的矿脉，一间房只能挖一次 ——
         ///   没有这个回调，镐子就能在同一间房反复刷，3-5 个矿物的上限形同虚设。
-        ///   水淹洞穴的矿是「有硫酸就能采」，不设上限，所以它不覆写（默认什么都不做）。
+        ///   硫酸扣减整层金属余量，不消耗镐子使用的矿脉。
         ///
         /// 默认空实现：不支持矿源管理的环境写不写都不影响。
         /// </summary>
@@ -241,40 +241,19 @@ namespace LostCompound.MapEnvironment
         /// <summary>把本环境的水回满。默认什么也不做（见 <see cref="CanRefillWater"/>）。</summary>
         public virtual void RefillWater() { }
 
-        /// <summary>
-        /// 本环境能否用硫酸开采矿石（设计文档第九章：水淹洞穴开采金属矿）。
-        /// 默认 false，水淹洞穴覆写为 true。
-        ///
-        /// 为什么不直接复用 <see cref="CanMine"/>（镐子的能力位）：
-        /// 两者当前恰好落在同一个环境上，但语义不同 —— 镐子挖的是「全类别随机矿脉」，
-        /// 硫酸腐蚀的是「指定的金属矿脉」；将来完全可能出现「能挖矿但硫酸没用」
-        /// （矿洞里没有可腐蚀的岩缝）或反之的环境。合用一个能力位会把两者绑死。
-        ///
-        /// ⚠️ 现状：硫酸已改为向环境索取具体产物（见 <see cref="MineOreWithAcid"/>），
-        /// 所以本属性**目前没有任何道具在读它**。按 CONVENTIONS 1.2「删除 public API 要先问」
-        /// 保留在基类上，作为「这个环境有没有可腐蚀的矿脉」这一事实的声明
-        /// （将来镐子/空房事件要问「这里有没有矿」时可以复用）。
-        /// 千万别再用它来决定产物是金属 —— 「能不能开采」和「开出什么」是两个问题，
-        /// 只问布尔值会让放射性区域静默产出金属矿。
-        /// </summary>
-        public virtual bool CanMineOre => false;
+        /// <summary>每张地图共享的酸蚀金属余量，独立于镐子采矿。</summary>
+        private const string AcidMetalKey = "acidMetalRemaining";
+        private const int MaxAcidMetal = 10;
+        private int _acidMetalRemaining = Random.Shared.Next(5, MaxAcidMetal + 1);
 
-        /// <summary>
-        /// 本环境「可被硫酸腐蚀出的矿脉」产出。返回 <c>null</c> = 这里没有可腐蚀的矿脉
-        /// （硫酸不消耗，只提示「你不能饮用硫酸。」）。
-        ///
-        /// 为什么不让硫酸问 <see cref="CanMineOre"/> 的布尔值自己 new Metal：
-        /// 布尔值只回答「能不能开采」，不回答「开出什么」。设计文档 5.6 要求放射性区域
-        /// 「开采放射矿」—— 等那个环境覆写 `CanMineOre => true` 时，硫酸会**静默产出金属矿**，
-        /// 不报错、不崩溃，只是产错了东西。所以产物必须由环境自己交出：
-        /// 水淹洞穴给金属，放射性区域将来给放射矿，硫酸只负责「拿到什么就发什么」。
-        ///
-        /// 与 <see cref="GetBattleLoot"/> 同一套做法：环境自己知道「这一层会出什么」，
-        /// 道具只负责搬运。
-        ///
-        /// 数量区间由各环境自己定（水淹洞穴沿用原来的 1-3，即设计文档未给数值前的取值）。
-        /// </summary>
-        public virtual Item MineOreWithAcid() => null;
+        public Item MineOreWithAcid(Player player)
+        {
+            if (!CanMine(player) || _acidMetalRemaining == 0) return null;
+
+            int amount = Math.Min(_acidMetalRemaining, Random.Shared.Next(2, 4));
+            _acidMetalRemaining -= amount;
+            return new Items.Materials.Metal(amount);
+        }
 
         /// <summary>
         /// 这一层**有没有高温房间**（设计文档 §5.1：熔岩瀑布的特殊房间）。
@@ -337,7 +316,7 @@ namespace LostCompound.MapEnvironment
 
         /// <summary>
         /// 存档：导出**本环境自己持有的**状态（水量、水位……）。
-        /// 默认返回空字典 —— 没有状态的环境（将来的静态场景）不用写任何东西。
+        /// 可采矿环境还需保存全层共享的酸蚀金属余量。
         ///
         /// 为什么用「字符串键 + int 值」而不是给每个环境定一个 DTO 类：
         ///   环境状态都是计数器（水量 / 水位 / 堵住几回合），DTO 类会变成
@@ -347,13 +326,17 @@ namespace LostCompound.MapEnvironment
         /// ⚠️ 键名一旦发布就不能改：改了等于把旧存档里的这一项丢掉（<see cref="LoadState"/>
         /// 遇到缺键是**保持默认值**，不会崩，但玩家会看到水量莫名其妙回满）。
         /// </summary>
-        public virtual Dictionary<string, int> SaveState() => [];
+        public virtual Dictionary<string, int> SaveState() => new() { [AcidMetalKey] = _acidMetalRemaining };
 
         /// <summary>
-        /// 读档：灌回状态。默认什么也不做。
+        /// 读档：灌回状态。
         /// 约定与 <see cref="Items.Capabilities.IItemState.LoadState"/> 一致：
         /// **缺键时保持当前值（构造时的默认值），不要当成 0。**
         /// </summary>
-        public virtual void LoadState(IReadOnlyDictionary<string, int> state) { }
+        public virtual void LoadState(IReadOnlyDictionary<string, int> state)
+        {
+            if (state.TryGetValue(AcidMetalKey, out int remaining))
+                _acidMetalRemaining = Math.Clamp(remaining, 0, MaxAcidMetal);
+        }
     }
 }

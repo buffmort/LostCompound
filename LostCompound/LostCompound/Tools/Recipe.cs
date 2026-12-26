@@ -59,7 +59,7 @@ namespace LostCompound.Tools
         {
             if (!CanCraft(player))
             {
-                Console.WriteLine("材料不足 无法合成" + Name + "!");
+                Console.WriteLine("材料不足，无法合成" + Name + "。");
                 return;
             }
             foreach (int[] mat in _materials)

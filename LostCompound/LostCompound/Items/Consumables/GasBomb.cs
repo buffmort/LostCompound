@@ -22,7 +22,7 @@ namespace LostCompound.Items.Consumables
 
         public void Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("====你丢出了毒气弹!====");
+            Console.WriteLine("毒气弹炸开了。");
 
             foreach (Monster monster in m)
             {

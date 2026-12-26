@@ -33,7 +33,7 @@ namespace LostCompound.Buffs.Types
         /// <summary>本跳扣血量。</summary>
         public int TickDamage => DamagePerStack * Stacks;
 
-        public override string Describe() => "每回合" + TickDamage + "伤 " + RemainingTurnsText;
+        public override string Describe() => "每回合" + TickDamage + " 点伤害 · " + RemainingTurnsText;
 
         public override void OnTurnTick(Player owner)
         {

@@ -89,6 +89,16 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private bool _saveAfterEnter;
 
+        internal bool IsDebugExploration { get; private set; }
+
+        internal void StartDebugFloor(Room[][] map, IsaacMazeGenerator tmg)
+        {
+            IsDebugExploration = true;
+            JoinMap(map);
+            RecomputeStats();
+            RunMainLoop(map, tmg, pendingEnter: true, unlockRecipes: true);
+        }
+
         /// <summary>
         /// 玩家的「行动」部分：展示战场与可选项、读取输入并执行。
         /// 回合开始的簿记放在 OnTurnStart，跳过检查由战斗循环统一做 ——
@@ -98,7 +108,7 @@ namespace LostCompound.Tools.Players
         {
             if (!IsAlive)
             {
-                Console.WriteLine("你死了！");
+                Console.WriteLine("你死了。");
                 IsDead = true;
                 return;
             }
@@ -144,6 +154,8 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine("8. 快捷合成");
                 if (monsters.Any(m => m is LostCompound.Monsters.Normal.LavaSlime && m.IsAlive))
                     Console.WriteLine("岩浆怪怕水，水瓶可削减其当前生命。");
+                if (monsters.Any(m => m is SandBurial { IsAlive: true, IsDevourTurn: true }))
+                    Console.WriteLine("沙葬者会吞掉全部沙子，恢复生命并获得护盾。没有沙子时，你会受伤并跳过下回合。");
 
                 // 第 6 项只在「这里能采东西」时出现（目前只有沙漠，DESIGN §5.3 采沙）。
                 // 问的是环境能力位，不是 `env is Desert` —— 将来再有能采的环境不用改这里。
@@ -154,18 +166,18 @@ namespace LostCompound.Tools.Players
                 }
                 if (DebugState.Enabled)
                 {
-                    Console.WriteLine("debug模式操作:");
+                    Console.WriteLine("调试指令：");
                     Console.WriteLine("127, 超雄模式");
-                    Console.WriteLine("128, 获得全部合成");
+                    Console.WriteLine("128, 解锁全部配方");
                     // 129 是新增的：战斗中当场拿道具（主菜单的「4. 获取道具」发到常驻调试玩家身上，
                     // 战斗中由这里拿到正在战斗的这个玩家身上）。编号避开 127/128/255。
                     Console.WriteLine("129, 获取道具");
                     // 130 同理：战斗中当场挂 buff（ID → 效果量 → 剩余回合），逻辑见 DebugMenu.AddBuffTo。
-                    Console.WriteLine("130, 添加buff");
+                    Console.WriteLine("130, 添加状态");
                     // 131（TP）**不在这里列**：它只有地图循环里那个分支，战斗中按了没反应。
                     // 列出来等于骗玩家「这里能用」（地图上的提示见 RunMainLoop 里的那段）。
                     // 132 是行为计数（1 = 一回合一次，2 = 城市双动）；只有战斗里改才有意义，所以只列在这里。
-                    Console.WriteLine("132, 行为计数");
+                    Console.WriteLine("132, 每回合行动次数");
             // 133/134 只列在这里：换层与难度都是「下一次开局/建图」才真正生效的，
             // 地图循环里按了只会立刻被下一屏冲掉，等于没反应 —— 那是在骗玩家。
             Console.WriteLine("133, 改层数   134, 切难度");
@@ -192,7 +204,7 @@ namespace LostCompound.Tools.Players
                         // 最高伤害是龙的 10 点、双子技能的 5 点 —— 5 点盾大致等于「挡掉半刀」，
                         // 一回合换半刀比旧机制「一回合换一整刀」弱得多，符合「旧机制太超模」的裁定。
                         AddShield(5);
-                        Console.WriteLine("你进行了防御!");
+                        Console.WriteLine("你架起防御。");
                         turnConsumed = true;
                         break;
                     case 3:
@@ -275,18 +287,18 @@ namespace LostCompound.Tools.Players
                         // 行为计数（1 = 一回合一次行动，2 = 城市双动）。
                         // 做成指令而不是只留一个属性：没有入口的机制没法验，
                         // 「计数 2 时额外回合还能不能叠加」这种问题只能靠实机打一遍。
-                        Console.WriteLine("行为计数改为几次？(1-3)");
+                        Console.WriteLine("每回合行动几次？（1–3）");
                         int actions = ReadInt("输入次数(回车取消)");
                         if (actions >= 1 && actions <= 3)
                         {
                             ActionCount = actions;
                             // 注意是**下一回合**起：本回合的次数已在「玩家行动」那一步开始时读走了，
                             // 这里改的是下一次进来时读到的值。
-                            Console.WriteLine("行为计数 = " + ActionCount + "（下一回合起生效）");
+                            Console.WriteLine("每回合行动次数 = " + ActionCount + "（下一回合起生效）");
                         }
                         else
                         {
-                            Console.WriteLine("已取消，行为计数仍是 " + ActionCount + "。");
+                            Console.WriteLine("已取消，每回合行动次数仍是 " + ActionCount + "。");
                         }
                         break;
                     case 133 when DebugState.Enabled:
@@ -321,7 +333,7 @@ namespace LostCompound.Tools.Players
                         if (wantDiff == 1 || wantDiff == 2)
                         {
                             Difficulty.SetForDebug(wantDiff == 2 ? GameDifficulty.Hard : GameDifficulty.Normal);
-                            Console.WriteLine("难度 = " + Difficulty.NameOf(Difficulty.Current) + "（重开一局才看得完整）。");
+                            Console.WriteLine("难度：" + Difficulty.NameOf(Difficulty.Current) + "（新游戏将应用全部难度规则）。");
                         }
                         else if (wantDiff != -1)
                         {
@@ -332,11 +344,11 @@ namespace LostCompound.Tools.Players
                         // 255 只负责开开关（并打印提示）—— 现在它真的有意义了：
                         // 127/128/129/130 与主菜单的调试项都读同一个 DebugState。
                         DebugState.Enable();
-                        Console.WriteLine("你已进入debug模式!");
+                        Console.WriteLine("已开启调试模式。");
                         break;
                     default:
                         // 乱输仍然当作"放弃这次行动"（保持改造前的行为，不因为面板可取消而变成无限重问）
-                        Console.WriteLine("输入无效，跳过这次行动。");
+                        Console.WriteLine("输入无效，本次行动已跳过。");
                         turnConsumed = true;
                         break;
                 }
@@ -378,7 +390,7 @@ namespace LostCompound.Tools.Players
                 {
                     return value;
                 }
-                Console.WriteLine("输入无效，请输入数字。");
+                Console.WriteLine("请输入数字。");
             }
         }
 
@@ -469,7 +481,8 @@ namespace LostCompound.Tools.Players
             CurrentEnvironment?.OnScreenRefresh(this);
 
             // 第一行现拼：房间类型 + 玩家名（名字会被镜子改成「左旋-张三」，不能缓存整行）
-            string s = "当前房间:" + _lastRoomType + "  " + RunDisplayName;
+            string location = EscapedThroughWindow ? "窗外" : _lastRoomType.DisplayName();
+            string s = "当前房间:" + location + "  " + RunDisplayName;
             if (_inBattle)
             {
                 // 血量用**条形图 + 数字**：数字精确，条子让人一眼看出「还剩多少」。
@@ -602,11 +615,11 @@ namespace LostCompound.Tools.Players
                 // （上限与夹取见 ConsoleScreen.SetEnemyRows）。
                 _screen?.SetEnemyRows(0);
                 _screen?.DrawEnemies("");         // 空串 = 敌人框只剩 1 行空白
-                _screen?.DrawBuffs("");           // 同理清空 Buff 框（Tools.ClearBuffs 也会清掉 Buffs 列表）
             }
             // 进/出战斗都要重算派生值：水量的修正、buff 的修正都得反映进来
             RecomputeStats();
             RefreshStatus();
+            RefreshBuffBox();
         }
 
         /// <summary>
@@ -615,11 +628,20 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private void DrawScreen(ConsoleScreen screen, Room[][] map, IsaacMazeGenerator tmg)
         {
+            DiscoveryJournal.DiscoverPlayerState(this);
             // 把玩家坐标一起交过去：131 传送可以把人送到**没有房间**的格子上，
             // 那种格子不画星号的话地图上就找不到自己了（见 IsaacMazeGenerator.ToDisplayString(int,int)）。
             _displayMapGenerator = tmg;
             _displayMapRevealed = HasMapRevealSource;
-            screen.DrawMap(tmg.ToDisplayString(PlayerRow, PlayerCol, _displayMapRevealed));
+            DrawPlayerMap(screen, tmg);
+            if (PlaytestRecorder.Enabled)
+                PlaytestRecorder.Record("PLAYER", new
+                {
+                    layer = GameProgress.Layer, row = PlayerRow, col = PlayerCol,
+                    hp = Hp, maxHp = BaseHp,
+                    inventory = Inventory.Select(i => new { i.Id, i.Count, i.Contaminated }).ToArray(),
+                    accessories = Accessories.Select(i => new { i.Id, i.Count, i.Contaminated }).ToArray()
+                });
 
             // 辐射热力图（radmap.log）：给独立窗口的脚本读。
             // 放在这里而不是每帧：地图内容只在换房/换层时变，Refresh 内部还会比对内容、没变不写盘。
@@ -634,6 +656,7 @@ namespace LostCompound.Tools.Players
             CurrentEnvironment?.OnScreenRefresh(this);
 
             RefreshStatus();
+            RefreshBuffBox();
         }
 
         private IsaacMazeGenerator _displayMapGenerator;
@@ -646,7 +669,15 @@ namespace LostCompound.Tools.Players
             bool reveal = HasMapRevealSource;
             if (reveal == _displayMapRevealed) return;
             _displayMapRevealed = reveal;
-            _screen.DrawMap(_displayMapGenerator.ToDisplayString(PlayerRow, PlayerCol, reveal));
+            DrawPlayerMap(_screen, _displayMapGenerator);
+        }
+
+        private void DrawPlayerMap(ConsoleScreen screen, IsaacMazeGenerator generator)
+        {
+            string full = generator.ToDisplayString(PlayerRow, PlayerCol, _displayMapRevealed);
+            string compact = TerminalPlay.Enabled ? null :
+                generator.ToDisplayString(PlayerRow, PlayerCol, _displayMapRevealed, compact: true);
+            screen.DrawMap(full, compact);
         }
 
         /// <summary>
@@ -658,7 +689,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private static ConsoleScreen CreateScreenFor(IsaacMazeGenerator tmg)
         {
-            string[] mapLines = tmg.ToDisplayString().Replace("\r", "").Split('\n');
+            string[] mapLines = tmg.ToDisplayString().TrimEnd('\r', '\n').Split('\n');
             int mapColumns = mapLines.Max(line => line.Length);
             return new ConsoleScreen(mapLines.Length, mapColumns);
         }
@@ -762,7 +793,7 @@ namespace LostCompound.Tools.Players
             int layer = GameProgress.Layer;
             if (LastHybertyConversationLayer == 0 && firstRoomVisit)
             {
-                HybertyDialogue.Write(HybertyDialogue.Introduction);
+                WriteRoomDialogue(HybertyDialogue.Introduction);
                 LastHybertyConversationLayer = layer;
                 return;
             }
@@ -770,7 +801,7 @@ namespace LostCompound.Tools.Players
             if (layer == GameProgress.LastLayer && CurrentRoom is StartRoom
                 && LastHybertyConversationLayer < layer)
             {
-                HybertyDialogue.Write(HybertyDialogue.FinalLayer);
+                WriteRoomDialogue(HybertyDialogue.FinalLayer);
                 LastHybertyConversationLayer = layer;
                 return;
             }
@@ -785,7 +816,40 @@ namespace LostCompound.Tools.Players
 
             var selected = candidates[Random.Shared.Next(candidates.Length)];
             SeenHybertyConversations.Add(selected.Id);
-            HybertyDialogue.Write(selected.Lines);
+            WriteRoomDialogue(selected.Lines);
+        }
+
+        internal void WriteRoomDialogue(string[] lines)
+        {
+            CurrentRoom?.ExplorationLog.AddRange(lines);
+            HybertyDialogue.Write(lines);
+        }
+
+        private void ShowRoomRecord(ConsoleScreen screen)
+        {
+            string[] lines = screen.WrapLogLines(CurrentRoom?.ExplorationLog ?? []).ToArray();
+            SetLogTitle("房间记录");
+            int page = 0;
+            int pageSize = Math.Max(1, screen.LogRows - 2);
+            int pageCount = Math.Max(1, (lines.Length + pageSize - 1) / pageSize);
+            while (true)
+            {
+                ClearLog();
+                if (lines.Length == 0) Console.WriteLine("这间房还没有记录。");
+                foreach (string line in lines.Skip(page * pageSize).Take(pageSize))
+                    Console.WriteLine(line);
+                Console.WriteLine($"{page + 1}/{pageCount}  1.下一页  2.上一页  0.返回");
+                string input = TerminalPlay.ReadLine();
+                if (input == null)
+                {
+                    _inputClosed = true;
+                    break;
+                }
+                if (input.Trim() == "0") break;
+                if (input.Trim() == "1") page = Math.Min(page + 1, pageCount - 1);
+                if (input.Trim() == "2") page = Math.Max(0, page - 1);
+            }
+            ClearLog();
         }
 
         private void RunMainLoop(Room[][] map, IsaacMazeGenerator tmg, bool pendingEnter, bool unlockRecipes)
@@ -801,7 +865,8 @@ namespace LostCompound.Tools.Players
             screen.StartLiveRefresh(RepaintLiveRegions);
 
             // 登记「当前对局」，让退出钩子（关窗口 / Ctrl+C）能拿到玩家、地图和生成器
-            SaveSession.Begin(this, map, tmg);
+            if (!IsDebugExploration) SaveSession.Begin(this, map, tmg);
+            PlaytestRecorder.Record("RUN_START", new { seed = GameProgress.RunSeed, difficulty = Difficulty.Current.ToString(), layer = GameProgress.Layer, lastLayer = GameProgress.LastLayer, environment = tmg.LayerEnvironment?.Type.ToString(), resumed = !unlockRecipes, debug = IsDebugExploration });
             // ⚠️ 开场白「游戏开始！输入方向探索地图。」与「方向：0上 1下 2左 3右，4 退出。」
             //   已删（Hyberty 2026-11-21 的日志清理）。理由：日志现在**每一屏开头都会清空**，
             //   这两行打印在循环之前，第一次清屏就没了 —— 等于白写，还让「4 退出」
@@ -831,6 +896,8 @@ namespace LostCompound.Tools.Players
                     // 标题说明当前界面；**高温这类整屏不变的机制也拼在这里**（Hyberty 2026-11-21）——
                     // 它不会随清屏消失，玩家随时能看见"这房间不一样"。
                     SetLogTitle(map[PlayerRow][PlayerCol]?.IsHot == true ? "探索【高温】" : "探索");
+                    if (!pendingEnter && CurrentRoom is { } retainedRoom)
+                        screen.RestoreExplorationLog(retainedRoom.ExplorationLog, keepRecentResult: true);
 
                     if (justMoved)
                     {
@@ -851,7 +918,7 @@ namespace LostCompound.Tools.Players
                                 mine.EntryOfferResolved = true;
                             }
                             else if (choice == 1)
-                                Console.WriteLine("背包满了。腾个位置再来换吧。");
+                                Console.WriteLine("背包已满，腾出一格再来换吧。");
                             else
                                 mine.EntryOfferResolved = true;
                         }
@@ -859,13 +926,31 @@ namespace LostCompound.Tools.Players
                     if (pendingEnter)
                     {
                         pendingEnter = false;
+                        bool hasRoomRecord = CurrentRoom?.ExplorationLog.Count > 0;
+                        if (PlaytestRecorder.Enabled)
+                            PlaytestRecorder.Record("ROOM_ENTER", new { layer = GameProgress.Layer, row = PlayerRow, col = PlayerCol, room = CurrentRoom?.Type.ToString(), cleaned = CurrentRoom?.IsCleaned });
                         bool firstRoomVisit = CurrentRoom is { IsCleaned: false } and (EmptyRoom or FightRoom or TreasureRoom);
                         if (CurrentRoom is { IsHot: true, IsCleaned: false })
                             Console.WriteLine("【高温房间】空气滚烫，水量消耗加快。");
                         // 经 131 传送到空地时这里没有房间，没有事件可触发（星号仍在地图上）。
                         map[PlayerRow][PlayerCol]?.OnEnter(this);
+                        if (EscapedThroughWindow)
+                        {
+                            SetLogTitle("窗外");
+                            DrawScreen(screen, map, tmg);
+                            if (!TerminalPlay.Enabled) BattleDelay.Tick(1200);
+                            break;
+                        }
+                        if (!hasRoomRecord && CurrentRoom is { } enteredRoom)
+                        {
+                            string[] recentLog = screen.CaptureLog()
+                                .Where(line => !enteredRoom.ExplorationLog.Contains(line)).ToArray();
+                            enteredRoom.ExplorationLog.AddRange(recentLog);
+                        }
                         OfferFloodedCavernSulphur();
                         ShowHybertyExplorationConversation(firstRoomVisit);
+                        if (hasRoomRecord && CurrentRoom is { } revisitedRoom)
+                            screen.RestoreExplorationLog(revisitedRoom.ExplorationLog, keepRecentResult: false);
 
                         // 换层后的那一次存档：等起点房的 OnEnter（开局三选一）走完再存，
                         // 否则会存下「本层开局道具还没发」的状态（见 _saveAfterEnter 的注释）。
@@ -886,7 +971,7 @@ namespace LostCompound.Tools.Players
                         if (Difficulty.Current == GameDifficulty.Fatal && !Difficulty.FatalSecondStage)
                         {
                             GameCleared = false;
-                            HybertyDialogue.Write(HybertyDialogue.FatalTransition);
+                            WriteRoomDialogue(HybertyDialogue.FatalTransition);
                             string answer = TerminalPlay.ReadLine();
                             while (answer != null && answer.Trim() != "-1") answer = TerminalPlay.ReadLine();
                             Difficulty.EnterFatalSecondStage();
@@ -917,7 +1002,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     ShowAvailableDirections();
-                    Console.WriteLine("8. 快捷合成");
+                    Console.WriteLine("8. 快捷合成  10. 房间记录");
 
                     // 地图上也能用的三项（原先只有战斗菜单里才有 —— 玩家反馈「发现只有战斗才能
                     // 装配道具 / 合成」，这是真的：OpenItems / CraftMenu / OpenAccessoryMenu
@@ -934,8 +1019,8 @@ namespace LostCompound.Tools.Players
                     Console.WriteLine("4.退出  5.使用道具  6.合成  7.饰品栏");
                     if (DebugState.Enabled)
                     {
-                        Console.WriteLine("debug 指令:");
-                        Console.WriteLine("  127 超雄模式   128 全配方   129 拿道具   130 挂buff   131 传送   134 切难度");
+                        Console.WriteLine("调试指令：");
+                        Console.WriteLine("  127 超雄模式   128 全配方   129 拿道具   130 添加状态   131 传送   134 切难度");
                     }
 
                     // 方向提示**不再塞进输入框**（输入框只画 ">"，避免提示与回显叠加导致错位）。
@@ -965,7 +1050,7 @@ namespace LostCompound.Tools.Players
                         ClearLog();
                         if (!int.TryParse(line, out int direction))
                         {
-                            Console.WriteLine("输入无效，请输入数字。");
+                            Console.WriteLine("请输入方向或操作编号。");
                             continue;
                         }
                         if (direction == -1 && canAdvance)
@@ -981,7 +1066,7 @@ namespace LostCompound.Tools.Players
                             // 为什么这里能存：方向菜单只在「房间事件全部结算完」之后才出现，
                             // 所以此刻既没有进行中的战斗、也没有半截的房间事件 ——
                             // 战斗中途的状态（敌人列表、本回合盾、回合数）没有任何恢复入口。
-                            SaveCurrentProgress(map, tmg);
+                            if (!IsDebugExploration) SaveCurrentProgress(map, tmg);
                             Console.WriteLine("游戏结束，感谢游玩！");
                             break;
                         }
@@ -1017,6 +1102,12 @@ namespace LostCompound.Tools.Players
                             CraftOne();
                             continue;
                         }
+                        if (direction == 10)
+                        {
+                            ShowRoomRecord(screen);
+                            if (_inputClosed) break;
+                            continue;
+                        }
                         // 地图上也能用调试指令（Hyberty要求）：255 开调试、129 拿道具、130 挂 buff、127 超雄、128 全配方。
                         // 与战斗里的 case 用同一套 DebugState 守卫。
                         if (direction == 255)
@@ -1027,11 +1118,11 @@ namespace LostCompound.Tools.Players
                             if (!DebugState.Enabled)
                             {
                                 DebugState.Enable();
-                                Console.WriteLine("已进入 debug 模式！");
+                                Console.WriteLine("已开启调试模式。");
                             }
                             else
                             {
-                                Console.WriteLine("debug 模式已经开着了。");
+                                Console.WriteLine("调试模式已开启。");
                             }
                             DrawScreen(screen, map, tmg);   // 立刻重画：全图可见要马上生效
                             continue;
@@ -1087,6 +1178,12 @@ namespace LostCompound.Tools.Players
             // ⚠️ **先判死亡，再判通关**。反过来的话，第 10 层 Boss 战里双方同归于尽时
             //    GameCleared 和 !IsAlive 会同时成立，于是记成「通关」而不是「死亡」——
             //    玩家明明死了却拿了一次通关解锁。死亡的判定优先级应该更高。
+            PlaytestRecorder.Record("RUN_END", new { result = !IsAlive ? "death" : GameCleared ? "clear" : "saved_or_exited", layer = GameProgress.Layer, hp = Hp, escaped = EscapedThroughWindow });
+            if (IsDebugExploration)
+            {
+                Console.WriteLine(!IsAlive ? "调试楼层挑战失败。" : GameCleared ? "调试楼层挑战完成。" : "已退出调试楼层。");
+                return;
+            }
             if (!IsAlive)
             {
                 SaveFile.Delete();
@@ -1109,12 +1206,14 @@ namespace LostCompound.Tools.Players
                 Profile.Current.PendingHybertyDrops += HybertyRewardCount;
                 if (Difficulty.Current == GameDifficulty.Fatal) Profile.Current.PendingNullItems++;
                 Profile.Save();
-                HybertyDialogue.Write(Difficulty.Current switch
+                string[] ending = Difficulty.Current switch
                 {
                     GameDifficulty.Fatal => HybertyDialogue.FatalEnding,
                     GameDifficulty.Hard => HybertyDialogue.HardEnding,
                     _ => EscapedThroughWindow ? HybertyDialogue.EscapeEnding : HybertyDialogue.NormalEnding,
-                });
+                };
+                PlaytestRecorder.Record("ENDING", ending);
+                HybertyDialogue.Write(ending);
                 Console.WriteLine("你通关了！这是第 " + Profile.Clears + " 次通关。");
                 Console.WriteLine("按回车返回主菜单。");
                 TerminalPlay.ReadLine();
@@ -1235,7 +1334,8 @@ namespace LostCompound.Tools.Players
 
             // 存档会话里存的是「当前这一局的玩家 + 地图 + 生成器」，换图后必须重新登记，
             // 否则关窗口时钩子会拿着上一层的图去存档。
-            SaveSession.Begin(this, map, tmg);
+            if (!IsDebugExploration) SaveSession.Begin(this, map, tmg);
+            PlaytestRecorder.Record("LAYER_START", new { layer = GameProgress.Layer, lastLayer = GameProgress.LastLayer, environment = envName });
 
             Console.WriteLine();
             Console.WriteLine("===== 第 " + GameProgress.Layer + " 层 · " + envName + " =====");
@@ -1262,7 +1362,7 @@ namespace LostCompound.Tools.Players
             // 此刻存档、随后进程被杀，读档会读到一个「开局三选一还没发」的状态，
             // 而读档路径的 pendingEnter 是 false，不会补发，玩家就少了一轮开局道具。
             // 所以只举一个「走完起点房就存」的牌子，由 RunMainLoop 在 OnEnter 之后执行。
-            _saveAfterEnter = true;
+            _saveAfterEnter = !IsDebugExploration;
         }
 
         /// <summary>
@@ -1305,7 +1405,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private void SaveCurrentProgress(Room[][] map, IsaacMazeGenerator tmg)
         {
-            if (!IsAlive || map == null)
+            if (IsDebugExploration || !IsAlive || map == null)
             {
                 return;
             }

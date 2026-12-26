@@ -58,7 +58,7 @@ namespace LostCompound.Items.Materials
                 return;
             }
 
-            Console.WriteLine("====你使用了硫磺!====");
+            Console.WriteLine("你使用了硫磺。");
             Buff target = candidates[Random.Shared.Next(candidates.Count)];
             target.AddTurns(-TurnsReducedPerUse);
 
@@ -92,7 +92,7 @@ namespace LostCompound.Items.Materials
 
             Change -= 1;
             Console.WriteLine(Change > 0
-                ? "硫磺:" + Change + "回合之后会被烤成热硫..."
+                ? "硫磺还要 " + Change + " 个高温回合才会变成热硫。"
                 : "硫磺被高温烤成了热硫！");
         }
 
