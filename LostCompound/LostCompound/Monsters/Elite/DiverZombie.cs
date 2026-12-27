@@ -11,7 +11,7 @@ namespace LostCompound.Monsters.Elite
     /// <summary>
     /// 洞潜僵尸（DESIGN §6「地图 2 水淹洞穴」，**精英**）。
     ///
-    /// 数值（文档 + Hyberty补全）：**100 血**、atk 10、str 5、def 2。
+    /// 数值（文档 + Hyberty补全）：**75 血**、打 10、def 2。
     /// 机制（文档原文）：「每回合 10% 自动死亡；50%（困难 70%）上 4 种 debuff 之一」。
     ///
     /// 每回合只做一件事，按顺序判定：
@@ -46,9 +46,8 @@ namespace LostCompound.Monsters.Elite
         {
             Type = MonsterType.DiverZombie;
             Name = "洞潜僵尸";
-            Hp = 100;
-            Atk = 10;
-            Str = 5;
+            Hp = 75;
+            Damage = 10;
             Def = 2;
             Shield = 0;
             SkipTurn = 0;
@@ -59,8 +58,7 @@ namespace LostCompound.Monsters.Elite
         public override void Attack(Player p)
         {
             Console.WriteLine("洞潜僵尸拽住了你！");
-            double dmg = Calculator.CalculateAttack(Str, Atk);
-            p.TakeDamage(dmg);
+            p.TakeDamage(Damage);
         }
 
         public override void TakeDamage(double dmg)
@@ -94,7 +92,7 @@ namespace LostCompound.Monsters.Elite
             {
                 0 => "0",
                 1 => "???",
-                _ => "打 " + Atk.ToString("F0"),
+                _ => "打 " + Damage.ToString("F0"),
             };
         }
 

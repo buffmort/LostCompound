@@ -80,8 +80,7 @@ namespace LostCompound.Monsters.Normal
             Type = MonsterType.LavaSlime;
             Name = "岩浆怪";
             Hp = 30;      // 生命值（设计文档六：30；此前误写为 15、后又被误改成 80，现按文档改回 30）
-            Atk = 5;      // 攻击力
-            Str = 1;      // 力量（影响伤害）
+            Damage = 5;      // 攻击力
             Def = 5;       // 防御（用于玩家攻击岩浆怪时的减伤）
             Shield = 0;    // 护盾值（原 Block = 0 的次数制已删除；这里显式写 0 只是保留原行意图）
             SkipTurn = 0;  // 跳过回合数
@@ -95,7 +94,7 @@ namespace LostCompound.Monsters.Normal
 
         public override void Attack(Player p)
         {
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
 
             // 50% 概率附加 1 回合流血，每回合 2 点伤害。
             if (Random.Shared.NextDouble() < 0.5)
@@ -145,9 +144,9 @@ namespace LostCompound.Monsters.Normal
          */
         /// <summary>
         /// 意图：50% 概率附加灼烧（2 回合 × 3 点流血），所以要标 debuff。
-        /// 伤害用 Atk 原值（不走 Calculator 公式 —— Attack 里就是 p.TakeDamage(Atk)）。
+        /// 攻击和意图共用同一个伤害值。
         /// </summary>
-        public override string IntentText() => "打 " + Atk.ToString("F0") + " + 流血";
+        public override string IntentText() => "打 " + Damage.ToString("F0") + " + 流血";
         public override void OnMonsterTurn(Player p)
         {
             // 回合头与跳过检查都集中在 Tools.RunBattle：

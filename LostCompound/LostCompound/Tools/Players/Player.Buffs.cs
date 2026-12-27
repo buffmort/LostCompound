@@ -328,9 +328,7 @@ namespace LostCompound.Tools.Players
             }
             SkippedThisTurn = TryConsumeSkipTurn();
 
-            // 护盾是「本回合」的资源，不跨回合累积 —— 回合一开始先清空，
-            // 再由装备被动（盾牌 +5）和本回合的「防御」动作重新攒。
-            // 放在 RefreshStatus 之前，状态栏显示的才是重置后的值，而不是上回合残留。
+            // 仅保留上一回合防御剩余的护盾，再刷新装备护盾。
             ResetShieldForTurn();
 
             // 环境状态（水量、水位）每回合都在变，所以每回合都要重算派生值，

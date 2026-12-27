@@ -9,7 +9,7 @@ namespace LostCompound.Monsters.Normal
     /// <summary>
     /// **秒针虫**（Hyberty 2026-11-22 设计，放射性区域专属）。
     ///
-    /// 数值：`hp 75` / `atk 0` / `def 0`，档位 **普通**。
+    /// 生命 75，防御 0，只加速辐射。
     ///
     /// 技能（唯一）：**不攻击**。只要它还活着，环境辐射的计时速度 **×2**
     ///   （10 秒/格 的毒区变成 5 秒/格 —— 走的是「间隔减半」，不是「伤害翻倍」，
@@ -33,9 +33,7 @@ namespace LostCompound.Monsters.Normal
         /// <summary>血量（Hyberty：75）。</summary>
         public const double BaseHp = 75;
 
-        public const double BaseAtk = 0;
         public const double BaseDef = 0;
-        public const double BaseStr = 0;
 
         /// <summary>它在场时把辐射间隔**除以**这个数（Hyberty：2 → 间隔减半）。</summary>
         public const int RadiationSpeedMultiplier = 2;
@@ -45,8 +43,6 @@ namespace LostCompound.Monsters.Normal
             Type = MonsterType.SecondHandWorm;
             Name = "秒针虫";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = BaseStr;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;

@@ -12,26 +12,7 @@ using LostCompound.MapEnvironment.Environments;   // FloodedCavern：潮涌要�
 
 namespace LostCompound.Monsters.Boss
 {
-    /// <summary>
-    /// 涨潮者 —— 水淹洞穴专属 Boss（设计书 m04290 / m04320）。
-    ///
-    /// 核心博弈：<b>它在涨潮，你在堵水</b>。
-    ///   堵水 → 断它粮（潮涌变成普通攻击，不再回血），且水位冻结；
-    ///   但堵水那 3 回合你没法攻击（热硫占掉出手）。
-    ///   所以「堵水」是拿 3 回合输出换一张安全牌。
-    ///
-    /// 与沙葬者的对称：
-    ///   沙葬者逼你「当场把沙变战斗力」；
-    ///   涨潮者逼你「当场把水堵住」，等的是热硫而不是压缩沙瓶。
-    ///   两者都是「不处理手头的库存就必死」，但处理方式一个花材料、一个花回合。
-    ///
-    /// ⚠️ 三条实现边界（见 CONVENTIONS / 设计书）：
-    ///   ① 水位**不由怪物写**：它只调 <see cref="FloodedCavern.ForceSurge"/> 声明
-    ///      「本回合我要涨 4」（<see cref="SurgeWater"/>），夹上限、播报都留在环境里，涨水规则只有一处；
-    ///   ② 间隔数的是「它自己真出手的次数」——被跳过的回合不算，与沙葬者一致；
-    ///   ③ 它**不认识** <see cref="FloodedCavern"/> 这个类型，只问基类的
-    ///      <see cref="Environment.IsWaterSourceBlocked"/> 能力位。
-    /// </summary>
+    /// <summary>每两次实际行动发动潮涌。出水口被堵时改为攻击。</summary>
     public sealed class Tidecaller : Monster
     {
         /// <summary>
@@ -48,23 +29,7 @@ namespace LostCompound.Monsters.Boss
         /// </summary>
         public const int AttackDamage = 11;
 
-        /// <summary>
-        /// 潮涌回合的水位涨幅。
-        ///
-        /// Hyberty 2026-11-22 裁定走 A 方案：**频次不动（仍是每 2 次出手一次），只把涨幅调大**。
-        ///
-        /// 为什么 +2 不够（这是改数字的唯一理由）：
-        ///   潮涌平均每回合 +1，水位上限 15 → 15 回合才淹满。
-        ///   而它自身「每回合 11 伤 + 每 2 回合回 6」算下来，玩家满水（每秒 13 伤）约 11 回合就能打完 ——
-        ///   也就是说**不堵水也能赢**，堵水就没有价值，整个博弈不成立。
-        ///
-        /// 取 +4 之后：
-        ///   平均每回合 +2 → 约 8 回合淹满，与设计书「7~8 回合到头」一致；
-        ///   不堵水约 11 回合才能打完 → 先淹死；
-        ///   堵水（3 回合冻结水位）→ 3 + 8 = 11 回合，卡在死亡线边缘。
-        /// 数值改动点只有这一行，其余节奏自动跟着走。
-        /// </summary>
-        public const int SurgeWater = 4;
+        public static int SurgeWater => DifficultyValues.TidecallerSurgeWater;
 
         /// <summary>潮涌成功吸水时自身恢复的 HP。</summary>
         public const int SurgeHeal = 6;
@@ -96,7 +61,7 @@ namespace LostCompound.Monsters.Boss
             Name = "涨潮者";
 
             Hp = BaseHp;
-            Atk = AttackDamage;
+            Damage = AttackDamage;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;
@@ -121,7 +86,7 @@ namespace LostCompound.Monsters.Boss
         /// </summary>
         public override string IntentText()
         {
-            return IsSurgeTurn ? "潮涌" : "打 " + AttackDamage.ToString("F0");
+            return IsSurgeTurn ? "潮涌" : "打 " + Damage.ToString("F0");
         }
 
         /// <summary>
@@ -136,7 +101,7 @@ namespace LostCompound.Monsters.Boss
         public override void Attack(Player p)
         {
             Console.WriteLine(Name + "甩出一道水鞭，狠狠抽了过来！");
-            p.TakeDamage(AttackDamage);
+            p.TakeDamage(Damage);
         }
 
         public override void OnMonsterTurn(Player p)
@@ -177,7 +142,7 @@ namespace LostCompound.Monsters.Boss
             {
                 Console.WriteLine(Name + "扑向出水口，却发现那里被你堵死了 —— 它吸不到水！");
                 Console.WriteLine(Name + "恼羞成怒，改为直接撞向你！");
-                p.TakeDamage(AttackDamage);
+                p.TakeDamage(Damage);
                 return;
             }
 

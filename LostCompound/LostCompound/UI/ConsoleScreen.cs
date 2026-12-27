@@ -58,7 +58,14 @@ namespace LostCompound.UI
         /// <summary>
         /// 日志按原文保存，绘制时根据当前宽度换行。
         /// </summary>
-        private readonly List<string> _log = [];
+        private readonly List<LogRow> _log = [];
+
+        // 分页时也保留原文和偏移，以便续行沿用整条日志的语义颜色。
+        internal readonly record struct LogRow(string Source, int Start, int Length)
+        {
+            internal string Text => Source.Substring(Start, Length);
+            internal static LogRow Full(string text) => new(text, 0, text.Length);
+        }
 
         private string _lastMap;                   // 上次画过的地图文本（跳过无变化的重绘）
         private string _lastCompactMap;
@@ -699,16 +706,16 @@ namespace LostCompound.UI
             RedrawLog();
         }
 
-        internal string[] CaptureLog() => _log.ToArray();
+        internal string[] CaptureLog() => _log.Select(row => row.Text).ToArray();
 
         internal void RestoreExplorationLog(IReadOnlyList<string> roomLog, bool keepRecentResult)
         {
             if (roomLog.Count == 0) return;
             if (TerminalPlay.Report("ROOM_RECORD", string.Join("\n", roomLog))) return;
 
-            string[] recent = keepRecentResult ? _log.TakeLast(2).ToArray() : [];
+            LogRow[] recent = keepRecentResult ? _log.TakeLast(2).ToArray() : [];
             _log.Clear();
-            _log.AddRange(roomLog.TakeLast(Math.Max(1, LogRows - recent.Length)));
+            _log.AddRange(roomLog.TakeLast(Math.Max(1, LogRows - recent.Length)).Select(LogRow.Full));
             _log.AddRange(recent);
             RedrawLog();
             RedrawInputBox();
@@ -717,7 +724,7 @@ namespace LostCompound.UI
         public void AppendLog(string line)
         {
             if (TerminalPlay.Report("LOG", line)) return;
-            _log.Add(line);
+            _log.Add(LogRow.Full(line));
 
             // 多留一行余量，避免边界上差一行闪烁。
             int keep = Math.Max(1, LogRows) + 1;
@@ -753,6 +760,32 @@ namespace LostCompound.UI
         /// 提示一律改走日志区（`ReadInt` 会先写一行，方向提示由 ShowAvailableDirections 给）。
         /// </summary>
 
+        internal void ShowRecordPage(IEnumerable<LogRow> rows, string navigation)
+        {
+            ClearLog();
+            foreach (LogRow row in rows)
+            {
+                if (!TerminalPlay.Report("LOG", row.Text)) _log.Add(row);
+            }
+            AppendLog(navigation);
+        }
+
+        internal IEnumerable<LogRow> WrapLogRows(IEnumerable<LogRow> lines)
+        {
+            foreach (LogRow line in lines)
+            {
+                string source = StripControl(line.Source);
+                int start = line.Start;
+                string text = line.Start == 0 && line.Length == line.Source.Length
+                    ? source : source.Substring(start, line.Length);
+                foreach (string part in WrapLogLines([text]))
+                {
+                    yield return new LogRow(source, start, part.Length);
+                    start += part.Length;
+                }
+            }
+        }
+
         internal IEnumerable<string> WrapLogLines(IEnumerable<string> lines)
         {
             int limit = LeftWidth - 2 - ContentOffset;
@@ -786,12 +819,13 @@ namespace LostCompound.UI
         private void RedrawLog()
         {
             // 保留原始日志，窗口变化时按新宽度重新排版。
-            string[] visible = WrapLogLines(_log).TakeLast(LogRows).ToArray();
+            LogRow[] visible = WrapLogRows(_log).TakeLast(LogRows).ToArray();
             for (int i = 0; i < LogRows; i++)
             {
                 int idx = visible.Length - LogRows + i;
-                string text = idx >= 0 ? visible[idx] : "";
-                DrawBoxContent(LogBoxTop + 1 + i, LeftBoxLeft, LeftWidth, text, TerminalPalette.Log);
+                LogRow row = idx >= 0 ? visible[idx] : LogRow.Full("");
+                DrawBoxContent(LogBoxTop + 1 + i, LeftBoxLeft, LeftWidth, row.Text,
+                    text => TerminalPalette.Log(row.Source, row.Start, text.Length));
             }
         }
 

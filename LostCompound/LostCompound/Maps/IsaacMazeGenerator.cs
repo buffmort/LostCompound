@@ -142,7 +142,7 @@ namespace LostCompound.Maps
         ///   6 = 高温房间（约 25% 的房间置 IsHot，仅熔岩瀑布）—— 2026-11-01
         ///   7 = 「最远格」在等距候选中随机挑（原先取遍历第一个，Boss 位置几乎不随种子变）
         /// </summary>
-        public const int GeneratorVersion = 7;
+        public const int GeneratorVersion = 8;
 
         /// <param name="sharedEnv">
         /// 已经创建好的环境对象。给了就直接用，不给就按 <paramref name="envType"/> 自己造一个。
@@ -233,15 +233,28 @@ namespace LostCompound.Maps
         }
 
         /// <summary>
-        /// 战斗房占「普通房间」的比例（Hyberty裁定 2026-11-01：**一局要 75 场战斗**）。
-        ///
-        /// 怎么算出这个数的：百分比**不是**直接乘在全部房间上的 ——
-        /// 起点、Boss、以及所有**死胡同**都已经拿去当特殊房间了，剩下的才是「普通房间」。
-        /// 实测一局约 188 间房，其中普通房约 112 间；112 × 67% ≈ 75 场。
-        /// 所以比例看着高（67%），实际战斗密度并没有到「两三步一战」的程度。
+        /// 非矿井普通候选房中直接显示为战斗房的概率。
         /// ⚠️ 改这个数就等于改「同种子生成的房间类型」，必须同时 +1 <see cref="GeneratorVersion"/>。
         /// </summary>
-        public const double FightRoomRatio = 0.67;
+        public const double FightRoomRatio = 0.40;
+
+        private Room RollOrdinaryRoom()
+        {
+            double roll = _rng.NextDouble();
+            if (roll < FightRoomRatio) return new FightRoom(_env);
+            double encounter = (roll - FightRoomRatio) / 0.25;
+            if (encounter >= 1) return new EmptyRoom(_env);
+            // 建图时确定结果，读档或折返都不会重掷。
+            Room room = encounter switch
+            {
+                < 0.25 => new FightRoom(_env),
+                < 0.50 => new TreasureRoom(_env),
+                _ => new EmptyRoom(_env)
+            };
+            room.IsMystery = true;
+            room.HasAccessoryCache = encounter >= 0.80;
+            return room;
+        }
 
         /// <summary>加环概率：相邻但还没门的两间房，按这个概率打通（Hyberty裁定 20%）。</summary>
         public const double LoopChance = 0.2;
@@ -385,7 +398,7 @@ namespace LostCompound.Maps
                         ? new FightRoom(_env)
                         : new EmptyRoom(_env) { HasOreVein = true },
                     _ when index > 1 => new EmptyRoom(_env),
-                    _ => _rng.NextDouble() < FightRoomRatio ? new FightRoom(_env) : new EmptyRoom(_env),
+                    _ => RollOrdinaryRoom(),
                 };
                 _grid[cell.Row][cell.Col] = CreateKeepingDoors(cell, replacement);
             }
@@ -778,7 +791,7 @@ namespace LostCompound.Maps
                             if (room.HasDoor(Direction.Left)) doors |= 4;
                             if (room.HasDoor(Direction.Right)) doors |= 8;
                         }
-                        compactMap.Append(isPlayer ? '*' : GetRoomTypeLabel(room.Type)[1]);
+                        compactMap.Append(isPlayer ? '*' : room.IsHidden ? '?' : GetRoomTypeLabel(room.Type)[1]);
                         compactMap.Append(doorGlyphs[doors]).Append(' ');
                     }
                     compactMap.Append('\n');
@@ -805,7 +818,7 @@ namespace LostCompound.Maps
                     }
                     else
                     {
-                        label = GetRoomTypeLabel(_grid[r][c].Type);
+                        label = _grid[r][c].IsHidden ? " ? " : GetRoomTypeLabel(_grid[r][c].Type);
                     }
 
                     display[centerRow][centerCol - 1] = label[0];

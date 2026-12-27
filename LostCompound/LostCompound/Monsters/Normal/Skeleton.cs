@@ -9,12 +9,7 @@ using LostCompound.Tools.Players;
 namespace LostCompound.Monsters.Normal
 {
     /// <summary>
-    /// 骷髅（设计文档 §6.2「普通怪物（全地图可出现）」）：
-    /// <c>hp 40</c>、<c>def 1</c>、<c>str 2</c>、<c>atk 10</c>。
-    ///
-    /// 文档只给了这四组数值，**没有给技能表**，所以这里按Hyberty的裁定做成
-    /// 「只有普通攻击」的怪：伤害走 <see cref="Calculator.CalculateAttack(double, double)"/>，
-    /// 与僵尸同一套公式（`2 + STR × √ATK`），不自行发明任何技能 / 概率效果。
+    /// 骷髅每次攻击后伤害增加 1。
     /// </summary>
     public sealed class Skeleton : Monster
     {
@@ -23,6 +18,9 @@ namespace LostCompound.Monsters.Normal
         /// （Boss 在 §6.1，精英在 §6 表；骷髅都不属于那两处，故不是精英 / Boss。）
         /// </summary>
         public override MonsterRank Rank => MonsterRank.Normal;
+
+        private int _actions;
+        private bool WillBlock => _actions % 3 == 2;
 
         public Skeleton()
         {
@@ -33,22 +31,19 @@ namespace LostCompound.Monsters.Normal
 
             Name = "骷髅";
             Hp = 40;   // 生命值（设计文档 §6.2）
-            Atk = 8;
-            Str = 2;   // 力量（设计文档 §6.2，参与攻击力公式）
+            Damage = 8;
             Def = 1;   // 防御（设计文档 §6.2）
         }
 
         /// <summary>
-        /// 普通攻击：按「力量 × 攻击力」公式算伤害，再交给玩家结算。
-        /// 与 Zombie.Attack 用的是同一个公式与同一条受伤入口，不额外附加流血 / 护盾等效果。
+        /// 本次攻击结算后提高下一次伤害。
         /// </summary>
         public override void Attack(Player p)
         {
             Console.WriteLine("骷髅挥动骨爪攻向你！ " +
                               "它的爪子更锋利了！");
-            double dmg = Calculator.CalculateAttack(Str, Atk);
-            Atk += 2;
-            p.TakeDamage(dmg);
+            p.TakeDamage(Damage);
+            Damage += 1;
         }
 
         public override void TakeDamage(double dmg)
@@ -75,9 +70,17 @@ namespace LostCompound.Monsters.Normal
         /// 回合头、流血结算与跳过检查都由 Tools.RunBattle 统一处理，这里不重复。
         /// </summary>
         /// <summary>意图：这只怪只会普攻，所以永远是「打 N」（Hyberty 2026-11-21）。</summary>
-        public override string IntentText() => "打 " + Calculator.CalculateAttack(Str, Atk).ToString("F0");
+        public override string IntentText() => WillBlock ? "盾 5" : "打 " + Damage.ToString("F0");
         public override void OnMonsterTurn(Player p)
         {
+            bool block = WillBlock;
+            _actions++;
+            if (block)
+            {
+                AddShield(5);
+                Console.WriteLine("骷髅架起双臂格挡，获得 5 点护盾。");
+                return;
+            }
             Attack(p);
         }
 

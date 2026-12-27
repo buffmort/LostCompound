@@ -32,6 +32,7 @@ namespace LostCompound.Monsters.Boss
             Name = "Twisted Pair P2";
             Type = MonsterType.TwistedPair2;
             Hp = 30;
+            Damage = 5;
             Def = 5;
             _state = state;
             _brother = brother;
@@ -39,7 +40,7 @@ namespace LostCompound.Monsters.Boss
 
         public override void Attack(Player p)
         {
-            p.TakeDamage(5);
+            p.TakeDamage(Damage);
         }
 
         public override void TakeDamage(double dmg)
@@ -64,14 +65,14 @@ namespace LostCompound.Monsters.Boss
         public override string IntentText()
         {
             if (PlannedOption == 4 && !_state.P1AttackedThisTurn)
-                return "打 5 + 再动";
+                return $"打 {Damage:F0} + 再动";
 
             return PlannedOption switch
             {
-                1 => "打 5",
+                1 => $"打 {Damage:F0}",
                 2 => "打 1×5",
                 3 => "盾 5",
-                _ => "打 5",
+                _ => $"打 {Damage:F0}",
             };
         }
 
@@ -103,7 +104,7 @@ namespace LostCompound.Monsters.Boss
             {
                 case 1:
                     Console.WriteLine(Name + "攻向你！");
-                    p.TakeDamage(5);
+                    p.TakeDamage(Damage);
                     break;
                 case 2:
                     // 技能2：造成1点伤害5次
@@ -126,7 +127,7 @@ namespace LostCompound.Monsters.Boss
                     break;
                 case 4:
                     // 技能4：造成5伤害，若p1未攻击则额外行动一次
-                    p.TakeDamage(5);
+                    p.TakeDamage(Damage);
                     if (allowExtra && !_state.P1AttackedThisTurn)
                     {
                         Console.WriteLine("P1 没有行动，" + Name + "再行动一次！");

@@ -22,6 +22,44 @@ namespace LostCompound.Tools.Players
 {
     public partial class Player
     {
+        internal int BossVictories { get; set; }
+        private static readonly int[] RewardMaterials =
+            [ItemIds.Wood, ItemIds.Metal, ItemIds.Cloth, ItemIds.Charcoal, ItemIds.Sulphur];
+        private static readonly int[] OrdinaryAccessories =
+            [ItemIds.Compass, ItemIds.GeigerCounter, ItemIds.IronSword, ItemIds.Shield, ItemIds.Cloak];
+
+        internal void GrantExtraMaterials(int initialCount)
+        {
+            for (int i = 1; i < initialCount; i++)
+                AddItem(ItemFactory.Create(RewardMaterials[Random.Shared.Next(RewardMaterials.Length)], 1));
+        }
+
+        internal void GrantAccessoryReward(bool choose = false)
+        {
+            int[] options = [.. OrdinaryAccessories];
+            Random.Shared.Shuffle(options);
+            int pick = 1;
+            if (choose)
+            {
+                Console.WriteLine($"你已击败 {BossVictories} 位首领，挑一件饰品吧。");
+                for (int i = 0; i < 3; i++)
+                    Console.WriteLine($"{i + 1}. {ItemFactory.NameOf(options[i])}");
+                do
+                {
+                    pick = ReadInt("选择饰品奖励（1～3）");
+                    if (_inputClosed) return;
+                } while (pick is < 1 or > 3);
+            }
+            Item reward = ItemFactory.Create(options[pick - 1], 1);
+            if (Accessories.Count >= AccessorySlots)
+            {
+                AddItem(reward);
+                return;
+            }
+            Save.DiscoveryJournal.DiscoverItem(this, reward);
+            EquipInFreeSlot(reward);
+        }
+
 
         /// <summary>
         /// 饰品栏（设计文档 8.2）：与背包分开存放，不占背包格。
@@ -394,6 +432,12 @@ namespace LostCompound.Tools.Players
             }
 
             RemoveInventoryItemAt(index);
+            EquipInFreeSlot(item);
+            return true;
+        }
+
+        private void EquipInFreeSlot(Item item)
+        {
             Accessories.Add(item);
             NotifyInfo("装备 " + item.Name + " → 饰品栏");
 
@@ -403,7 +447,6 @@ namespace LostCompound.Tools.Players
             // 所以挪进装饰品栏这个时刻必须重建辐射账，否则玩家会白白多挨好几十回合。
             SyncRadiationBuff();
             RefreshStatus();
-            return true;
         }
 
         /// <summary>
@@ -488,15 +531,12 @@ namespace LostCompound.Tools.Players
         /// 所以第一步就是 RecomputeStats 里的「先还原成基础值」。
         /// 顺序也不能反：RecomputeStats 里的装备加成是 `+=`，必须在赋值之后（见其注释）。
         ///
-        /// 第二步把护盾也重来一遍（清零 + 装备的护盾加成）：
-        ///   ⚠️ 「换装备 / 开战时护盾清零」是**刻意的游戏设计**（CONVENTIONS 三），
-        ///   不是重算派生值的副作用 —— 换装等同重新整理防御姿态，战斗外攒的盾随之失效。
-        ///   这条不能挪走。
+        /// 刷新装备护盾时保留有效的防御盾，不推进持续时间。
         /// </summary>
         private void ApplyEquipmentPassives()
         {
             RecomputeStats();
-            ResetShieldForTurn();
+            RefreshEquipmentShield();
         }
     }
 }

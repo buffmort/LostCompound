@@ -31,10 +31,10 @@ namespace LostCompound.Rooms.Types
 
                 // 注意：类 Tools 与命名空间 LostCompound.Tools 同名，简单名 Tools 会被解析成
                 // 命名空间，因此这里必须写全限定名 LostCompound.Tools.Tools。
-                // 多怪概率用的 p.FightCount 是**本场开打前**的累计值：RunBattle 里的
-                // SetInBattle(true) 在 Spawn 之后才把这一场计入（所以第一场是 0）。
-                BattleResult result = LostCompound.Tools.Tools.RunBattleWithResult(
-                    p, MobSpawner.Spawn(EnvKind, currentLayer, p.FightCount), Environment);
+                // 战斗中敌人列表会变化，按入场数量结算额外材料。
+                var monsters = MobSpawner.Spawn(EnvKind, currentLayer);
+                int initialCount = monsters.Count;
+                BattleResult result = LostCompound.Tools.Tools.RunBattleWithResult(p, monsters, Environment);
 
                 if (result != BattleResult.Victory) return;
 
@@ -46,6 +46,7 @@ namespace LostCompound.Rooms.Types
                     }
                 }
 
+                p.GrantExtraMaterials(initialCount);
                 IsCleaned = true;
             }
             else

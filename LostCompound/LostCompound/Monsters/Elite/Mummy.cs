@@ -11,7 +11,7 @@ namespace LostCompound.Monsters.Elite
     /// <summary>
     /// **木乃伊**（设计文档 §6「地图 3 · 沙漠」精英怪，Hyberty 2026-11-08 定）。
     ///
-    /// 数值：`hp 100` / `def 10` / `atk 3` / `str 0`，档位 **精英**。
+    /// 生命 100，防御 10，打 3。
     ///
     /// 两条机制：
     ///   ① **怕磷**：被**磷系 / 火系**道具打中时中「磷灼烧」
@@ -30,7 +30,7 @@ namespace LostCompound.Monsters.Elite
 
         public const double BaseHp = 100;
         public const double BaseDef = 10;
-        public const double BaseAtk = 3;
+        public const double BaseDamage = 3;
 
         /// <summary>每回合发动攻击的概率；其余概率用来上易伤（裁定：各 50%）。</summary>
         public const double AttackChance = 0.5;
@@ -51,8 +51,7 @@ namespace LostCompound.Monsters.Elite
             Type = MonsterType.Mummy;
             Name = "木乃伊";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = 0;
+            Damage = BaseDamage;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;
@@ -130,7 +129,7 @@ namespace LostCompound.Monsters.Elite
         /// <summary>意图：抓你 / 升级（给自己上易伤）。</summary>
         public override string IntentText()
         {
-            return PlannedOption == 0 ? "打 " + Atk.ToString("F0") : "升级";
+            return PlannedOption == 0 ? "打 " + Damage.ToString("F0") : "升级";
         }
 
         public override void OnMonsterTurn(Player p)
@@ -147,11 +146,11 @@ namespace LostCompound.Monsters.Elite
                               VulnerabilityStacks + " 层，之后受伤更痛）。");
         }
 
-        /// <summary>普通攻击（str 0，伤害就是固定的 3 点）。</summary>
+        /// <summary>普通攻击造成 3 点伤害。</summary>
         public override void Attack(Player p)
         {
             Console.WriteLine(Name + "用缠满布条的手抓向你！");
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
         }
 
         /// <summary>护盾吃光整刀时的播报。</summary>

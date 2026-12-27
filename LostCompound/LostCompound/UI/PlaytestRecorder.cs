@@ -24,7 +24,7 @@ internal static class PlaytestRecorder
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         _writer = new StreamWriter(path, append: true, new UTF8Encoding(false)) { AutoFlush = true };
-        Record("SESSION_START", new { utc = DateTimeOffset.UtcNow });
+        Record("SESSION_START", new { utc = DateTimeOffset.UtcNow, version = 2 });
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Finish();
     }
 

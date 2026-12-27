@@ -24,6 +24,7 @@ namespace LostCompound.Tools.Players
     public partial class Player
     {
         private Room[][] _map;      // 当前地图
+        internal EnvType PreviousEnvironment { get; set; } = EnvType.None;
         public int PlayerRow { get; private set; }     // 玩家所在行
         public int PlayerCol { get; private set; }     // 玩家所在列
 
@@ -88,6 +89,19 @@ namespace LostCompound.Tools.Players
             if (CanStep(Direction.Down)) Console.WriteLine("1.下");
             if (CanStep(Direction.Left)) Console.WriteLine("2.左");
             if (CanStep(Direction.Right)) Console.WriteLine("3.右");
+
+            if (TerminalPlay.Enabled)
+            {
+                var exits = new List<string>();
+                foreach (Direction direction in Enum.GetValues<Direction>())
+                {
+                    if (!CanStep(direction)) continue;
+                    int index = (int)direction;
+                    Room next = _map[PlayerRow + DRows[index]][PlayerCol + DCols[index]];
+                    exits.Add($"{index}:{(next.IsHidden ? "?" : next.Type.ToString())}:{(next.IsVisited ? "visited" : "new")}");
+                }
+                Console.WriteLine($"[POSITION] {GameProgress.Layer} {PlayerRow} {PlayerCol} {CurrentRoom.Type} {string.Join(" ", exits)}");
+            }
         }
 
         public bool Move(Direction direction)

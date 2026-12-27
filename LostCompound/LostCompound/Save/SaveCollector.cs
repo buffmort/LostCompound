@@ -50,6 +50,7 @@ namespace LostCompound.Save
                 FatalSecondStage = Difficulty.FatalSecondStage,
 
                 EnvType = (env?.Type ?? EnvType.None).ToString(),
+                PreviousEnvType = p.PreviousEnvironment.ToString(),
                 EnvState = env?.SaveState() ?? [],
 
                 // 地图只存"能重建它"的参数：种子 + 尺寸 + 算法版本
@@ -121,8 +122,8 @@ namespace LostCompound.Save
                 InventoryCapacity = p.InventoryCapacity,
                 AccessorySlots = p.AccessorySlots,
                 FightCount = p.FightCount,
+                BossVictories = p.BossVictories,
                 LastHybertyConversationLayer = p.LastHybertyConversationLayer,
-                SeenHybertyConversations = [.. p.SeenHybertyConversations],
                 FloodedCavernSulphurReceived = p.FloodedCavernSulphurReceived,
                 HasDrunkCoffee = p.HasDrunkCoffee,
                 HasUsedGodPotion = p.HasUsedGodPotion,

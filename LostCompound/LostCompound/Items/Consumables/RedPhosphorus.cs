@@ -30,7 +30,7 @@ namespace LostCompound.Items.Consumables
             }
             Console.WriteLine("所有敌人开始流血，持续 " + bleedTurns + " 回合，每回合 " + bleedDamage + " 点伤害。");
             p.AddShield(DifficultyValues.RedPhosphorusShield);
-            Console.WriteLine($"烟雾掩护了你！你获得了 {DifficultyValues.RedPhosphorusShield} 点护盾");
+            Console.WriteLine($"五氧化二磷掩护了你！当前护盾 {p.Shield:F1}。");
 
             Count -= 1;
         }

@@ -22,11 +22,6 @@ namespace LostCompound.Monsters.Boss
         /// </summary>
         public override MonsterRank Rank => MonsterRank.Boss;
 
-        // 龙的护盾上限（原为 MaxBlock = 1 的「格挡次数上限」）。
-        // 数值理由：旧机制下 1 层格挡相当于「完全免疫任意一击」，按 DESIGN 龙单次最多挨
-        // 15.42 点（玩家满水攻击力）折算，保留 15 点盾最接近原来的生存时长，
-        // 又不会像旧机制那样连 999 点的大招都白吃。每次发动 +5 盾（与僵尸同档）。
-        private const double MaxShield = 15;
         private const double ShieldPerTurn = 5;
 
         public Dragon()
@@ -34,28 +29,17 @@ namespace LostCompound.Monsters.Boss
             // 龙的基础属性：防御力 5，生命值高一些，攻击力等可以按需调整
             Type = MonsterType.Dragon;
 
-            Atk = 10;      // 普通攻击力（可能不会被使用，因为我们会直接固定伤害）
-            Str = 0.0;     // 力量修正（若使用 Calculator.CalculateAttack 时需要）
+            Damage = 10;
             Def = 5;       // 防御力 5
             Hp = 80;       // 龙的生命值
             Name = "龙";
-        }
-
-        // 可选的带参数构造器，方便扩展
-        public Dragon(double atk, double str, double def, double hp, string name)
-        {
-            Atk = atk;
-            Str = str;
-            Def = def;
-            Hp = hp;
-            Name = name;
         }
 
         public override void Attack(Player p)
         {
             // 默认普通攻击：造成 10 点伤害（对应第二种行动）
             Console.WriteLine(Name + "喷出烈焰！");
-            p.TakeDamage(10);
+            p.TakeDamage(Damage);
         }
 
         public override void TakeDamage(double dmg)
@@ -91,7 +75,7 @@ namespace LostCompound.Monsters.Boss
             return PlannedOption switch
             {
                 0 => "盾 " + ShieldPerTurn.ToString("F0"),
-                1 => "打 " + Atk.ToString("F0"),
+                1 => "打 " + Damage.ToString("F0"),
                 _ => "打 3×3",
             };
         }
@@ -105,18 +89,8 @@ namespace LostCompound.Monsters.Boss
             switch (option)
             {
                 case 0:
-                    // 第一种：增加护盾（上限 15 点），并确保防御力为 5（构造时已设置）。
-                    // 原为「格挡 +1（上限 1）」的次数制，按本次改动改为护盾值制。
-                    if (Shield < MaxShield)
-                    {
-                        AddShield(ShieldPerTurn);
-                        Console.WriteLine(Name + "蜷起身躯，鳞甲闪烁（护盾 +" + ShieldPerTurn + "）！");
-                    }
-                    else
-                    {
-                        Console.WriteLine(Name + "的鳞甲已经足够坚硬！");
-                    }
-                    // 防御力已经是 5，无需额外修改；如果要动态改变可以在这里设置 Def = 5
+                    AddShield(ShieldPerTurn);
+                    Console.WriteLine($"{Name}蜷起身躯，鳞甲闪烁（护盾 {Shield:F1}）！");
                     break;
 
                 case 1:

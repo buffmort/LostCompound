@@ -11,53 +11,15 @@ using LostCompound.Tools.Players;
 
 namespace LostCompound.Items.Consumables
 {
-    public sealed class FushionSluphur(int count) : Item(ItemIds.FushionSluphur, "热硫", 99, true, count), IChangeable, IUseable, ITurnCount, IItemState
+    public abstract class HotSulphurItem(int id, string name, int maxStack, int count)
+        : Item(id, name, maxStack, true, count), IUseable, IChangeable
     {
-        /// <summary>
-        /// 距离消失还剩几场战斗。**必须跨存档保留**：它决定道具还能不能继续用，
-        /// 不存的话读档后计时器会重置回 4，等于白送保质期。
-        /// </summary>
-        public int Timer { get; set; } = 4;
-
-        /// <summary>存档键名。**发布后不能改**。</summary>
-        private const string StateKeyTimer = "timer";
-
-        public Dictionary<string, int> SaveState() => new() { [StateKeyTimer] = Timer };
-
-        public void LoadState(IReadOnlyDictionary<string, int> state)
-        {
-            // 缺键 = 旧存档没这一项，保持构造时的默认值 4（与升级前行为一致）
-            if (state.TryGetValue(StateKeyTimer, out int timer))
-            {
-                // 夹到 [0, 4]：构造时的默认值 4 是它的寿命上限，
-                // 负数会让 ShouldRemove 立刻成立（读档瞬间「热硫已消失」）
-                Timer = Math.Clamp(timer, 0, 4);
-            }
-        }
-
-        public bool ShouldRemove()
-        {
-            if (Timer > 0)
-            {
-                Console.WriteLine("热硫还剩 " + Timer + " 回合。");
-            }
-            else
-            {
-                Console.WriteLine("热硫冷却了，已从背包移除。");
-            }
-            return Count <= 0 || Timer <= 0;
-        }
-
-        public Item Become()
-        {
-            return null;
-        }
-
-        public override ItemType? Type => ItemType.FushionSluphur;
+        public abstract bool ShouldRemove();
+        public Item Become() => null;
 
         public void Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("你掷出热硫。");
+            Console.WriteLine($"你掷出{Name}。");
             int choice = p.SelectTarget(m);
             if (choice == -1)
             {
@@ -87,8 +49,50 @@ namespace LostCompound.Items.Consumables
         /// </summary>
         public void ExplainBattleOnly(Player p)
         {
-            Console.WriteLine("热硫只能在战斗中使用！");
+            Console.WriteLine($"{Name}只能在战斗中使用！");
         }
+    }
+
+    public sealed class FushionSluphur(int count)
+        : HotSulphurItem(ItemIds.FushionSluphur, "热硫", 99, count), ITurnCount, IItemState
+    {
+        /// <summary>
+        /// 距离消失还剩几场战斗。**必须跨存档保留**：它决定道具还能不能继续用，
+        /// 不存的话读档后计时器会重置回 4，等于白送保质期。
+        /// </summary>
+        public int Timer { get; set; } = 4;
+
+        /// <summary>存档键名。**发布后不能改**。</summary>
+        private const string StateKeyTimer = "timer";
+
+        public Dictionary<string, int> SaveState() => new() { [StateKeyTimer] = Timer };
+
+        public void LoadState(IReadOnlyDictionary<string, int> state)
+        {
+            // 缺键 = 旧存档没这一项，保持构造时的默认值 4（与升级前行为一致）
+            if (state.TryGetValue(StateKeyTimer, out int timer))
+            {
+                // 夹到 [0, 4]：构造时的默认值 4 是它的寿命上限，
+                // 负数会让 ShouldRemove 立刻成立（读档瞬间「热硫已消失」）
+                Timer = Math.Clamp(timer, 0, 4);
+            }
+        }
+
+        public override bool ShouldRemove()
+        {
+            if (Timer > 0)
+            {
+                Console.WriteLine("热硫还剩 " + Timer + " 回合。");
+            }
+            else
+            {
+                Console.WriteLine("热硫冷却了，已从背包移除。");
+            }
+            return Count <= 0 || Timer <= 0;
+        }
+
+
+        public override ItemType? Type => ItemType.FushionSluphur;
 
         public void OnBattleStart(Player p, EnvType envType)
         {

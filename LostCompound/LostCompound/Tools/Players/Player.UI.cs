@@ -150,7 +150,7 @@ namespace LostCompound.Tools.Players
                 // ⚠️ 这里**不再**打「请选择操作」（Hyberty 2026-11-21 信息化简）：
                 //     下面 ReadInt("请选择操作") 自己会打一次，原先连着打两遍。
                 //     选项列表保留 —— 它不在别的固定区域显示。
-                Console.WriteLine("1.攻击  2.防御  3.打开背包  4.合成  5.饰品栏");
+                Console.WriteLine($"1.攻击  2.防御({DefenseShield:F1}盾)  3.打开背包  4.合成  5.饰品栏");
                 Console.WriteLine("8. 快捷合成");
                 if (monsters.Any(m => m is LostCompound.Monsters.Normal.LavaSlime && m.IsAlive))
                     Console.WriteLine("岩浆怪怕水，水瓶可削减其当前生命。");
@@ -196,15 +196,12 @@ namespace LostCompound.Tools.Players
                 {
                     case 1:
                         Attack(monsters);
+                        if (PlaytestRecorder.Enabled)
+                            PlaytestRecorder.Record("ATTACK", new { hp = Hp });
                         turnConsumed = true;
                         break;
                     case 2:
-                        // 原为 Block += 1（次数制，一次全免）；改为加 5 点护盾值。
-                        // 数值理由：这是玩家唯一稳定可控的「攒盾」手段，而玩家面对的单次
-                        // 最高伤害是龙的 10 点、双子技能的 5 点 —— 5 点盾大致等于「挡掉半刀」，
-                        // 一回合换半刀比旧机制「一回合换一整刀」弱得多，符合「旧机制太超模」的裁定。
-                        AddShield(5);
-                        Console.WriteLine("你架起防御。");
+                        Defend();
                         turnConsumed = true;
                         break;
                     case 3:
@@ -594,6 +591,9 @@ namespace LostCompound.Tools.Players
         public void SetInBattle(bool v)
         {
             ResetRhythm();
+            _defenseTurns = 0;
+            UpdateDefenseRemaining(0, "battle_end");
+            Shield = 0;
             _inBattle = v;
             if (v)
             {
@@ -787,18 +787,11 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private void ShowHybertyExplorationConversation(bool firstRoomVisit)
         {
-            if (!IsAlive || Difficulty.Current != GameDifficulty.Normal || Profile.Clears != 0)
+            if (!IsAlive || Difficulty.Current != GameDifficulty.Normal)
                 return;
 
             int layer = GameProgress.Layer;
-            if (LastHybertyConversationLayer == 0 && firstRoomVisit)
-            {
-                WriteRoomDialogue(HybertyDialogue.Introduction);
-                LastHybertyConversationLayer = layer;
-                return;
-            }
-
-            if (layer == GameProgress.LastLayer && CurrentRoom is StartRoom
+            if (Profile.Clears == 0 && layer == GameProgress.LastLayer && CurrentRoom is StartRoom
                 && LastHybertyConversationLayer < layer)
             {
                 WriteRoomDialogue(HybertyDialogue.FinalLayer);
@@ -806,17 +799,30 @@ namespace LostCompound.Tools.Players
                 return;
             }
 
-            if (!firstRoomVisit || Random.Shared.NextDouble() >= HybertyDialogue.ExplorationChance)
+            if (!firstRoomVisit || (LastHybertyConversationLayer != 0 &&
+                Random.Shared.NextDouble() >= HybertyDialogue.ExplorationChance))
                 return;
 
-            var candidates = HybertyDialogue.Exploration.Where(dialogue =>
-                layer >= dialogue.EarliestLayer && layer <= dialogue.LatestLayer
-                && !SeenHybertyConversations.Contains(dialogue.Id)).ToArray();
-            if (candidates.Length == 0) return;
+            ProfileData memory = DialogueProfile;
+            string[] greeting = HybertyDialogue.Greeting(memory.HybertyEncounterCount);
+            // 前三次只打招呼。之后每层最多接一段未读剧情，整次相遇只计一次。
+            if (memory.HybertyEncounterCount >= 3 && Profile.Clears == 0 && layer > LastHybertyConversationLayer)
+            {
+                var candidates = HybertyDialogue.Exploration.Where(dialogue =>
+                    layer >= dialogue.EarliestLayer && layer <= dialogue.LatestLayer
+                    && !memory.SeenHybertyConversations.Contains(dialogue.Id)).ToArray();
+                if (candidates.Length > 0)
+                {
+                    var selected = candidates[Random.Shared.Next(candidates.Length)];
+                    greeting = [.. greeting, .. selected.Lines];
+                    memory.SeenHybertyConversations.Add(selected.Id);
+                }
+            }
 
-            var selected = candidates[Random.Shared.Next(candidates.Length)];
-            SeenHybertyConversations.Add(selected.Id);
-            WriteRoomDialogue(selected.Lines);
+            WriteRoomDialogue(greeting);
+            LastHybertyConversationLayer = layer;
+            memory.HybertyEncounterCount++;
+            if (!IsDebugExploration) Profile.Save();
         }
 
         internal void WriteRoomDialogue(string[] lines)
@@ -827,18 +833,18 @@ namespace LostCompound.Tools.Players
 
         private void ShowRoomRecord(ConsoleScreen screen)
         {
-            string[] lines = screen.WrapLogLines(CurrentRoom?.ExplorationLog ?? []).ToArray();
+            var records = CurrentRoom?.ExplorationLog ?? [];
+            var lines = screen.WrapLogRows(records.Select(ConsoleScreen.LogRow.Full)).ToArray();
             SetLogTitle("房间记录");
             int page = 0;
             int pageSize = Math.Max(1, screen.LogRows - 2);
             int pageCount = Math.Max(1, (lines.Length + pageSize - 1) / pageSize);
             while (true)
             {
-                ClearLog();
-                if (lines.Length == 0) Console.WriteLine("这间房还没有记录。");
-                foreach (string line in lines.Skip(page * pageSize).Take(pageSize))
-                    Console.WriteLine(line);
-                Console.WriteLine($"{page + 1}/{pageCount}  1.下一页  2.上一页  0.返回");
+                var rows = lines.Length == 0
+                    ? [ConsoleScreen.LogRow.Full("这间房还没有记录。")]
+                    : lines.Skip(page * pageSize).Take(pageSize);
+                screen.ShowRecordPage(rows, $"{page + 1}/{pageCount}  1.下一页  2.上一页  0.返回");
                 string input = TerminalPlay.ReadLine();
                 if (input == null)
                 {
@@ -1281,7 +1287,9 @@ namespace LostCompound.Tools.Players
             // ⚠️ 清单必须按**层数**取（EnvironmentCatalog.ForLayer）：
             //    熔岩瀑布固定第 1 层，第 2 层起永远不再出现（Hyberty裁定 2026-11-01）。
             //    这里若直接用 EnvironmentCatalog.All，自选菜单里就又能选到熔岩瀑布了。
-            IReadOnlyList<(string Name, EnvType Type)> catalog = EnvironmentCatalog.ForLayer(GameProgress.Layer);
+            EnvType current = restart ? EnvType.None : tmg.LayerEnvironment?.Type ?? EnvType.None;
+            var catalog = EnvironmentCatalog.ForLayer(GameProgress.Layer, current,
+                restart ? EnvType.None : PreviousEnvironment);
             string envName;
             EnvType nextEnvType;
             if (catalog.Count == 0)
@@ -1310,6 +1318,7 @@ namespace LostCompound.Tools.Players
             screen.Uninstall();
             LoadingAnimation.PlayCentered($"进入第 {GameProgress.Layer} 层 · {envName}", "正在切换环境", "正在生成地图", "正在初始化房间", "正在准备补给", "正在重建界面");
             map = newTmg.Grid;
+            PreviousEnvironment = current;
             tmg = newTmg;
             screen = CreateScreenFor(tmg);
             screen.Install();

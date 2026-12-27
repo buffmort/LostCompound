@@ -36,21 +36,35 @@ namespace LostCompound.Tools.Players
         public double Shield { get; set; }
 
         /// <summary>
-        /// 增加护盾。用方法而不是裸写 `Shield += x`：CONVENTIONS 2.3 规定
-        /// 「累加语义用 AddXxx 方法」，与 Monster.AddShield / AddSkipTurn 保持同一写法。
+        /// 只保留较高的护盾值，重复施加不会累加。
         /// </summary>
-        public void AddShield(double amount) => Shield += amount;
+        public void AddShield(double amount) => Shield = Math.Max(Shield, amount);
+
+        private double DefenseShield => DifficultyValues.DefenseShield(Def, GameProgress.Layer);
+        private int _defenseTurns;
+        private double _defenseRemaining;
+
+        private void Defend()
+        {
+            double amount = DefenseShield;
+            AddShield(amount);
+            _defenseTurns = 2;
+            _defenseRemaining = Math.Max(_defenseRemaining, amount);
+            if (PlaytestRecorder.Enabled)
+                PlaytestRecorder.Record("DEFEND", new { amount, remaining = _defenseRemaining, shield = Shield });
+            Console.WriteLine($"你架起防御。护盾 {Shield:F1}，防御盾持续到下回合结束。");
+            RefreshStatus();
+        }
 
         /// <summary>
         /// 本局累计的战斗次数（设计：每进入一场战斗 +1）。
         ///
-        /// 用途：<see cref="Rooms.MobSpawner"/> 按它提高「这一战多出几只怪」的概率
-        /// （0.1 + 0.01 × FightCount，Boss 战再 ×0.5）。
+        /// 用于对局统计。怪物数量由地图层数决定。
         ///
         /// 语义与生命周期：
         ///   · **累加**语义（CONVENTIONS 2.3），所以出口是 <see cref="AddFightCount"/>，
         ///     不在外部直接赋值；
-        ///   · 每局新建 <see cref="Player"/> 时从 0 开始，**不持久化**（没有存档系统）；
+        ///   · 新局从 0 开始，续玩时恢复存档计数；
         ///   · 计数点在 <see cref="SetInBattle(bool)"/> 的 `true` 分支 ——
         ///     Tools.RunBattle 每场战斗只调用一次 SetInBattle(true)（见那里的 try/finally），
         ///     所以不会重复计数；调试战斗同样算一场。
@@ -252,20 +266,16 @@ namespace LostCompound.Tools.Players
             double shieldAtEntry = Shield;
 
             // 无视 DEF 与盾时，最终伤害就是原始伤害（下面还要再乘一次装备减伤）
-            double realDmg = ignoreDefenseAndShield ? dmg : Calculator.ApplyDefense(Def, dmg);
+            // 玩家 DEF 最多挡住单次来伤的一半。护盾和装备减伤仍在之后结算。
+            double realDmg = ignoreDefenseAndShield ? dmg : Math.Max(dmg * 0.5, Calculator.ApplyDefense(Def, dmg));
 
             // ── 装备减伤（IDamageReduction，如斗篷 20%）──
             // 位置：**DEF 之后、盾之前**，即它是「算最终伤害」的最后一步，和 DEF 同一段。
             // 为什么必须排在盾前面：§7.1 的口径是「盾按**最终伤害** 1:1 抵扣」——
             //   盾的每一层都不该被别的减免再削一次。减伤既然也在减少最终伤害，
             //   就必须和 DEF 一样排在盾之前，否则「打来 10 点、盾 20」时盾白丢 2 点价值。
-            // 为什么不能排在 DEF 之前：DEF 走的是减法公式（RealDmg = max(dmg - 0.5 × DEF, 1)，
-            //   系数 0.5 见 Calculator.DefCoefficient）。
-            //   先乘 0.8 再减 DEF 会让 DEF 也少挨一份，而且小伤害会被最低 1 夹得更狠：
-            //   打来 4 点、DEF = 5（减免 2.5）、20% 减伤 → 正确顺序 max(4 - 2.5, 1) = 1.5，
-            //   再 ×0.8 = 1.2；先减伤则是 4 × 0.8 = 3.2 → max(3.2 - 2.5, 1) = 1 ——
-            //   比该有的 1.2 还低，等于多减了不该减的那一份。
-            // 这一步只做乘法，不碰 Shield、不碰 DEF、不改「DEF 先于盾」的顺序。
+            // 例如 4 点来伤、5 DEF，减免封顶后剩 2 点，斗篷再减至 1.6。
+            double defSave = dmg - realDmg;
             realDmg *= DamageReductionMultiplier() * (CurrentEnvironment?.IncomingDamageMultiplier ?? 1.0);
 
             // 无视护盾时不进「盾挡下」那条分支，也不清盾 —— 盾原样留着
@@ -273,10 +283,9 @@ namespace LostCompound.Tools.Players
             {
                 // 盾够厚：完全挡住，血量一点不掉
                 Shield -= realDmg;
-                // 报「原始 → 实际」的差：玩家看到「打来 10」却只听到一句「挡下了」，
-                // 根本不知道自己为什么没掉血（DEF 减免了多少？盾原本多厚？）。
-                if (!summarize) Console.WriteLine("护盾全部挡下了这次攻击（原伤害 {0:F1}，DEF {1:F1} 减免 {2:F1}，剩余护盾 {3:F1}）",
-                    dmg, Def, dmg - realDmg, Shield);
+                UpdateDefenseRemaining(Math.Min(_defenseRemaining, Shield), "absorbed");
+                if (!summarize) Console.WriteLine("护盾挡下 {0:F1} 点伤害（原伤害 {1:F1}，DEF 减免 {2:F1}，剩余护盾 {3:F1}）",
+                    realDmg, dmg, defSave, Shield);
                 // ⚠️ 这条提前 return 上**不**通知装备「受伤了」（IOnDamaged）：本项目的口径是
                 //   「真的受伤 = 血被扣了」，被盾全挡下的一跳并没有打到身上，斗篷的耐久
                 //   （受伤 50 次后破损）不该因为盾厚而被消耗。realDmg 为 0（如 100% 减伤）也走这里。
@@ -290,6 +299,7 @@ namespace LostCompound.Tools.Players
             if (!ignoreDefenseAndShield)
             {
                 Shield = 0;
+                UpdateDefenseRemaining(0, "absorbed");
             }
             lock (_radiationGate)
             {
@@ -297,12 +307,14 @@ namespace LostCompound.Tools.Players
                 if (Hp <= 0) TryNuclearDeathSave();
             }
             // 明细只在「真的有减免」时才写，否则就是一串 0 —— 那比不写还吵。
-            double defSave = ignoreDefenseAndShield ? 0 : dmg - realDmg;
+            double otherSave = dmg - defSave - realDmg;
             double shieldSave = ignoreDefenseAndShield ? 0 : (shieldAtEntry - Shield);
-            if (!summarize && (defSave > 0.05 || shieldSave > 0.05))
+            if (!summarize && (defSave > 0.05 || shieldSave > 0.05 || Math.Abs(otherSave) > 0.05))
             {
                 List<string> parts = [];
                 if (defSave > 0.05) parts.Add("DEF " + Def.ToString("F1") + " 减免 " + defSave.ToString("F1"));
+                if (Math.Abs(otherSave) > 0.05)
+                    parts.Add((otherSave > 0 ? "其他减伤 " : "额外伤害 ") + Math.Abs(otherSave).ToString("F1"));
                 if (shieldSave > 0.05) parts.Add("护盾挡下 " + shieldSave.ToString("F1"));
                 Console.WriteLine("你受到 {0:F1} 点伤害（原伤害 {1:F1}，{2}）。",
                     remaining, dmg, string.Join("，", parts));
@@ -587,24 +599,26 @@ namespace LostCompound.Tools.Players
         }
 
         /// <summary>
-        /// 回合开始的护盾重置：护盾是「本回合」的资源，不跨回合累积。
-        ///
-        /// 为什么是「清零后让有盾的装备各加一次」而不是直接写 Shield = 0：
-        ///   否则盾牌（+5）只在开战那一回合有用，之后永远为 0，等于把道具废掉。
-        ///
-        /// 为什么**不再**复用 ApplyEquipmentPassives（改造前就是那么写的，那是个真 bug）：
-        ///   那个方法在「先把 Atk/Def 还原成基础值」的同时会把 Def 也还原掉，于是金属的
-        ///   「消耗 1 块永久 +1 DEF」（Items\Materials\Metal.cs）会在下一回合开头被**静默**冲掉。
-        ///   根因是两类东西被混在了一条通道里：护盾是**资源**（每回合重置，Hyberty明确要的），
-        ///   Atk/Def 是**派生值**（只在装备变化 / 开战 / 修正量变化时重算）。
-        ///   现在拆开：这里只走 IShieldSource 这条「只算盾」的通道，不碰派生值。
-        ///
-        /// 语义（与改造前一致）：以前护盾跨回合累积（连续防御两次能攒到 10 盾），
-        ///   现在防御给的 5 点只在「本回合内」有效 —— 挡怪物回合那一刀，回合结束就没了。
+        /// 防御只保留一次剩余量。装备刷新不推进回合，也不延长防御。
         /// </summary>
         private void ResetShieldForTurn()
         {
-            Shield = 0;
+            if (_defenseTurns > 0) _defenseTurns--;
+            if (_defenseTurns == 0) UpdateDefenseRemaining(0, "expired");
+            RefreshEquipmentShield();
+        }
+
+        // 装备盾和主动防御取较高值，只统计实际扣掉的主动防御部分。
+        private void UpdateDefenseRemaining(double remaining, string reason)
+        {
+            if (PlaytestRecorder.Enabled && remaining < _defenseRemaining)
+                PlaytestRecorder.Record("DEFENSE_CHANGE", new { reason, amount = _defenseRemaining - remaining });
+            _defenseRemaining = remaining;
+        }
+
+        private void RefreshEquipmentShield()
+        {
+            Shield = _defenseTurns > 0 ? _defenseRemaining : 0;
             ForEachEquippedItem(item =>
             {
                 if (item is IShieldSource shieldSource) shieldSource.ApplyShield(this);

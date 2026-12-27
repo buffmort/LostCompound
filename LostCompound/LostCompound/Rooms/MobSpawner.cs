@@ -153,137 +153,42 @@ namespace LostCompound.Rooms
             new("放射僵尸", () => new RadioactiveZombie(), 1, int.MaxValue, 1),
         ];
 
-        /// <summary>
-        /// 一场战斗里同时出现的怪物数上限（= 敌人框能显示的 7 行）。
-        ///
-        /// 与 <see cref="UI.ConsoleScreen.MaxEnemyRows"/> 是同一个数字的两端：
-        /// 这里是「生成侧」的封顶，那里是「显示侧」的封顶。两处必须一起改，
-        /// 否则会生成第 8 只、而敌人框只画得下 7 行（静默丢一行）。
-        /// </summary>
-        public const int MaxMonsters = 7;
+        public const int MaxMonsters = 3;
 
-        /// <summary>基础「多出一只」概率（0 点战斗计数时）。</summary>
-        private const double BaseExtraChance = 0.1;
-
-        /// <summary>每 1 点战斗计数增加的「多出一只」概率。</summary>
-        private const double ChancePerFightCount = 0.01;
-
-        /// <summary>Boss 战的概率系数（Hyberty裁定：Boss 战算计数，但概率降为原来的 0.5）。</summary>
-        private const double BossChanceMultiplier = 0.5;
-
-        /**
-         * 按环境类型、当前层数与战斗计数生成本轮战斗的怪物列表（普通战斗入口）。
-         *
-         * 多怪公式（Hyberty原话换算）：
-         *     chance    = 0.1 + 0.01 × fightCount      // Boss 战再 × 0.5
-         *     guaranteed = floor(chance)               // 必然多出的只数
-         *     remainder  = chance - guaranteed         // 余数 → 概率多出 1 只
-         *     extra      = guaranteed + (rand < remainder ? 1 : 0)
-         *     total      = min(1 + extra, MaxMonsters)
-         *
-         * 自查：
-         *     fightCount = 0   → 0.10 → 1~2 只
-         *     fightCount = 90  → 1.00 → 必定 2 只
-         *     fightCount = 110 → 1.20 → 必定 2 只 + 20% 第 3 只
-         *     fightCount = 600 → 7.00 → 封顶 7 只
-         *
-         * 每多出的一只都**独立**从池里抽（可以重复抽到同一种怪），
-         * 并且每次都重新按层数过滤 —— 所以僵尸 / 骷髅默认只会在第 1-3 层出现
-         * （唯一例外是「过滤后为空」的兜底，见 <see cref="SpawnOne"/>）。
-         *
-         * 参数：
-         *   layer     当前地图层数（从 1 开始）。防御性处理：layer < 1 时按第 1 层算，
-         *             免得将来某个调用方传 0 / 负数把僵尸与骷髅整个过滤掉。
-         *   fightCount 本场战斗开始前的累计战斗次数（Player.FightCount）。
-         *   isBoss     Boss 战：概率 ×0.5。
-         */
-        public static List<Monster> Spawn(EnvType envType, int layer, int fightCount, bool isBoss = false)
+        public static int RollSpawnCount(int layer, bool isBoss = false)
         {
-            int total = RollSpawnCount(fightCount, isBoss);
-            return SpawnMany(envType, layer, total);
+            (int pairs, int triples) = layer switch
+            {
+                <= 2 => (15, 0),
+                <= 4 => (35, 0),
+                <= 6 => (50, 5),
+                <= 8 => (55, 15),
+                <= 10 => (55, 25),
+                _ => (50, 35)
+            };
+            // 首领战的双怪、三怪概率分别减半，余量归单怪。
+            int roll = Random.Shared.Next(isBoss ? 200 : 100);
+            return roll < triples ? 3 : roll < triples + pairs ? 2 : 1;
         }
 
-        /**
-         * Boss 房的「额外小怪」入口：Boss 本身固定只有一只，额外小怪从普通池里抽。
-         *
-         * 为什么单独开一个入口而不是让 BossRoom 调 Spawn 再拼：
-         *   Spawn 的返回值包含「本场战斗的基础 1 只」，Boss 房里那 1 只已经被龙占了；
-         *   直接拼会得到「龙 + 1~7 只小怪」= 最多 8 只，超出敌人框的 7 行。
-         *   这里明确返回 **total - 1** 只额外小怪，且再夹到 MaxMonsters - 1（= 6），
-         *   保证「龙 + 额外小怪」总数不超过 7。
-         *
-         * 概率仍用 Boss 系数（×0.5），与普通战斗的多怪公式同一份实现。
-         * 额外小怪走**同一套**「通用池 ∪ 环境专属池」逻辑 —— Boss 房不会另立规则。
-         */
-        public static List<Monster> SpawnExtras(EnvType envType, int layer, int fightCount)
-        {
-            int total = RollSpawnCount(fightCount, isBoss: true);
-            int extras = Math.Min(total - 1, MaxMonsters - 1);
-            return SpawnMany(envType, layer, extras);
-        }
+        public static List<Monster> Spawn(EnvType envType, int layer) =>
+            SpawnMany(envType, layer, RollSpawnCount(layer));
 
-        /**
-         * 纯函数：按战斗计数算出这一战总共生成几只怪（含基础 1 只）。
-         *
-         * 独立成一个方法，是为了让「概率 → 只数」这段公式只有一份实现：
-         * 普通战斗（<see cref="Spawn"/>）与 Boss 额外怪（<see cref="SpawnExtras"/>）
-         * 都走它，不会出现「两处各写一遍、改一处忘另一处」。
-         *
-         * fightCount 为负数时按 0 算（防御性：调用方传错不该把概率压到 0.1 以下）。
-         */
-        public static int RollSpawnCount(int fightCount, bool isBoss = false)
-        {
-            int safeFightCount = Math.Max(fightCount, 0);
-            double chance = BaseExtraChance + ChancePerFightCount * safeFightCount;
-            if (isBoss) chance *= BossChanceMultiplier;
+        public static List<Monster> SpawnExtras(EnvType envType, int layer) =>
+            SpawnMany(envType, layer, RollSpawnCount(layer, isBoss: true) - 1);
 
-            int guaranteed = (int)Math.Floor(chance);
-            double remainder = chance - guaranteed;
-            int extra = guaranteed + (Random.Shared.NextDouble() < remainder ? 1 : 0);
-
-            return Math.Min(1 + extra, MaxMonsters);
-        }
-
-        /**
-         * 生成 count 只怪。每只都**独立**调用 SpawnOne（独立抽池、独立过滤层数），
-         * 所以可以抽到同一种怪 —— 这正是「多只」的语义，不是 bug。
-         */
         private static List<Monster> SpawnMany(EnvType envType, int layer, int count)
         {
-            // 层数下限夹到 1：层数系统落地前，任何「未初始化 / 传错」的 0 都等价于第 1 层。
-            int currentLayer = Math.Max(layer, 1);
-
             List<Monster> monsters = [];
-
-            // ⚠️ count <= 0 必须**直接返回空列表**：Boss 房里 SpawnExtras 算出 extras=0
-            // （RollSpawnCount 返回 1，减 1 就是 0）时，这里若不拦，后面的
-            // 「双保险重抽」分支会对空列表做 monsters[0] 访问；更重要的是
-            // 万一将来有人把 for 循环的边界写成别的形式，0 也会被算成「至少 1 只」。
-            // 统一在入口收口：不生成就是不生成，调用方拿到空列表。
-            if (count <= 0) return monsters;
-
+            HashSet<string> excluded = [];
+            // 保留单只小怪时的限制，首领由 BossRoom 单独生成。
+            if (count == 1) excluded.UnionWith(["盾兵", "食人鱼"]);
             for (int i = 0; i < count; i++)
             {
-                // 只有「这一整场就 1 只」时才禁止这些怪：多怪物时它们才允许出场。
-                // 注意判定依据是 **count**（本场计划生成几只），不是 monsters.Count ——
-                // 后者在循环中还没填满，用它判断会把「多怪」误判成「单怪」。
-                //
-                // 盾兵：纯辅助，单只时没人可保护。
-                // 食人鱼（Hyberty 2026-11-21）：单只时玩家打死它身边的怪它就自灭，
-                //   构不成威胁 —— 所以单只场次换成池里别的怪。
-                bool multi = count > 1;
-                monsters.Add(SpawnOne(envType, currentLayer, allowShieldSoldier: multi, allowPiranha: multi));
+                Monster monster = SpawnOne(envType, Math.Max(layer, 1), excluded);
+                monsters.Add(monster);
+                if (monster is ShieldSoldier or Piranha or Camel) excluded.Add(monster.Name);
             }
-
-            // 双保险：万一因为兜底逻辑还是抽出了「只有一只盾兵」的场面，重抽一次（最多 8 次）。
-            // 为什么需要它：SpawnOne 的兜底分支会忽略层数过滤，理论上可能绕过上面的 count 判断。
-            // 重抽仍失败就保持原样（宁可出一只盾兵，也不能在这里死循环或崩）。
-            for (int attempt = 0; attempt < 8 && monsters.Count == 1 &&
-                   (monsters[0] is ShieldSoldier || monsters[0] is Piranha); attempt++)
-            {
-                monsters[0] = SpawnOne(envType, currentLayer, allowShieldSoldier: false, allowPiranha: false);
-            }
-
             return monsters;
         }
 
@@ -320,26 +225,10 @@ namespace LostCompound.Rooms
          * 为什么第 1 步不直接回退到岩浆怪：水淹洞穴第 4 层起出岩浆怪（熔岩专属怪）
          * 比出通用池的僵尸 / 骷髅更不符合环境设定；借用通用池的怪是偏差最小的临时解。
          */
-        private static Monster SpawnOne(EnvType envType, int layer, bool allowShieldSoldier = true, bool allowPiranha = true)
+        private static Monster SpawnOne(EnvType envType, int layer, HashSet<string> excluded)
         {
-            PoolEntry[] pool =
-                [.. CommonPool, .. EnvPool(envType)];
-
-            // 「盾兵只在多怪物时出现」：单只出场的场合由调用方传 false，
-            // 这里把池子里的盾兵整条过滤掉（按表里的名字过滤，最直接、也不用 new 一个实例来判类型）。
-            if (!allowShieldSoldier)
-            {
-                pool = pool.Where(m => m.Name != "盾兵").ToArray();
-            }
-
-            // 「食人鱼只在多怪物时出现」（Hyberty 2026-11-21）：
-            // 它单只刷出等于白送 —— 机制是「只能被 AOE 打 + 同伴死光自灭」，
-            // 孤零零一只时玩家只要打死它身边的怪它就自己没了，完全构不成威胁。
-            // 所以单只场次直接把它排除（与盾兵同一写法）。
-            if (!allowPiranha)
-            {
-                pool = pool.Where(m => m.Name != "食人鱼").ToArray();
-            }
+            PoolEntry[] pool = CommonPool.Concat(EnvPool(envType))
+                .Where(entry => !excluded.Contains(entry.Name)).ToArray();
 
             PoolEntry[] available =
                 pool.Where(m => m.FromLayer <= layer && layer <= m.ToLayer).ToArray();

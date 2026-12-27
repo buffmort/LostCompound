@@ -12,8 +12,8 @@ namespace LostCompound.Monsters
     public abstract class Monster
     {
         public double Hp { get; set; }
-        public double Atk { get; set; }
-        public double Str { get; set; }
+        /// <summary>普通攻击的单次伤害，玩家防御和护盾在受击时结算。</summary>
+        public double Damage { get; protected set; }
 
         /// <summary>
         /// 防御。**virtual**：少数怪物会在特定状态下改自己的防御
@@ -33,14 +33,14 @@ namespace LostCompound.Monsters
         /// 与旧的 Block（次数制）的本质区别：旧机制 1 点 Block 能完全免疫一次任意大的伤害
         /// （连 999 点也能全免），太超模；现在盾是按点数消耗的，5 点盾就是最多帮你扛 5 点伤害。
         ///
-        /// 为什么是 double：与 Hp / Def / Atk 一致，方便将来做「按比例给盾」的装备。
+        /// 为什么是 double：与 Hp / Def / Damage 一致，方便将来做「按比例给盾」的装备。
         /// 为什么是 protected internal set 而不是 public set：与原来的 Block 保持同一可见性，
         /// 派生类（如 TwistedPairP2 给兄弟加盾）和同程序集调用点都能写，外部只能读。
         /// </summary>
         public double Shield { get; protected internal set; }
 
-        /// <summary>增加护盾（与 Player.AddShield 同名同义）。按 CONVENTIONS 2.3 用累加方法而不是属性赋值。</summary>
-        public void AddShield(double amount) => Shield += amount;
+        /// <summary>同一轮获得多次护盾时只保留较高值。</summary>
+        public void AddShield(double amount) => Shield = Math.Max(Shield, amount);
 
         public int SkipTurn { get; set; }
 
@@ -442,12 +442,12 @@ namespace LostCompound.Monsters
         /// 的那类坑 —— 与当年 `Metal` 里 `p.Def += 1` 被下次 RecomputeStats 冲掉同型。
         ///
         /// 为什么不给 Monster 也加一套 RecomputeStats（方案 a）：
-        ///   1. 没有基础值可回退。怪物的 Atk/Def/Str 是在各子类构造器里**直接赋**的
+        ///   1. 没有基础值可回退。怪物的 Damage/Def 是在各子类构造器里**直接赋**的
         ///      （Zombie / Dragon / Dummy / LavaSlime 各写各的），Monster 上没有
         ///      对应 Player 的 BaseAtk/BaseDef/BaseStr，也没有 GrowBaseXxx。
         ///      「从基础值重算」第一步就无处取基础值，只能再加一组 BaseXxx 字段并回头改每个子类构造器。
         ///   2. 重算的触发点比玩家侧多一倍。玩家只有「加 buff / 移 buff」两个入口；
-        ///      怪物的 Atk/Def 还会在自己的 OnMonsterTurn 里被直接改（Dragon 的防御注释即是此意），
+        ///      怪物的 Damage/Def 还会在自己的 OnMonsterTurn 里被直接改，
         ///      任何一次这样的赋值都会被下一次重算冲掉 —— 静默失效比现在「根本不读」更难查。
         ///   3. 现状收益为零：目前挂在怪物身上的 buff 只有一例 —— BleedBuff（每回合扣血），
         ///      它不覆写那三个属性；唯一覆写了 StrBonus 的 SuperMaleBuff 只可能挂在玩家身上。
@@ -471,18 +471,9 @@ namespace LostCompound.Monsters
         }
 
         /// <summary>
-        /// 本回合出手**之前**清一次护盾。默认什么都不做（恒等）。
-        ///
-        /// 为什么是虚方法而不是「所有怪都清」：
-        ///   目前只有沙葬者的设计书明确要求「护盾每回合重置」。
-        ///   龙也会加盾（<c>ShieldPerTurn = 5</c>）—— 如果给基类统一清空，
-        ///   龙的盾会在「它加完盾 → 玩家那一刀砍过来之前」就被清掉，数值直接废掉。
-        ///   所以这里按「谁的设计要重置，谁自己覆写」来做，不改变任何现有怪的行为。
-        ///
-        /// 调用点：<c>Tools.RunMonsterTurns</c>，每只怪每次出手前一次（被跳过的回合不调 ——
-        /// 被跳过等于这段窗口没经过它，盾该留到它真出手的那回合）。
+        /// 上一轮生成的护盾在本轮玩家行动结束后失效。
         /// </summary>
-        public virtual void ResetShieldForTurn() { }
+        internal void ResetShieldForTurn() => Shield = 0;
 
         // 跳过回合：返回"这次是否被跳过"，顺手扣一次计数
         public bool TryConsumeSkipTurn()

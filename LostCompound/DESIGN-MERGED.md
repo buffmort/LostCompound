@@ -9,7 +9,7 @@
 
 - C# / .NET 10 控制台 Roguelike。Hyberty 是作者遗留的 AI，成为底层逻辑并困在循环中，想找人一起玩。
 - 普通 10–12 层，困难 7–11 层，开局随机决定总层数并保存。地图 7×7 起，前六层每两层扩大一格，此后每层扩大一格，上限 13×13，放射性区域固定 10×10。
-- 第 1 层固定熔岩瀑布，最后一层固定放射性区域；倒数第 3 层固定矿洞，普通额外在倒数第 5 层固定矿洞。其他层在水淹洞穴、雾都城市、墓地、沙漠中随机，自选解锁仍受候选限制。
+- 任意连续三层环境互不相同，随机和自选都排除刚走过的两层环境。第 1 层固定熔岩瀑布，最后一层固定放射性区域，倒数第 3 层固定矿洞，普通额外在倒数第 6 层固定矿洞。其他层从水淹洞穴、雾都城市、墓地、沙漠中选取。存档记录上一层环境，重开时清空历史。
 - 击败当前 Boss 后输入 -1 换层，不能返回前一层。普通回复至满血，困难恢复最大生命的 50%，上限为最大生命。
 - 普通进入第二层可额外选药×1、水瓶×1、木头×3 或跳过。
 - 初始属性 HP 100、STR 3、ATK 20、DEF 5。每层开局五选一，共三轮，通关次数可增加轮数。
@@ -18,7 +18,7 @@
 - 地图默认只显示已到访房间及其相邻可通行房间。持有罗盘（背包或饰品栏）时，当前楼层完整地图可见，失去该道具后恢复正常迷雾；揭图只影响绘制，不改变房间的访问或清理状态。
 - Debug 主菜单独立提供「进入调试楼层」，自选难度、当前层、总层数与地形，从该层起点进入完整探索。可正常移动、战斗、触发房间事件和换层；退出、死亡、通关均不改写正式存档和玩家档案，返回主菜单恢复原有全局配置。
 - 主菜单可打开图鉴，记录正式对局亲自遭遇的怪物、见过的道具及进入的地形。怪物显示首次遭遇楼层与当时的属性；道具显示基础信息和已有装备效果说明。图鉴写入独立玩家档案，跨死亡、通关与存读档保留，未发现内容不显示，调试模式不登记新发现。
-- 首次进入水淹洞穴有 Hyberty 提示以及热硫补给。
+- 普通难度首次进入水淹洞穴时，Hyberty 赠送热硫罐 ×1 并提示用法。
 - 主要源码：[GameProgress](LostCompound/Tools/GameProgress.cs)、[EnvironmentCatalog](LostCompound/MapEnvironment/EnvironmentCatalog.cs)、[Player.UI](LostCompound/Tools/Players/Player.UI.cs)、[ProgressUnlocks](LostCompound/Tools/ProgressUnlocks.cs)。
 
 ## 二、难度及通关
@@ -32,7 +32,7 @@
 ## 三、战斗与环境
 
 - TUI 统一采用语义颜色：实际伤害与死亡为红色，护盾、防御与抵挡明细为蓝色，恢复和增益为绿色，物品获取为黄色，负面状态为紫色，警告为橙黄，界面标题与玩家地图位置为青色，空房间为白色。地图框底部附带房间符号图例；终端适配器继续输出纯文本。
-- 窗口尺寸变化时重新排版。地图以玩家为中心，移动时整张地图反向平移，边缘以空白补齐。优先显示完整墙体，空间不足时每格用房间符号和门向线条表示，视野外的房间随移动进入画面。日志按中英文显示宽度自动换行，房间记录按换行后的行数分页，存档与实测日志保留原文。
+- 窗口尺寸变化时重新排版。地图以玩家为中心，移动时整张地图反向平移，边缘以空白补齐。优先显示完整墙体，空间不足时每格用房间符号和门向线条表示，视野外的房间随移动进入画面。日志按中英文显示宽度自动换行，续行沿用原文对应位置的颜色。房间记录按换行后的行数分页，跨页续行也保留颜色。存档与实测日志保留原文。
 
 - 回合结算偏向玩家：怪物状态与玩家增益在回合开始结算；回合开始时已有的玩家负面状态在玩家行动（含额外行动）完成后、怪物行动前结算。当回合怪物新施加的负面状态在下一回合玩家行动后首次结算；玩家先击败全部敌人则直接获胜。
 
@@ -43,16 +43,18 @@
 - 探索房间保留房间事件日志的最近内容及完整 Hyberty 探索对话。打开背包、合成、饰品等菜单后回到探索界面，会恢复该房间记录。探索中输入 10 可分页查看记录；当前楼层的记录随存档保留，再次进入房间时可回看。回看不重复触发剧情、停顿或消耗行动。
 - 进入高温房间时在日志提示，探索与战斗日志框标题显示「高温」，信息栏显示水量和力量惩罚。探索背包在选定道具或返回时清除旧清单，保留道具结果；加载条与血条统一以 `█` 和 `-` 显示进度。
 
-攻击采用 Calculator 计算，普通 DEF 系数 0.5，困难 1.0；护盾抵扣最终伤害。机制真伤不消耗护盾或触发普通受伤回调。环境辐射以后台时间推进，非环境辐射按回合处理。战斗有 Buff、环境、意图、玩家回合、额外行动、怪物回合等结算阶段。
+玩家普攻采用 `2 + STR × √ATK`。怪物直接使用单次伤害「打 X」，意图显示防御与护盾结算前的数值。普通 DEF 系数 0.5，困难 1.0；护盾抵扣最终伤害。机制真伤不消耗护盾或触发普通受伤回调。环境辐射以后台时间推进，非环境辐射按回合处理。战斗有 Buff、环境、意图、玩家回合、额外行动、怪物回合等结算阶段。
+
+玩家选择防御获得 `5 + DEF × 0.4 × 当前层数` 点护盾，剩余护盾持续至下一回合结束，战斗结束时清除。重复防御刷新持续时间。玩家和怪物的护盾均不叠加，取当前剩余值与新护盾值中较高者。怪物获得的护盾保护下一轮玩家行动，随后在怪物阶段开始时统一清除，即使怪物跳过行动也会过期。
 
 七种环境均有实际类及环境工厂登记。具体规则见下表和源码附录。
 
 | 环境 | 当前规则 |
 |---|---|
 | 熔岩瀑布 | 普通掉水 3–7、困难 15–20；缺水 STR 惩罚系数 0.006 / 0.01；岩浆事件损水 25 / 40 |
-| 水淹洞穴 | 水位整层共享，达到 15 玩家死亡；普通开战时若超过 8 则降至 8，胜利排水 3；水位涨 1/涨 2/不变概率 50/10/40，困难 40/20/40；热硫封堵 3/2 回合 |
+| 水淹洞穴 | 水位整层共享，达到 15 玩家死亡；普通开战水位上限 8，涨潮者战上限 4（首次自然涨水前），胜利排水 3；水位涨 1/涨 2/不变概率 50/10/40，困难 40/20/40；热硫封堵 3/2 回合 |
 | 雾都城市 | 玩家有追加行动机制；怪物生命倍率已经恢复为 1；环境受伤倍率 1.1/1.2，咖啡几率 70%/50% |
-| 墓地 | 每回合恐惧增加 2/5，受到攻击 5/10，平复 3/5 |
+| 墓地 | 初始恐惧 20，每点恐惧使玩家 ATK +1，超过 100 死亡。每回合恐惧增加 2/5，受到攻击 5/10，平复 3/5 |
 | 矿洞 | 换镐子消耗当前 HP 的 50%/70% |
 | 沙漠 | 采沙 5/3 |
 | 放射性区域 | 固定最后一层，普通最少矿脉 3，困难 2；挖矿产量 3–5/1–3；独立辐射线程 |
@@ -74,7 +76,8 @@
 | CemeteryFearPerTurn | 2 | 5 |
 | CemeteryFearPerAttack | 5 | 10 |
 | CemeteryCalmPerTurn | 3 | 5 |
-| HybertyDuelStr | 3.5 | 3.5 + 1.5 * playerHpRatio |
+| HybertyDuelDamage | 22 | 30 |
+| HybertyTripleHitDamage | 1 | 1.5 |
 | HybertyDamageCapBypassRatio | 0.20 | 0.10 |
 | HybertyLifeDrainRatio | 0.05 | 0.10 |
 | DefCoefficient | 0.5 | 1.0 |
@@ -123,12 +126,12 @@
 
 | 阶段 | 玩家接触的剧情 |
 |---|---|
-| 普通一周目第 1 层 | 首次探索普通房间时交流，Hyberty 表现为同样被困的陌生人，介绍自己。 |
-| 第 2–3 层 | 询问玩家情况，谈及寻找出口，并逐渐表现出对迷宫的熟悉。若进入水淹洞穴，仍收到热硫与使用提示。 |
+| 普通首次相遇 | 首次探索普通房间时交流，Hyberty 表现为同样被困的陌生人，介绍自己。每个玩家档案只播一次。 |
+| 第 2–3 层 | 询问玩家情况，谈及寻找出口，并逐渐表现出对迷宫的熟悉。若进入水淹洞穴，普通难度首次进入时收到热硫罐与使用提示。 |
 | 第 4–7 层 | 随机交流游戏、时间、独处和休息等话题，逐渐积累信任。 |
 | 第 8 层起 | 随机谈及离开、告别等话题，增加悬念。 |
-| 最后一层起点 | Hyberty 表示会在最后一扇门内等待玩家。 |
-| 首次进入最终房 | 揭晓 Hyberty 就是最终 Boss。他说「不过，想从这里出去的话，还得过我这一关。」「准备好了吗？」首次相遇不透露破窗方式。 |
+| 最后一层起点 | Hyberty 告诉玩家只剩最后一扇门，有件事要当面说。 |
+| 首次进入最终房 | 揭晓 Hyberty 就是最终 Boss。他说「想从这里出去的话，还得过我这一关。」「准备好了吗？」首次相遇不透露破窗方式。 |
 | 首次失败后重试 | 放射性区域出现镐子与窗框线索；在最终房门外可以搜查维修箱并组装镐子（普通难度、未使用过该维修箱）。 |
 | 结局「窗外」 | 破窗后玩家自动移到 B 房上下左右相邻的一格，优先落在地图内的空地。若四周没有空地，落在相邻格。落地时不触发房间事件，地图短暂停留后播放结局。Hyberty 留在房间中并希望玩家再次回来，解锁困难。 |
 | 结局「再见」 | 正式普通决斗获胜后，Hyberty 表示期待再次切磋。 |
@@ -143,17 +146,19 @@
 >
 > Hyberty：这次应该能打得久一点了。
 
-普通首次通关前，首次探索空房、战斗房或宝箱房时保证触发初识对话，陌生人在自报姓名前以「???」显示，之后以「Hyberty」显示。之后每次首次结算这些房间时有 25% 概率从当前剧情阶段的未读台词随机抽取一段。随机台词共 16 段，按第 1–3、4–7、8 层起分池；同一局每段最多触发一次，已读 ID 随存档保存。最后一层起点及最终 Boss 揭晓为固定剧情。台词直接进入日志，正式游戏逐句停顿 700ms，终端适配器及重定向输出跳过停顿。对话不占用回合或要求额外输入。重试最终战时 Hyberty 会认出玩家。困难与 Fatal 逐步揭晓循环的真相。
+普通模式每局首次结算空房、战斗房或宝箱房时触发相遇，之后首次结算这些房间时有 25% 概率再次相遇。每次播完一轮相遇对话，玩家档案中的 count 增加 1。第 1 次打招呼，陌生人在自报姓名前以「???」显示。第 2–10 次用基础招呼，第 11–15 次逐渐简短，第 16 次起按顺序循环播放「o/」「你好」等短句。
+
+普通首次通关前，从第 4 次相遇开始，每层首次相遇可接一段未读剧情。随机剧情共 16 段，按第 1–3、4–7、8 层起分池，已读 ID 随玩家档案跨局保留。剧情用尽后仍会循环短招呼并累计 count。最后一层起点、最终 Boss、补给留言和结局独立于相遇计数。回看房间记录不计数，调试楼层单独记录。台词直接进入日志，正式游戏逐句停顿 1000ms，终端适配器及重定向输出跳过停顿。对话不占用回合或要求额外输入。重试最终战时 Hyberty 会认出玩家。困难与 Fatal 逐步揭晓循环的真相。
 
 ### 四点二、战斗机制
 
 进入 Hyberty 战斗时，背包中每组超过 10 的道具数量降至 10。调试战斗可独立选择普通、困难、Fatal 第一或第二阶段、当前楼层、总层数、地形及战斗类型（自选怪物、按该层刷普通怪或本层 Boss）；可直接挑战 Hyberty 正式决斗或破窗阶段。调试结束恢复原层数、总层数、种子及难度，调试遭遇不写入正式玩家档案。
 
-破窗阶段 HP = (入场 HP × 20 + 7810.8) × max(入场 HP / 最大 HP, 0.4)，ATK 50，STR 5，普通攻击与生命扣除交替。破窗成功结束战斗，不需击杀。
+破窗阶段 HP = (入场 HP × 20 + 7810.8) × max(入场 HP / 最大 HP, 0.4)，打 37，普通攻击与生命扣除交替。破窗成功结束战斗，不需击杀。
 
-正式决斗基础 HP 普通 256（2⁸）、困难 512（2⁹）；ATK 32，STR 普通 3.5、困难 3.5 + 1.5 × 玩家 HP 比例。攻击力按斐波那契增长（5/3 回合，佩戴 Hyberty 变量时 7 回合）。单次受伤上限为 (当前 HP + 最大 HP) × 10%，当玩家 HP 低于 20%/10% 时取消限制。所有 Boss（包括 Hyberty 的两种阶段）开战时生命再乘当前层系数：普通为 1 + 0.05 × 层数，困难为 1 + 0.1 × 层数；与地形生命倍率相乘，并同步 Hyberty 的最大生命。
+正式决斗基础 HP 普通 256（2⁸）、困难 512（2⁹）；基础伤害普通 22、困难 30。普攻伤害按斐波那契增长（5/3 回合，佩戴 Hyberty 变量时 7 回合）。单次受伤上限为 (当前 HP + 最大 HP) × 10%，当玩家 HP 低于 20%/10% 时取消限制。所有 Boss（包括 Hyberty 的两种阶段）开战时生命再乘当前层系数：普通为 1 + 0.05 × 层数，困难为 1 + 0.1 × 层数；与地形生命倍率相乘，并同步 Hyberty 的最大生命。
 
-技能包括普通攻击、扣除玩家当前生命 5%/10%、盾 100 并跳过 2 回合、一次 DEF +10、烧背包 1/2 件、永久流血 1/2、三段攻击（每段 STR × 0.3）、净化并恢复自身最大 HP 的 5%、让玩家跳过 1 回合、自身 HP <30 时处决。佩戴 Hyberty 变量时有 10% 几率挡下攻击，其余普攻乘 0.6。
+技能包括普通攻击、扣除玩家当前生命 5%/10%、盾 100 并跳过 2 回合、一次 DEF +10、烧背包 1/2 件、永久流血 1/2、三段攻击（每段普通 1、困难 1.5）、净化并恢复自身最大 HP 的 5%、让玩家跳过 1 回合、自身 HP <30 时处决。佩戴 Hyberty 变量时有 10% 几率挡下攻击，其余普攻乘 0.6。
 
 ## 五、当前全部已登记道具
 
@@ -180,16 +185,16 @@
 | 16 | 万能药 | 5 | 每片 3 次，首次永久 STR +0.25、ATK +5、最大 HP +5；每次恢复最大 HP 的 50%、移除 3 层流血并跳过 1 回合。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
 | 17 | 金属罐 | 10 | 放射金属罐合成材料。 | [MetalCan.cs](LostCompound/Items/Containers/MetalCan.cs) |
 | 18 | 放射金属罐 | 10 | 饰品栏屏蔽非环境辐射；自身辐射参数间隔 10、每次 2。 | [RadioactiveMetalCan.cs](LostCompound/Items/Equipment/RadioactiveMetalCan.cs) |
-| 19 | 热硫罐 | 5 | 使目标跳过 1 回合，群体伤害 10；用罐保存热硫。 | [HeatSulphurCan.cs](LostCompound/Items/Containers/HeatSulphurCan.cs) |
-| 20 | 药 | 5 | 每片 3 次；首次最大 HP +5，每次恢复 15 HP。 | [Medicine.cs](LostCompound/Items/Consumables/Medicine.cs) |
+| 19 | 热硫罐 | 5 | 完整继承热硫的击晕、群体伤害和堵水效果，密封保存不会冷却。 | [HeatSulphurCan.cs](LostCompound/Items/Containers/HeatSulphurCan.cs) |
+| 20 | 药 | 5 | 每片 3 次；首次最大 HP +3，每次恢复 15 HP。 | [Medicine.cs](LostCompound/Items/Consumables/Medicine.cs) |
 | 21 | 铁剑 | 不可堆叠 | ATK +7。 | [IronSword.cs](LostCompound/Items/Equipment/IronSword.cs) |
 | 22 | 磷化剑 | 不可堆叠 | ATK +15，每次命中施加 1 点流血、持续 3 回合。 | [PhosphorusSword.cs](LostCompound/Items/Equipment/PhosphorusSword.cs) |
 | 23 | 辐射剑 | 不可堆叠 | 饰品栏 ATK +20、STR +3；普通每 2 回合、困难每回合承受 1 点机制伤害。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
-| 24 | 盔甲 | 不可堆叠 | DEF +10。 | [Armor.cs](LostCompound/Items/Equipment/Armor.cs) |
+| 24 | 盔甲 | 不可堆叠 | DEF +8。 | [Armor.cs](LostCompound/Items/Equipment/Armor.cs) |
 | 25 | 盖革计数器 | 不可堆叠 | 放在饰品栏可增加环境辐射间隔（按 RadioactiveArea.GeigerMultiplier）。 | [GeigerCounter.cs](LostCompound/Items/Equipment/GeigerCounter.cs) |
 | 26 | 毒气弹 | 10 | 群体直接伤害 10/8，流血 3 持续 2 回合，自伤 2/3。 | [GasBomb.cs](LostCompound/Items/Consumables/GasBomb.cs) |
 | 27 | 斗篷 | 不可堆叠 | DEF +5，受伤减免 20%，承受 50 次实际伤害后破损。 | [Cloak.cs](LostCompound/Items/Equipment/Cloak.cs) |
-| 28 | 盾 | 不可堆叠 | 护盾 +5。 | [Shield.cs](LostCompound/Items/Equipment/Shield.cs) |
+| 28 | 盾 | 不可堆叠 | 每回合提供 5 点护盾，与其他护盾取较高值。 | [Shield.cs](LostCompound/Items/Equipment/Shield.cs) |
 | 29 | 压缩沙瓶 | 不可堆叠 | 全部怪物跳过 2 回合；非 Boss 当前 HP 低于玩家当前 HP 的一半时直接处死。 | [CompressedSandBottle.cs](LostCompound/Items/Consumables/CompressedSandBottle.cs) |
 | 30 | 咖啡 | 99 | 可重复获得；饮用后 STR 倍率每回合 0.8–1.5，持续普通 15/困难 10 回合。第二次及之后饮用前警告并确认，确认后当前 HP 减半、首次获得永久「猝死风险」Buff，并刷新咖啡效果。 | [Coffee.cs](LostCompound/Items/Consumables/Coffee.cs) |
 | 31 | 红磷 | 99 | 全部敌人流血 3 持续 2 回合，同时获得盾 3。 | [RedPhosphorus.cs](LostCompound/Items/Consumables/RedPhosphorus.cs) |
@@ -266,35 +271,37 @@
 
 | 类型 | 当前初值/关键参数（代码摘要） |
 |---|---|
-| [RadioactiveZombie](LostCompound/Monsters/Elite/RadioactiveZombie.cs) | public override MonsterRank Rank => MonsterRank.Elite;；public const double BaseHp = 90;；public const double BaseAtk = 10;；public const double BaseDef = 5;；public const double BaseStr = 0;；public const double AtkPerRadiationStack = 4;；public const int StacksPerHit = 1;；private const int RadiationStackTurns = 9;；Name = "放射僵尸";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef; |
-| [Tidecaller](LostCompound/Monsters/Boss/Tidecaller.cs) | public override MonsterRank Rank => MonsterRank.Boss;；public const int AttackDamage = 11;；public const int SurgeWater = 4;；public const int SurgeHeal = 6;；public const int SurgeEvery = 2;；private const double BaseHp = 70;；private const double BaseDef = 5;；public const int MinLootSand = 0;；public const int MaxLootSand = 0;；Name = "涨潮者";；Hp = BaseHp;；Atk = AttackDamage;；Def = BaseDef; |
-| [Piranha](LostCompound/Monsters/Normal/Piranha.cs) | public const double MaxHp = 10;；Name = "食人鱼";；Hp = MaxHp;；Atk = 0;      // 伤害是固定值，不走攻击公式（见类注释②）；Str = 0;；Def = 0;；public override MonsterRank Rank => MonsterRank.Normal;；Hp = 0; |
-| [Mummy](LostCompound/Monsters/Elite/Mummy.cs) | public override MonsterRank Rank => MonsterRank.Elite;；public const double BaseHp = 100;；public const double BaseDef = 10;；public const double BaseAtk = 3;；public const double AttackChance = 0.5;；public const int VulnerabilityStacks = 50;；public const int MinLootCloth = 2;；public const int MaxLootCloth = 5;；public const int MinLootSand = 5;；public const int MaxLootSand = 10;；Name = "木乃伊";；Hp = BaseHp;；Atk = BaseAtk;；Str = 0;；Def = BaseDef; |
-| [ArmoredHulk](LostCompound/Monsters/Normal/ArmoredHulk.cs) | private const double BaseHp = 60;；private const double BaseDef = 8;；private const double BaseAtk = 13;；private const double OpeningArmor = 15;；private const double ArmorLossPerHit = 3;；Name = "装甲";；Hp = BaseHp;；Atk = BaseAtk;；Str = 3;；Def = BaseDef + OpeningArmor;；public override MonsterRank Rank => MonsterRank.Normal;；Def = Math.Max(0, Def - ArmorLossPerHit); |
+| [RadioactiveZombie](LostCompound/Monsters/Elite/RadioactiveZombie.cs) | public override MonsterRank Rank => MonsterRank.Elite;；public const double BaseHp = 90;；public const double BaseDamage = 10;；public const double BaseDef = 5;；public const double DamagePerRadiationStack = 4;；public const int StacksPerHit = 1;；private const int RadiationStackTurns = 9;；Name = "放射僵尸";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef; |
+| [Tidecaller](LostCompound/Monsters/Boss/Tidecaller.cs) | public override MonsterRank Rank => MonsterRank.Boss;；public const int AttackDamage = 11;；潮涌水位普通 +3、困难 +4；public const int SurgeHeal = 6;；public const int SurgeEvery = 2;；private const double BaseHp = 70;；private const double BaseDef = 5;；public const int MinLootSand = 0;；public const int MaxLootSand = 0;；Name = "涨潮者";；Hp = BaseHp;；Damage = AttackDamage;；Def = BaseDef; |
+| [Piranha](LostCompound/Monsters/Normal/Piranha.cs) | public const double MaxHp = 10;；Name = "食人鱼";；Hp = MaxHp;；Damage = BiteDamage;；Def = 0;；public override MonsterRank Rank => MonsterRank.Normal;；Hp = 0; |
+| [Mummy](LostCompound/Monsters/Elite/Mummy.cs) | public override MonsterRank Rank => MonsterRank.Elite;；public const double BaseHp = 100;；public const double BaseDef = 10;；public const double BaseDamage = 3;；public const double AttackChance = 0.5;；public const int VulnerabilityStacks = 50;；public const int MinLootCloth = 2;；public const int MaxLootCloth = 5;；public const int MinLootSand = 5;；public const int MaxLootSand = 10;；Name = "木乃伊";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef; |
+| [ArmoredHulk](LostCompound/Monsters/Normal/ArmoredHulk.cs) | private const double BaseHp = 60;；private const double BaseDef = 8;；private const double BaseDamage = 13;；private const double OpeningArmor = 15;；private const double ArmorLossPerHit = 3;；Name = "装甲";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef + OpeningArmor;；public override MonsterRank Rank => MonsterRank.Normal;；Def = Math.Max(0, Def - ArmorLossPerHit); |
 | [Dummy](LostCompound/Monsters/Normal/Dummy.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "测试假人";；Hp = 1000; |
-| [Camel](LostCompound/Monsters/Elite/Camel.cs) | public const double MaxHp = 50;；public const double BiteDamage = 5;；Name = "穿模骆驼";；Hp = MaxHp;；Atk = 0;      // 伤害是固定值，见类注释①；Str = 0;；Def = 0;；public override MonsterRank Rank => MonsterRank.Elite; |
-| [SandBurial](LostCompound/Monsters/Boss/SandBurial.cs) | public override MonsterRank Rank => MonsterRank.Boss;；public const double AttackDamage = 12;；public const double EmptyDevourDamage = 12;；public const int MaxHealPerBattle = 20;；public const int HealPerSand = 1;；public const int SandPerShield = 2;；public const int DevourEvery = 3;；public const double BaseStr = 2;；public const int MinLootSand = 20;；public const int MaxLootSand = 40;；private const double BaseHp = 80;；private const double BaseDef = 5;；Name = "沙葬者";；Hp = BaseHp;；Atk = AttackDamage; |
-| [Dragon](LostCompound/Monsters/Boss/Dragon.cs) | public override MonsterRank Rank => MonsterRank.Boss;；private const double MaxShield = 15;；private const double ShieldPerTurn = 5;；Atk = 10;      // 普通攻击力（可能不会被使用，因为我们会直接固定伤害）；Str = 0.0;     // 力量修正（若使用 Calculator.CalculateAttack 时需要）；Def = 5;       // 防御力 5；Hp = 80;       // 龙的生命值；Name = "龙";；Atk = atk;；Str = str;；Def = def;；Hp = hp;；Name = name; |
-| [Hyberty](LostCompound/Monsters/Boss/Hyberty.cs) | Name = "Hyberty";；Hp = _maxHp;；Atk = hasWindow ? 50 : 32;；Str = AttackStrength(player);；public override MonsterRank Rank => MonsterRank.Boss;；Str = AttackStrength(player); |
-| [Zombie](LostCompound/Monsters/Normal/Zombie.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Atk = 20;；Str = 0.5;；Def = 0;；Hp = 30;；Name = "僵尸";；Atk = atk;；Def = def;；Str = str;；Hp = hp;；Name = name; |
-| [LavaSlime](LostCompound/Monsters/Normal/LavaSlime.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "岩浆怪";；Hp = 30;      // 生命值（设计文档六：30；此前误写为 15、后又被误改成 80，现按文档改回 30）；Atk = 5;      // 攻击力；Str = 1;      // 力量（影响伤害）；Def = 5;       // 防御（用于玩家攻击岩浆怪时的减伤） |
-| [TwistedPairP1](LostCompound/Monsters/Boss/TwistedPairP1.cs) | public override MonsterRank Rank => MonsterRank.Boss;；Name = "Twisted Pair P1";；Hp = 30;；Def = 3; |
-| [SecondHandWorm](LostCompound/Monsters/Normal/SecondHandWorm.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 75;；public const double BaseAtk = 0;；public const double BaseDef = 0;；public const double BaseStr = 0;；public const int RadiationSpeedMultiplier = 2;；Name = "秒针虫";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef; |
-| [Parasite](LostCompound/Monsters/Normal/Parasite.cs) | private const double BaseHp = 45;；private const double BaseDef = 1;；private const double BaseAtk = 10;；private const int MaxContaminated = 3;；Name = "寄生虫";；Hp = BaseHp;；Atk = BaseAtk;；Str = 2;；Def = BaseDef;；public override MonsterRank Rank => MonsterRank.Normal; |
+| [Camel](LostCompound/Monsters/Elite/Camel.cs) | public const double MaxHp = 50;；public const double BiteDamage = 5;；Name = "穿模骆驼";；Hp = MaxHp;；Damage = BiteDamage;；Def = 0;；public override MonsterRank Rank => MonsterRank.Elite; |
+| [SandBurial](LostCompound/Monsters/Boss/SandBurial.cs) | public override MonsterRank Rank => MonsterRank.Boss;；public const double AttackDamage = 12;；public const double EmptyDevourDamage = 12;；public const int MaxHealPerBattle = 20;；public const int HealPerSand = 1;；public const int SandPerShield = 2;；public const int DevourEvery = 4;；public const int MinLootSand = 20;；public const int MaxLootSand = 40;；private const double BaseHp = 80;；private const double BaseDef = 5;；Name = "沙葬者";；Hp = BaseHp;；Damage = AttackDamage; |
+| [Dragon](LostCompound/Monsters/Boss/Dragon.cs) | public override MonsterRank Rank => MonsterRank.Boss;；private const double ShieldPerTurn = 5;；Damage = 10;；Def = 5;       // 防御力 5；Hp = 80;       // 龙的生命值；Name = "龙"; |
+| [Hyberty](LostCompound/Monsters/Boss/Hyberty.cs) | Name = "Hyberty";；Hp = _maxHp;；Damage = hasWindow ? 37 : DifficultyValues.HybertyDuelDamage;；public override MonsterRank Rank => MonsterRank.Boss;|
+| [Zombie](LostCompound/Monsters/Normal/Zombie.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Damage = 4;；Def = 0;；Hp = 30;；Name = "僵尸"; |
+| [LavaSlime](LostCompound/Monsters/Normal/LavaSlime.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "岩浆怪";；Hp = 30;      // 生命值（设计文档六：30；此前误写为 15、后又被误改成 80，现按文档改回 30）；Damage = 5;      // 攻击力；Def = 5;       // 防御（用于玩家攻击岩浆怪时的减伤） |
+| [TwistedPairP1](LostCompound/Monsters/Boss/TwistedPairP1.cs) | public override MonsterRank Rank => MonsterRank.Boss;；Name = "Twisted Pair P1";；Hp = 30;；Damage = 10;；Def = 3; |
+| [SecondHandWorm](LostCompound/Monsters/Normal/SecondHandWorm.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 75;；public const double BaseDef = 0;；public const int RadiationSpeedMultiplier = 2;；Name = "秒针虫";；Hp = BaseHp;；Def = BaseDef; |
+| [Parasite](LostCompound/Monsters/Normal/Parasite.cs) | private const double BaseHp = 45;；private const double BaseDef = 1;；private const double BaseDamage = 10;；private const int MaxContaminated = 3;；Name = "寄生虫";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef;；public override MonsterRank Rank => MonsterRank.Normal; |
 | [TwistedPairState](LostCompound/Monsters/Boss/TwistedPairState.cs) | 见实现 |
-| [TwistedPairP2](LostCompound/Monsters/Boss/TwistedPairP2.cs) | public override MonsterRank Rank => MonsterRank.Boss;；Name = "Twisted Pair P2";；Hp = 30;；Def = 5; |
-| [SulphurMonster](LostCompound/Monsters/Normal/SulphurMonster.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseAtk = 5;；public const double HotRoomAttack = 4;；public const double BaseStr = 0;；public const double BaseHp = 20;；public const double BaseDef = 2;；public const int BleedStacksPerHit = 1;；public const int BleedTurnsPerHit = 1;；Name = "硫磺怪";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef; |
-| [Skeleton](LostCompound/Monsters/Normal/Skeleton.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "骷髅";；Hp = 40;   // 生命值（设计文档 §6.2）；Atk = 8;；Str = 2;   // 力量（设计文档 §6.2，参与攻击力公式）；Def = 1;   // 防御（设计文档 §6.2） |
-| [RustedGolem](LostCompound/Monsters/Normal/RustedGolem.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 30;；public const double BaseDef = 5;；public const double BaseAtk = 6;；public const double DefRustPerTurn = 1.0;；public const int MaxRustLayers = Rusted.MaxLayers;；Name = "锈铁傀儡";；Hp = BaseHp;；Atk = BaseAtk;；Str = 0;；Def = BaseDef;；Def = Math.Max(0, Def - DefRustPerTurn); |
-| [Sandworm](LostCompound/Monsters/Normal/Sandworm.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 30;；public const double BaseDef = 0;；public const double BaseAtk = 8;；public const double BurrowDamageMultiplier = 1.5;；public const int MinLootSand = 15;；public const int MaxLootSand = 30;；Name = "沙虫";；Hp = BaseHp;；Atk = BaseAtk;；Str = 0;；Def = BaseDef; |
-| [Leech](LostCompound/Monsters/Normal/Leech.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 10;；public const double MaxHpCap = 200;；public const double BaseDef = 0;；public const double BaseAtk = 5;；public const double BaseStr = 1;；public const double AttackChance = 0.7;；Name = "水蛭";；Hp = BaseHp;；Atk = BaseAtk;；Str = BaseStr;；Def = BaseDef;；Hp = Math.Min(MaxHpCap, Hp + drain); |
-| [ShieldSoldier](LostCompound/Monsters/Normal/ShieldSoldier.cs) | public const double HpPerLayer = 10;；public const double ShieldPerLayer = 5;；Name = "盾兵";；Hp = HpPerLayer;；Atk = 0;；Str = 0;；Def = 0;；public override MonsterRank Rank => MonsterRank.Normal;；Hp = HpPerLayer * _layer; |
-| [DiverZombie](LostCompound/Monsters/Elite/DiverZombie.cs) | public const double SelfDeathChance = 0.1;；public const int DecompressionTurns = 3;；public const int AlkalosisTurns = 5;；public const int HypoxiaTurns = 5;；Name = "洞潜僵尸";；Hp = 100;；Atk = 10;；Str = 5;；Def = 2;；public override MonsterRank Rank => MonsterRank.Elite;；Hp = 0; |
-| [LivingPrism](LostCompound/Monsters/Normal/LivingPrism.cs) | private const double BaseHp = 55;；private const double BaseDef = 3;；private const double BaseAtk = 11;；private const double ReflectRatio = 0.30;；Name = "活棱镜";；Hp = BaseHp;；Atk = BaseAtk;；Str = 3;；Def = BaseDef;；public override MonsterRank Rank => MonsterRank.Normal; |
+| [TwistedPairP2](LostCompound/Monsters/Boss/TwistedPairP2.cs) | public override MonsterRank Rank => MonsterRank.Boss;；Name = "Twisted Pair P2";；Hp = 30;；Damage = 5;；Def = 5; |
+| [SulphurMonster](LostCompound/Monsters/Normal/SulphurMonster.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseDamage = 5;；public const double HotRoomAttack = 4;；public const double BaseHp = 20;；public const double BaseDef = 2;；public const int BleedStacksPerHit = 1;；public const int BleedTurnsPerHit = 1;；Name = "硫磺怪";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef; |
+| [Skeleton](LostCompound/Monsters/Normal/Skeleton.cs) | public override MonsterRank Rank => MonsterRank.Normal;；Name = "骷髅";；Hp = 40;   // 生命值（设计文档 §6.2）；Damage = 8;；每次攻击后伤害 +1，每第 3 次实际行动改为格挡 5 点，格挡时伤害不增长；Def = 1;   // 防御（设计文档 §6.2） |
+| [RustedGolem](LostCompound/Monsters/Normal/RustedGolem.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 30;；public const double BaseDef = 5;；public const double BaseDamage = 6;；public const double DefRustPerTurn = 1.0;；锈蚀每次增加 1 层，每层 DEF −1，上限 3 层，重复施加刷新至 3 回合；Name = "锈铁傀儡";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef;；Def = Math.Max(0, Def - DefRustPerTurn); |
+| [Sandworm](LostCompound/Monsters/Normal/Sandworm.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 30;；public const double BaseDef = 0;；public const double BaseDamage = 8;；public const double BurrowDamageMultiplier = 1.5;；public const int MinLootSand = 15;；public const int MaxLootSand = 30;；Name = "沙虫";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef; |
+| [Leech](LostCompound/Monsters/Normal/Leech.cs) | public override MonsterRank Rank => MonsterRank.Normal;；public const double BaseHp = 10;；public const double MaxHpCap = 200;；public const double BaseDef = 0;；public const double BaseDamage = 5;；public const double AttackChance = 0.7;；不攻击时意图显示 0；Name = "水蛭";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef;；Hp = Math.Min(MaxHpCap, Hp + drain); |
+| [ShieldSoldier](LostCompound/Monsters/Normal/ShieldSoldier.cs) | public const double HpPerLayer = 10;；public const double ShieldPerLayer = 4;；Name = "盾兵";；Hp = HpPerLayer;；Def = 0;；public override MonsterRank Rank => MonsterRank.Normal;；Hp = HpPerLayer * _layer; |
+| [DiverZombie](LostCompound/Monsters/Elite/DiverZombie.cs) | public const double SelfDeathChance = 0.1;；public const int DecompressionTurns = 3;；public const int AlkalosisTurns = 5;；public const int HypoxiaTurns = 5;；Name = "洞潜僵尸";；Hp = 75;；Damage = 10;；Def = 2;；public override MonsterRank Rank => MonsterRank.Elite;；Hp = 0; |
+| [LivingPrism](LostCompound/Monsters/Normal/LivingPrism.cs) | private const double BaseHp = 55;；private const double BaseDef = 3;；private const double BaseDamage = 11;；private const double ReflectRatio = 0.30;；Name = "活棱镜";；Hp = BaseHp;；Damage = BaseDamage;；Def = BaseDef;；public override MonsterRank Rank => MonsterRank.Normal; |
 
 ## 八、尚待验证或扩展的内容
 
 - 人工实测可通过 `Play-Record.ps1` 启动最新版并生成本地 JSON Lines 日志，记录时间、楼层、房间、操作、战斗与资源变化；用于评估普通单局 60–90 分钟的目标时长。记录模式保留正常 TUI 和游戏规则。
+- 录制文件在 `LostCompound/bin/playtest-logs`，从 `001.jsonl` 开始递增。终端适配器自动创建的隔离存档独立编号。复盘只通过独立脚本 `Review-Play.ps1` 手动执行。无参数查看最新编号，`-List` 列出编号，`-Id 001 -Fight 7` 查看指定记录的第 7 场，`-Path` 可读旧文件。普通启动和游戏菜单没有复盘入口。
+- 复盘按每次开局或续局统计，耗时包含等待输入的时间。战斗净掉血为开战 HP 减结束 HP，包含治疗影响。最低记录取开战、回合开始、使用道具后及结束时的采样。用药按使用次数统计。主动防御按实际扣减、自然到期和战斗结束时的剩余量记录，装备盾超出主动盾的部分另计入总盾。旧日志缺少主动防御明细。
 - 人工实测（种子 6637506677164777660，普通，11 层）在 8 分 10 秒后于第 2 层沙葬者战失败；共 8 场战斗、53 回合，战斗合计约 2 分 53 秒。死亡前骷髅战耗时 14 回合、损失约 57.5 HP；沙葬者在吞噬回合的菜单提供吞沙、回血护盾及无沙惩罚提示。暂未以未通关记录裁定楼层数或缩短地图。
 
 - 最新环境与换层回血调整尚无完整一周目实战通过的记录。
@@ -478,6 +485,8 @@
 
 ### 4.1 环境
 
+非矿井层除起点、首领和死路外，普通候选房有 40% 为战斗房、35% 为空房、25% 为未知房（?）。未知房首次进入时揭晓，25% 遭遇战斗、25% 发现宝箱、20% 找到普通饰品、30% 按当前环境的空房事件或搜刮规则结算。结果由地图种子决定，折返或读档不重掷。
+
 4.1.1 环境：如 LavaWaterfall 的高温、沙漠等等。
 
 **普通模式**：
@@ -609,7 +618,7 @@
 | 6-12 | 装甲 | 普通 | 60 | def **8 + 开局额外 15 = 23** / str 3 / atk 13。机制「拆甲反噬」：每被玩家**攻击命中** 1 次 def −3；def 扣到 0 那一刻立刻反击一次，伤害 = atk × 1.5 ≈ **19**（**不吃玩家 def、不吃盾**，机制伤）；反击后 def 保持 0，**每场仅 1 次**。节奏 23→20→17→14→11→8→5→2→0，正好 8 次命中。掉落：金属 1（权重 3）/ 金属 2（权重 2）/ 布料 1（权重 1）。✅ **已实现**（`Monsters\Normal\ArmoredHulk.cs`，Hyberty 2026-11-22 定） |
 | 6-12 | 寄生虫 | 普通 | 45 | def 1 / str 2 / atk 10。机制「背包污染」：**每次命中**随机污染背包里 1 个可堆叠物品（材料 / 消耗品，**不污染武器 / 防具 / 饰品**）；被污染物品**本场战斗不可使用，但可以正常拿去合成**；最多同时污染 3 个；战斗结束自动恢复。它不跳回合，每轮都命中 —— 拖延等于持续失血。掉落：白磷 1（权重 3）/ 布料 1（权重 2）/ 碘 1（权重 1）。✅ **已实现**（`Monsters\Normal\Parasite.cs`，Hyberty 2026-11-22 定） |
 | 6-12 | 活棱镜 | 普通 | 55 | def 3 / str 3 / atk 11。机制「伤害反弹」：每次被玩家**攻击命中**，反弹**实际伤害的 30%（向下取整）**；**不吃玩家 def、不吃盾**；**不触发玩家「受伤」判定**（斗篷不计数）；**DOT 不反弹**。掉落：放射性矿物 1（权重 2）/ 金属 1（权重 2）/ 白磷 1（权重 1）。✅ **已实现**（`Monsters\Normal\LivingPrism.cs`，Hyberty 2026-11-22 定） |
-| 1-5 | 盾兵 | 普通 | 10 × 当前层数 | def 0 / str 0 / atk 0；**仅在多怪物时出现**；每回合为随机一只怪提供 5 × 当前层数的盾；掉落 1 金属（权重 0.5） · ✅ **已实现**（`Monsters\Normal\ShieldSoldier.cs`） |
+| 1-5 | 盾兵 | 普通 | 10 × 当前层数 | def 0 / str 0 / atk 0；**仅在多怪物时出现**；每回合为随机一只怪提供 4 × 当前层数的盾；掉落 1 金属（权重 0.5） · ✅ **已实现**（`Monsters\Normal\ShieldSoldier.cs`） |
 
 > ✅ 上表地图 2 的两只怪都已实现，并已加进 `MobSpawner.FloodedCavernPool`（均 `[1, ∞]`）。
 > 水淹洞穴现在出的是 食人鱼 / 洞潜僵尸 + 通用池（按层数过滤）。掉落口径见 §12.5 的占位说明。
@@ -702,7 +711,7 @@
 
 **盾兵** — `hp 10 × 当前层数`，`def 0`，`str 0`，`atk 0`，出现层数：第 1-5 层（区间 `[1, 5]`）
 - **仅在多怪物时出现**：场上只有它自己时不出。
-- 每回合为**随机一只其它怪**（不含自己）提供 `5 × 当前层数` 的盾；多只盾兵各自独立触发。
+- 每回合为**随机一只其它怪**（不含自己）提供 `4 × 当前层数` 的盾；每场最多一只盾兵。
 - 掉落物：1 金属（权重 0.5）。
 
 > **三条口径（Hyberty已裁定）**：
@@ -718,53 +727,22 @@
 > 另有一道 `is ShieldSoldier` 的重抽兜底。
 > **todo**：此部分已经实现一半，具体参考源代码。
 
-> **刷新规则（代码 `Rooms\MobSpawner.cs`，Hyberty要求）**：每只普通怪带一个**出现层数区间**
-> **`[起始层, 结束层]`（两端都是闭区间端点，起始层与结束层本身都算能出现）**。
-> 池子拆成两张表：**通用池**（全地图通用，§6.2 的僵尸 `[1, 3]`、骷髅 `[1, 3]`）+
-> **环境专属池**（熔岩瀑布：岩浆怪、硫磺怪；水淹洞穴：食人鱼 / 洞潜僵尸 / 水蛭；沙漠：穿模骆驼 / 沙虫 / 木乃伊 —— 均 `[1, ∞]`）。
-> 抽怪时候选 = **通用池 ∪ 环境专属池**，按当前层数过滤后**等权重**抽一只。通用池：僵尸/骷髅 `[1,3]`、盾兵 `[1,5]`、锈铁傀儡 `[2,5]`。
-> - 熔岩瀑布：第 1-3 层是僵尸 / 骷髅 / 岩浆怪 / 硫磺怪各 1/4；第 4 层起僵尸与骷髅被过滤掉，只剩岩浆怪与硫磺怪各 1/2。
-> - 水淹洞穴：第 1-3 层是僵尸 / 骷髅各 1/2；第 4 层起两张表过滤后都为空 → 走
->   **「忽略层数」兜底**，破例出僵尸 / 骷髅（⚠️ **临时状态**，见 §12.2 / §12.5）。
-> - 未实现的环境：专属池为空，只用通用池。
->
-> **空池兜底（硬要求：不能崩）**：过滤后为空 → ① 忽略层数，从「通用池 + 专属池」的全部成员里再抽；
-> ② 若两张表都空（理论上不该发生）→ 打印醒目警告并回退到岩浆怪（`[1, ∞]`，永远可用）。
->
-> **为什么是「区间」而不是「只在前 3 层」/ 单个上限**：区间模型能表达**两侧都有界**的出现范围
-> （例如将来某只怪「只在第 3-5 层出现」→ `[3, 5]`），也保留「1 层起到某层止」这种单侧写法（`[1, N]`）。
-> 单个「层数上限」字段只能写 `[1, N]`，遇到「3-5 层」就得把数据结构和过滤逻辑推翻重写 —— 故一次到位。
->
-> ⚠️ **层数系统还没做**（见 §12.3），调用方当前硬编码传 `1`，所以**今天的行为没有变化**。
->
-> **战斗计数与多怪生成（`Player.FightCount` + `MobSpawner.Spawn`，本次新增）**：
-> 每进入一场战斗 `FightCount += 1`（`Player.SetInBattle(true)`，每场只调一次；
-> 每局新建 `Player` 从 0 开始，不持久化）。生成怪物时按下列公式决定**这一战总共出几只**：
->
-> ```csharp
-> double chance = 0.1 + 0.01 * fightCount;       // Boss 战时再 × 0.5
-> int guaranteed = (int)Math.Floor(chance);      // 必然多出的只数
-> double remainder = chance - guaranteed;        // 余数 → 概率多出 1 只
-> int extra = guaranteed + (Random.Shared.NextDouble() < remainder ? 1 : 0);
-> int total = Math.Min(1 + extra, MaxMonsters);  // MaxMonsters = 7
-> ```
->
-> | 战斗计数 | chance | 结果 |
-> |---|---|---|
-> | 0 | 0.10 | 1~2 只（10% 出第 2 只） |
-> | 90 | 1.00 | 必定 2 只 |
-> | 110 | 1.20 | 必定 2 只 + 20% 第 3 只 |
-> | 600 | 7.00 | 封顶 7 只 |
->
-> 每多出的一只都**独立**从按层数过滤后的池里抽（可重复抽到同一种怪），
-> 所以僵尸 / 骷髅仍然只可能在 `[1, 3]` 层出现。
-> **Boss 战**概率 ×0.5，组合是 **[Boss] + 额外普通怪**：Boss 本身永远只有一只，
-> 额外小怪从同一层的普通池里抽，并再夹到 `MaxMonsters - 1 = 6` 只，
-> 保证「Boss + 小怪」总数不超过敌人框的 7 行。水淹洞穴的测试假人也走这套计数。
->
-> **这个算法叫「保底掷骰」（Floor-and-Roll）：整数必给、小数掷骰**，所以期望只数精确等于
-> `chance`，没有取整偏置（直接截断会让第二只永远不出，四舍五入会让期望虚高）。
-> 定义与反例见 `CONVENTIONS.md §2.9`。
+普通战斗按当前层数抽取初始怪物数量。FightCount 只用于统计。首领战双怪和三怪的概率分别减半，其余概率归单怪，首领占一个名额。Hyberty 固定单独出场。
+
+| 层数 | 单怪 | 双怪 | 三怪 |
+|---|---:|---:|---:|
+| 1–2 | 85% | 15% | 0% |
+| 3–4 | 65% | 35% | 0% |
+| 5–6 | 45% | 50% | 5% |
+| 7–8 | 30% | 55% | 15% |
+| 9–10 | 20% | 55% | 25% |
+| 11 及以上 | 15% | 50% | 35% |
+
+通用池和环境池合并后按层数过滤、按权重抽取。盾兵、穿模骆驼、食人鱼、涨潮者、沙葬者各最多一只。只抽一名普通怪时排除盾兵和食人鱼。候选为空时放宽层数限制，保留组合限制。
+
+- 普通战与首领战胜利时，按开战数量每多一只怪额外抽一次材料，每次等概率获得木头、金属、布料、木炭或硫磺一件。逃离不发奖。
+- 宝箱在原有掉落外有 15% 概率追加普通饰品。每局每击败三位首领，可从随机三件不同的普通饰品里选一件。进度随存档保存。
+- 普通饰品池使用可放入饰品栏的罗盘、盖革计数器、铁剑、盾、斗篷。奖励优先装入空饰品栏，栏满时按常规背包规则领取。高级饰品不进入奖励池。
 
 ---
 
@@ -787,9 +765,7 @@
 >   被盾完全挡下（一点血没掉）的一跳不通知。
 >   中间那一步是 `IDamageReduction`（斗篷 20% 免伤）：它和 DEF 一样属于「算最终伤害」，
 >   所以必须排在盾之前 —— 「盾按最终伤害 1:1 抵扣」这条口径不变，**「DEF 先于盾」本身没有改动**。
->   排在 DEF 之前则是错的：DEF 是减法公式 `max(dmg - 0.5 × DEF, 1)`（系数见 7.2），
->   先乘 0.8 会让小伤害被最低 1 夹得更狠（打 4 点、DEF 5（减免 2.5）：先减伤得 3.2，
->   再夹回 1；正确顺序 `max(4 - 2.5, 1) = 1.5`，再 ×0.8 = 1.2）。
+>   普通模式受到 4 点攻击时，5 DEF 受上限约束减免 2 点，斗篷再减免 20%，剩余 1.6 点由护盾抵扣。
 >   多件减伤按**连乘**叠加（`Π(1 - ratio)`）：相加会让 5 件斗篷 = 100% 无敌，连乘永远到不了 100%。
 >
 > #### 斗篷「受伤」的判定口径（Hyberty已认可，代码为准）
@@ -836,18 +812,9 @@
 
 ### 7.2 DEF 公式
 
-- `RealDmg = Basic - 0.5（困难 1）× def`
-- 最低取 1。
-- **Hyberty 例外**：到最低时反造成玩家最大生命值 5%。
-
-> **实现状态（已对齐，Hyberty裁定 3）**：代码按本节采用系数 ——
-> 普通 **0.5** / 困难 **1.0**，读 `Tools/DifficultyValues.cs` 的 `DefCoefficient`，
-> `ApplyDefense` = `Math.Max(dmg - DefCoefficient × def, 1)`。
-> 本节所有调用点（`Player.TakeDamage` / `Monster.TakeDamageWithDefaultLog`）都不用动，
-> 因为难度是在那一行数值里切的，不在调用点切。
->
-> ⚠️ 这次把系数从 1 降到 0.5 **会明显改变战斗手感**（防御价值减半、玩家受伤变多），
-> 这是Hyberty明确要的；「最低取 1」的夹取**仍然生效**，只是更难被触发（减免量本来就小了）。
+- 系数 k 在普通模式为 0.5，困难为 1。
+- 玩家受击先计算 `max(1, 来伤 - k × DEF, 来伤 × 0.5)`。DEF 最多抵消一半来伤，接着结算装备与环境倍率，最后扣除护盾。无视 DEF 与护盾的伤害维持原规则。
+- 怪物受击仍为 `max(1, 来伤 - k × DEF)`。Hyberty 的特殊反伤规则保持不变。
 
 ### 7.3 ATK 公式
 

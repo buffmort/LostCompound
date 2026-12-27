@@ -11,9 +11,9 @@ using LostCompound.Tools.Players;
 namespace LostCompound.Items.Consumables
 {
     /// <summary>
-    /// 药（ID 20，消耗品，堆叠 5）：+5 最大生命、+15 当前血，可用 3 次。
+    /// 药（ID 20，消耗品，堆叠 5）：+3 最大生命、+15 当前血，可用 3 次。
     ///
-    /// 文档依据：DESIGN 第九章「20 药 消耗品 5 磷 + 水瓶 | +5 最大生命 +15 血，可用 3 次」。
+    /// 文档依据：DESIGN 第九章「20 药 消耗品 5 磷 + 水瓶 | +3 最大生命 +15 血，可用 3 次」。
     ///
     /// 配方：**红磷 × 1 + 水瓶 × 1**（配方 0，见 <see cref="Player.AddDefaultRecipes"/>）。
     ///   文档写的单字「磷」已由Hyberty裁定为**红磷（ID 31）**，歧义解除，配方已接上。
@@ -26,10 +26,10 @@ namespace LostCompound.Items.Consumables
     ///   这样「用 3 次后移除」与「一叠里有多颗」两条同时成立 ——
     ///   碘片那边是「一叠共用一个耐久计数、且耐久归零也不移除」，那是个已知的缺口，不照抄。
     ///
-    /// 「+5 最大生命」为什么走 <see cref="Player.GrowBaseHp"/>：
+    /// 「+3 最大生命」为什么走 <see cref="Player.GrowBaseHp"/>：
     ///   BaseHp 是**血量上限**、不属于 RecomputeStats 的派生值（见该属性注释）。
-    ///   直接写 <c>p.Hp = p.Hp + 5</c> 只加当前血、上限不变；GrowBaseHp 会把上限与当前血一起抬，
-    ///   这正是「最大生命 +5」要的效果，也是这个方法当初留出来的唯一用途。
+    ///   直接写 <c>p.Hp = p.Hp + 3</c> 只加当前血、上限不变；GrowBaseHp 会把上限与当前血一起抬，
+    ///   这正是「最大生命 +3」要的效果，也是这个方法当初留出来的唯一用途。
     ///
     /// 「+15 血」为什么必须夹取：
     ///   Hp 是资源、上限是 BaseHp，超额回血会让血量条越过上限（状态栏显示 215/205 这种）。
@@ -43,7 +43,7 @@ namespace LostCompound.Items.Consumables
         public const int UsesPerTablet = 3;
 
         /// <summary>每次使用提升的最大生命。</summary>
-        public const double MaxHpGain = 5;
+        public const double MaxHpGain = 3;
 
         /// <summary>每次使用回复的血量。</summary>
         public const double HealAmount = 15;
@@ -63,7 +63,7 @@ namespace LostCompound.Items.Consumables
 
             double previousHp = p.Hp;
 
-            // 先抬上限（同时抬 5 点当前血），再补 15 点当前血并夹到上限。
+            // 先抬上限（同时抬 3 点当前血），再补 15 点当前血并夹到上限。
             if (Durability == UsesPerTablet) p.GrowBaseHp(MaxHpGain);
             p.Heal(HealAmount);
             // ⚠️ 这里**不能**顺手刷新状态栏：Player.RefreshStatus() 是 private，

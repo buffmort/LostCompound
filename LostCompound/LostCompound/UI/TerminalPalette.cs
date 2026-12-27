@@ -24,35 +24,59 @@ internal static partial class TerminalPalette
     {
         if (tone == Tone.Default || string.IsNullOrEmpty(text) || TerminalPlay.Enabled || Console.IsOutputRedirected)
             return text;
-        return $"\u001b[{Code(tone)}m{text}\u001b[39m";
+        return PaintAnsi(text, tone);
     }
 
-    // 旧日志的文字由各业务类负责；统一识别其显示语义。混合伤害日志的减免明细单独上蓝色。
-    internal static string Log(string text)
+    private static string PaintAnsi(string text, Tone tone) =>
+        tone == Tone.Default || text.Length == 0 ? text : $"\u001b[{Code(tone)}m{text}\u001b[39m";
+
+    internal static string Log(string source, int start, int length)
     {
-        if (string.IsNullOrWhiteSpace(text) || TerminalPlay.Enabled || Console.IsOutputRedirected) return text;
+        if (length == 0 || TerminalPlay.Enabled || Console.IsOutputRedirected)
+            return source.Substring(start, length);
 
-        if (Has(text, "护盾全部挡下", "挡下了攻击", "挡下了伤害", "挡下了这次攻击", "完全挡下", "护盾完全吸收", "碘片挡下", "免疫伤害", "共 0.0 点伤害"))
-            return Paint(text, Tone.Defense);
+        return ColorLogSlice(source, start, length);
+    }
 
-        if (DamageText().IsMatch(text))
+    // 整条日志决定主色，减免明细只在其与当前显示行重叠的范围内变蓝。
+    private static string ColorLogSlice(string source, int start, int length)
+    {
+        Tone tone = LogTone(source);
+        if (tone != Tone.Damage) return PaintAnsi(source.Substring(start, length), tone);
+
+        int end = start + length;
+        int cursor = start;
+        var result = new System.Text.StringBuilder();
+        foreach (Match detail in DefenseDetail().Matches(source))
         {
-            string colored = DefenseDetail().Replace(text, match =>
-                $"\u001b[{Code(Tone.Defense)}m{match.Value}\u001b[{Code(Tone.Damage)}m");
-            return Paint(colored, Tone.Damage);
+            int from = Math.Max(start, detail.Index);
+            int to = Math.Min(end, detail.Index + detail.Length);
+            if (from >= to) continue;
+            result.Append(PaintAnsi(source[cursor..from], Tone.Damage));
+            result.Append(PaintAnsi(source[from..to], Tone.Defense));
+            cursor = to;
         }
+        result.Append(PaintAnsi(source[cursor..end], Tone.Damage));
+        return result.ToString();
+    }
 
-        if (Has(text, "护盾", "格挡", "抵挡", "挡下", "减免", "防御增加", "架起防御")) return Paint(text, Tone.Defense);
+    private static Tone LogTone(string text)
+    {
+        if (Has(text, "护盾全部挡下", "挡下了攻击", "挡下了伤害", "挡下了这次攻击", "完全挡下", "护盾完全吸收", "碘片挡下", "免疫伤害", "共 0.0 点伤害"))
+            return Tone.Defense;
+
+        if (DamageText().IsMatch(text)) return Tone.Damage;
+        if (Has(text, "护盾", "格挡", "抵挡", "挡下", "减免", "防御增加", "架起防御")) return Tone.Defense;
         if (Has(text, "背包已满", "丢弃", "告急", "逼近极限", "枯竭", "无法", "没有这个", "材料不足", "输入无效", "请选择", "高温房间"))
-            return Paint(text, Tone.Warning);
-        if (Has(text, "死亡", "你死了", "处决", "死了。")) return Paint(text, Tone.Damage);
-        if (Has(text, "回复", "恢复", "回满", "治疗", "净化", "解锁", "获得了增益")) return Paint(text, Tone.Recovery);
-        if (Has(text, "中了 ", "开始流血", "击晕", "回合无法行动", "负面状态", "缺氧", "锈蚀", "污染")) return Paint(text, Tone.Debuff);
-        if (Has(text, "获得 ", "获得了", "装备 ", "卸下 ", "掉落", "合成成功")) return Paint(text, Tone.Loot);
+            return Tone.Warning;
+        if (Has(text, "死亡", "你死了", "处决", "死了。")) return Tone.Damage;
+        if (Has(text, "回复", "恢复", "回满", "治疗", "净化", "解锁", "获得了增益")) return Tone.Recovery;
+        if (Has(text, "中了 ", "开始流血", "击晕", "回合无法行动", "负面状态", "缺氧", "锈蚀", "污染")) return Tone.Debuff;
+        if (Has(text, "获得 ", "获得了", "装备 ", "卸下 ", "掉落", "合成成功")) return Tone.Loot;
         if (text.StartsWith("=====") || text.StartsWith("Hyberty：") || text.StartsWith("Hyberty 的留言") || Has(text, "首领现身", "通关", "战斗结束"))
-            return Paint(text, Tone.Accent);
+            return Tone.Accent;
 
-        return text;
+        return Tone.Default;
     }
 
     internal static string Box(string title, string text)

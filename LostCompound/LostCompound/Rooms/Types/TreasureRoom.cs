@@ -47,6 +47,7 @@ namespace LostCompound.Rooms.Types
                 p.AddItem(picked);
             }
 
+            if (Random.Shared.NextDouble() < 0.15) p.GrantAccessoryReward();
             IsCleaned = true;
         }
 

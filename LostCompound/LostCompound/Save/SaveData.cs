@@ -75,6 +75,7 @@ namespace LostCompound.Save
         /// 而且不报错，只是「存档里的水淹洞穴读出来变成熔岩瀑布」。
         /// </summary>
         public string EnvType { get; set; } = "";
+        public string PreviousEnvType { get; set; } = "";
 
         /// <summary>环境自己的状态（水量 / 水位 / 堵住回合），见 <see cref="MapEnvironment.Environment.SaveState"/>。</summary>
         public Dictionary<string, int> EnvState { get; set; } = [];
@@ -164,7 +165,10 @@ namespace LostCompound.Save
         public int InventoryCapacity { get; set; } = 15;
         public int AccessorySlots { get; set; } = 5;
         public int FightCount { get; set; }
+        public int? BossVictories { get; set; }
         public int LastHybertyConversationLayer { get; set; }
+        // 旧存档的单局已读记录，仅用于迁移到玩家档案。
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public List<int> SeenHybertyConversations { get; set; }
         public bool FloodedCavernSulphurReceived { get; set; }
         public bool HasDrunkCoffee { get; set; }

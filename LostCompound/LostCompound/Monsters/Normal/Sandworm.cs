@@ -10,7 +10,7 @@ namespace LostCompound.Monsters.Normal
     /// <summary>
     /// **沙虫**（设计文档 §6「地图 3 · 沙漠」专属怪，Hyberty 2026-11-08 定）。
     ///
-    /// 数值：`hp 30` / `def 0` / `atk 8`，档位 **普通**。
+    /// 生命 30，防御 0，打 8。
     ///
     /// 核心机制是**遁地**：
     ///   · 开打就在沙里（<see cref="IsBurrowed"/> = true），**一直遁着**；
@@ -35,7 +35,7 @@ namespace LostCompound.Monsters.Normal
 
         public const double BaseHp = 30;
         public const double BaseDef = 0;
-        public const double BaseAtk = 8;
+        public const double BaseDamage = 8;
 
         /// <summary>遁地时的攻击伤害倍率。</summary>
         public const double BurrowDamageMultiplier = 1.5;
@@ -52,8 +52,7 @@ namespace LostCompound.Monsters.Normal
             Type = MonsterType.Sandworm;
             Name = "沙虫";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = 0;
+            Damage = BaseDamage;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;
@@ -65,7 +64,7 @@ namespace LostCompound.Monsters.Normal
         /// </summary>
         public override void Attack(Player p)
         {
-            double dmg = Atk * (IsBurrowed ? BurrowDamageMultiplier : 1.0);
+            double dmg = Damage * (IsBurrowed ? BurrowDamageMultiplier : 1.0);
             if (IsBurrowed)
             {
                 Console.WriteLine(Name + "从沙下窜出，狠狠咬了你一口！（遁地伤害翻倍）");
@@ -113,12 +112,12 @@ namespace LostCompound.Monsters.Normal
         /// <summary>
         /// 意图：遁地时攻击伤害提高，必须如实显示 ——
         /// 否则玩家会低估遁地期间的伤害。
-        /// 伤害不走 Calculator 公式（Attack 里就是 Atk × 倍率）。
+        /// 遁地时按基础伤害乘倍率。
         /// </summary>
         public override string IntentText()
         {
-            double dmg = Atk * (IsBurrowed ? BurrowDamageMultiplier : 1.0);
-            return IsBurrowed ? $"遁地攻击 {dmg:F0} · 采沙可破" : $"打 {dmg:F0}";
+            double dmg = Damage * (IsBurrowed ? BurrowDamageMultiplier : 1.0);
+            return IsBurrowed ? $"打 {dmg:F0} · 遁地，采沙可破" : $"打 {dmg:F0}";
         }
         public override void OnMonsterTurn(Player p)
         {

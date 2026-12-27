@@ -12,6 +12,9 @@ namespace LostCompound.Rooms
     public abstract class Room
     {
         public RoomType Type { get; }
+        public bool IsMystery { get; internal set; }
+        public bool HasAccessoryCache { get; internal set; }
+        public bool IsHidden => IsMystery && !IsVisited && !IsCleaned;
         private readonly bool[] _doors = new bool[4]; // 0上 1下 2左 3右
         public bool IsVisited { get; set; }
         public bool IsCleaned { get; set; }

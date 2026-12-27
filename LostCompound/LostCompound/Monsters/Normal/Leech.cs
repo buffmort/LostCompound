@@ -10,7 +10,7 @@ namespace LostCompound.Monsters.Normal
     /// <summary>
     /// **水蛭**（设计文档 §6「地图 2 · 水淹洞穴」专属怪，Hyberty 2026-11-08 定）。
     ///
-    /// 数值：`hp 10`（**初始**）/ `maxHp 200`（吸血能把它养到这个上限）/ `def 0` / `atk 5` / `str 1`，档位 **普通**。
+    /// 初始生命 10，吸血上限 200，防御 0，打 5。
     ///
     /// 行为（每回合掷一次）：
     ///   · **70% 攻击**：造成 5 点伤害，然后**吸走玩家实际掉血量的 70%** 回补自己（困难模式 100%，难度系统未做）；
@@ -38,8 +38,7 @@ namespace LostCompound.Monsters.Normal
         public const double MaxHpCap = 200;
 
         public const double BaseDef = 0;
-        public const double BaseAtk = 5;
-        public const double BaseStr = 1;
+        public const double BaseDamage = 5;
 
         /// <summary>
         /// 吸血比例：吸走「玩家实际掉血量」的多少来回补自己（§6：普通 0.7 / 困难 1.0）。
@@ -57,29 +56,28 @@ namespace LostCompound.Monsters.Normal
             Type = MonsterType.Leech;
             Name = "水蛭";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = BaseStr;
+            Damage = BaseDamage;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;
         }
 
         /// <summary>
-        /// 一次攻击：先掷「动不动」，动了就造成伤害并按**实际掉血量**吸血。
+        /// 按预告行动，攻击时按玩家实际掉血量吸血。
         ///
         /// 注意吸血是**回补自己**（`Hp` 上涨，上限 <see cref="MaxHpCap"/>），
         /// 不是给玩家挂 debuff —— 所以走的完全是怪物自己的血量，与 buff 系统无关。
         /// </summary>
         public override void Attack(Player p)
         {
-            if (Random.Shared.NextDouble() >= AttackChance)
+            if (TakePlannedOption(2) == 0)
             {
                 Console.WriteLine(Name + "蜷缩着，没有动弹。");
                 return;
             }
 
             // 返回值 = 玩家实际掉的血（被盾全挡下时是 0）
-            double hpLost = p.TakeDamage(Atk);
+            double hpLost = p.TakeDamage(Damage);
             double drain = hpLost * DrainRatio;
 
             if (drain <= 0)
@@ -94,9 +92,8 @@ namespace LostCompound.Monsters.Normal
                               before.ToString("F1") + " → " + Hp.ToString("F1") + "）");
         }
 
-        /// <summary>怪物回合：掷一次，攻击或不动。</summary>
-        /// <summary>意图：这只怪只会普攻，所以永远是「打 N」（Hyberty 2026-11-21）。</summary>
-        public override string IntentText() => "打 " + Calculator.CalculateAttack(Str, Atk).ToString("F0");
+        public override void PlanIntent(Player p) => SetPlannedOption(RollIndex(2));
+        public override string IntentText() => PlannedOption == 1 ? $"打 {Damage:F0}" : "0";
         public override void OnMonsterTurn(Player p)
         {
             Attack(p);
@@ -117,7 +114,6 @@ namespace LostCompound.Monsters.Normal
             Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
         }
 
-        /// <summary>没有多技能，但基类要求实现；按「返回 0..count-1」的约定实现。</summary>
-        protected override int RollIndex(int count) => count <= 0 ? 0 : Random.Shared.Next(count);
+        protected override int RollIndex(int count) => Random.Shared.NextDouble() < AttackChance ? 1 : 0;
     }
 }

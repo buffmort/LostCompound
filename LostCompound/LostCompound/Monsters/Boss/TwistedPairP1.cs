@@ -33,6 +33,7 @@ namespace LostCompound.Monsters.Boss
             Type = MonsterType.TwistedPair1;
             Name = "Twisted Pair P1";
             Hp = 30;
+            Damage = 10;
             Def = 3;
             _state = state;
             // 其他属性默认即可
@@ -41,7 +42,7 @@ namespace LostCompound.Monsters.Boss
         public override void Attack(Player p)
         {
             // 普通攻击（若需要）
-            p.TakeDamage(10);
+            p.TakeDamage(Damage);
         }
 
         public override void TakeDamage(double dmg)
@@ -62,7 +63,7 @@ namespace LostCompound.Monsters.Boss
         {
             return PlannedOption switch
             {
-                1 => "打 10",
+                1 => $"打 {Damage:F0}",
                 2 => "流血",
                 _ => "困住你",
             };
@@ -80,7 +81,7 @@ namespace LostCompound.Monsters.Boss
                 case 1:
                     Console.WriteLine(Name + "攻向你！");
                     _state.P1AttackedThisTurn = true;// 标记p1已行动
-                    p.TakeDamage(10);
+                    p.TakeDamage(Damage);
                     break;
                 case 2:
                     Console.WriteLine(Name + "向你喷出火焰！");

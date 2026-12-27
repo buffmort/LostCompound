@@ -10,7 +10,7 @@ namespace LostCompound.Monsters.Normal
     /// 活棱镜（普通怪，6–12 层）—— 伤害反弹。
     ///
     /// 设计（Hyberty 2026-11-22 设计书）：
-    ///   · HP 55、DEF 3、STR 3、ATK 11
+    ///   · HP 55、DEF 3、打 11
     ///   · 每次被玩家攻击命中，反弹**实际伤害的 30%（向下取整）**给玩家
     ///   · 反弹**不吃玩家 DEF、不吃盾**，直接扣血（真伤）
     ///   · 反弹**不触发玩家的「受伤」判定**（斗篷不计数）
@@ -24,7 +24,7 @@ namespace LostCompound.Monsters.Normal
     {
         private const double BaseHp = 55;
         private const double BaseDef = 3;
-        private const double BaseAtk = 11;
+        private const double BaseDamage = 11;
 
         /// <summary>反弹比例：实际伤害的 30%，向下取整。</summary>
         private const double ReflectRatio = 0.30;
@@ -33,22 +33,21 @@ namespace LostCompound.Monsters.Normal
         {
             Name = "活棱镜";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = 3;
+            Damage = BaseDamage;
             Def = BaseDef;
             Type = MonsterType.LivingPrism;
         }
 
         public override MonsterRank Rank => MonsterRank.Normal;
 
-        public override string IntentText() => "打 " + Atk.ToString("F0");
+        public override string IntentText() => "打 " + Damage.ToString("F0");
 
         public override void PlanIntent(Player p) => SetPlannedOption(0);
 
         public override void Attack(Player p)
         {
             Console.WriteLine("活棱镜折射出一道刺目的光，直射过来！");
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
         }
 
         public override void OnMonsterTurn(Player p)

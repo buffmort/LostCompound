@@ -53,7 +53,7 @@ namespace LostCompound.Tools
             }
 
             Console.WriteLine("===== 战斗开始 =====");
-            env?.OnBattleStarted();
+            env?.OnBattleStarted(monsters.Any(m => m is Tidecaller));
             // 标题 = 「战斗」+ 本场战斗里**始终不变**的特殊机制（Hyberty 2026-11-21）。
             // 为什么放在标题而不是打一行日志：高温这类状态整场都不会变，
             // 写进日志会被下一次清屏冲掉，玩家就再也看不到「这场水分流失更快」了。
@@ -373,7 +373,8 @@ namespace LostCompound.Tools
         {
             var cemetery = env as LostCompound.MapEnvironment.Environments.Cemetery;
             bool lostHp = false;
-            // 玩家动完就轮到怪物。接着写在下面，等玩家看到结果、选好下一步再清。
+            // 先统一清除旧盾，避免盾兵先行动时，队友出手前误清本轮新盾。
+            foreach (Monster monster in monsters) monster.ResetShieldForTurn();
             foreach (Monster m in monsters)
             {
                 if (!p.IsAlive) break;
@@ -397,7 +398,6 @@ namespace LostCompound.Tools
                 }
 
                 TimelineWindow.Write("     · " + m.Name + " 出手（意图：" + m.IntentText(p) + "）");
-                m.ResetShieldForTurn();   // 设计书要求「护盾每回合重置」的怪在这里清盾（默认恒等）
                 double hpBefore = p.Hp;
                 p.InMonsterTurn = true;
                 try { m.OnMonsterTurn(p); }

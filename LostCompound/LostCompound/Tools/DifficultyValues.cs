@@ -31,14 +31,15 @@ namespace LostCompound.Tools
         public static int HybertyBleedDamage => Difficulty.IsHard ? 2 : 1;
         public static double HybertyDuelHp => Difficulty.IsHard ? 512 : 256;
         public static double BossHealthMultiplier(int layer) => 1.0 + layer * (Difficulty.IsHard ? 0.1 : 0.05);
+        public static double DefenseShield(double defense, int layer) => 5 + defense * 0.4 * layer;
         public static double FoggedCityDamageMultiplier => Difficulty.IsHard ? 1.2 : 1.1;
         public static double CityCoffeeChance => Difficulty.IsHard ? 0.5 : 0.7;
         public static int CoffeeTurns => Difficulty.IsHard ? 10 : 15;
         public static int CemeteryFearPerTurn => Difficulty.IsHard ? 5 : 2;
         public static int CemeteryFearPerAttack => Difficulty.IsHard ? 10 : 5;
         public static int CemeteryCalmPerTurn => Difficulty.IsHard ? 5 : 3;
-        public static double HybertyDuelStr(double playerHpRatio) =>
-            Difficulty.IsHard ? 3.5 + 1.5 * playerHpRatio : 3.5;
+        public static int HybertyDuelDamage => Difficulty.IsHard ? 30 : 22;
+        public static double HybertyTripleHitDamage => Difficulty.IsHard ? 1.5 : 1;
         public static double HybertyDamageCapBypassRatio => Difficulty.IsHard ? 0.10 : 0.20;
         public static double HybertyLifeDrainRatio => Difficulty.IsHard ? 0.10 : 0.05;
 
@@ -98,6 +99,8 @@ namespace LostCompound.Tools
         public static int LavaEventWaterLoss => Difficulty.IsHard ? 40 : 25;
 
         public const int NormalCavernBattleStartWaterCap = 8;
+        public const int NormalTidecallerStartWaterCap = 4;
+        public static int TidecallerSurgeWater => Difficulty.IsHard ? 4 : 3;
         public const int NormalCavernVictoryWaterDrain = 3;
 
         /// <summary>

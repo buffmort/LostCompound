@@ -14,21 +14,18 @@ namespace LostCompound.Monsters.Normal
     /// 设计目的：补上第 4~5 层的**通用怪空档** —— 僵尸与骷髅只到第 3 层，
     /// 那之后通用池只剩盾兵（一只纯辅助、自己不打人的怪），常规战斗全靠环境专属怪撑着。
     ///
-    /// 数值：`hp 30` / `def 5` / `atk 6` / `str 0`，档位 **普通**。
+    /// 生命 30，防御 5，打 6。
     ///
     /// 主题是**氧化**，机制做成「双向生锈」：
     ///   ① **它自己越打越脆**：每回合结束时自身 DEF -1（最低 0）——
     ///      拖着不打，它自己会锈成一堆废铁，这是给玩家的「耐心回报」；
     ///   ② **它让你的护甲生锈**：每次命中给你挂/加深「锈蚀」
-    ///      （<see cref="Rusted"/>：每层 -1 DEF、3 回合、最多 5 层）。
+    ///      （<see cref="Rusted"/>：每层 -1 DEF、3 回合、最多 3 层）。
     ///
     /// 于是这场战斗是一场**竞速**：玩家越肉，被锈掉的越多；拖得越久，它自己也越脆。
     /// 这也是全项目第一只**针对玩家 DEF** 的怪 —— 第 2~5 层玩家通常已经堆起防御
     /// （盔甲 +10、盾），需要一只怪来提醒「防御不是免费的」。
     ///
-    /// ⚠️ 关于叠层：全局规则是「同类 buff 层数取最高」，所以**不能**靠反复挂 1 层来累加。
-    ///    本类自己记「命中了几次」（<see cref="_hitsLanded"/>），第 n 次就挂 n 层 ——
-    ///    在「取最高」的规则下依然能逐次加深，到 5 层封顶。
     /// </summary>
     public sealed class RustedGolem : Monster
     {
@@ -37,7 +34,7 @@ namespace LostCompound.Monsters.Normal
 
         public const double BaseHp = 30;
         public const double BaseDef = 5;
-        public const double BaseAtk = 6;
+        public const double BaseDamage = 6;
 
         /// <summary>每回合自己掉多少 DEF（氧化）。</summary>
         public const double DefRustPerTurn = 1.0;
@@ -45,16 +42,12 @@ namespace LostCompound.Monsters.Normal
         /// <summary>命中几次之后锈蚀封顶（与 <see cref="Rusted.MaxLayers"/> 一致）。</summary>
         public const int MaxRustLayers = Rusted.MaxLayers;
 
-        /// <summary>这场战斗里它命中过玩家几次 —— 决定给玩家挂几层锈蚀。</summary>
-        private int _hitsLanded;
-
         public RustedGolem()
         {
             Type = MonsterType.RustedGolem;
             Name = "锈铁傀儡";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = 0;
+            Damage = BaseDamage;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;
@@ -75,13 +68,9 @@ namespace LostCompound.Monsters.Normal
             // 读者得往下看一行才知道上面那下是谁打的。回合标题删掉之后更明显，
             // 所以把报名提到前面：每只怪的第一句都必须能认出"是谁在动"。
             Console.WriteLine(Name + "挥起锈蚀的拳头砸向你。");
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
 
-            _hitsLanded++;
-            int layers = Math.Min(_hitsLanded, MaxRustLayers);
-            p.AddBuff(new Rusted(layers));
-            Console.WriteLine(Name + "的锈屑钻进你的护甲缝隙（锈蚀 " + layers +
-                              " 层：DEF -" + layers + "，3 回合）。");
+            p.AddBuff(new Rusted(1));
         }
 
         /// <summary>
@@ -93,9 +82,9 @@ namespace LostCompound.Monsters.Normal
         /// </summary>
         /// <summary>
         /// 意图：先掉一层 DEF 再攻击，并且附带锈蚀（DESIGN：每回合 -1 DEF，最多 5 层）。
-        /// 伤害用 Atk 原值（Attack 里就是 p.TakeDamage(Atk)，不走公式）。
+        /// 攻击和意图共用同一个伤害值。
         /// </summary>
-        public override string IntentText() => "打 " + Atk.ToString("F0") + " + 锈蚀";
+        public override string IntentText() => "打 " + Damage.ToString("F0") + " + 锈蚀";
         public override void OnMonsterTurn(Player p)
         {
             if (Def > 0)

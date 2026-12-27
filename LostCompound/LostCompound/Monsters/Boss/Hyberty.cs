@@ -30,8 +30,7 @@ namespace LostCompound.Monsters.Boss
                 : DifficultyValues.HybertyDuelHp;
             Name = "Hyberty";
             Hp = _maxHp;
-            Atk = hasWindow ? 50 : 32;
-            Str = AttackStrength(player);
+            Damage = hasWindow ? 37 : DifficultyValues.HybertyDuelDamage;
         }
 
         public override MonsterRank Rank => MonsterRank.Boss;
@@ -105,9 +104,9 @@ namespace LostCompound.Monsters.Boss
                 int period = player.EquippedHybertyVariable != null ? 7 : DifficultyValues.HybertyGrowthPeriod;
                 if (_turnsTaken % period == 0)
                 {
-                    Atk += _fibonacciNext;
+                    Damage += _fibonacciNext;
                     (_fibonacciPrevious, _fibonacciNext) = (_fibonacciNext, Math.Min(127, _fibonacciPrevious + _fibonacciNext));
-                    Console.WriteLine($"Hyberty 的攻击力提高到 {Atk:F0}。");
+                    Console.WriteLine($"Hyberty 的攻击伤害提高到 {Damage:F0}。");
                 }
             }
             SetPlannedOption(_hasWindow ? _turnsTaken % 2 : RollIndex(9));
@@ -121,25 +120,23 @@ namespace LostCompound.Monsters.Boss
             3 => "升级",
             4 => "燃烧背包",
             5 => "流血",
-            6 => "三段攻击",
+            6 => $"打 {DifficultyValues.HybertyTripleHitDamage:F1}×3",
             7 => "净化",
             8 => "跳过玩家回合",
             9 => "处决",
-            _ => "打 " + Calculator.CalculateAttack(AttackStrength(player), Atk).ToString("F0")
+            _ => $"打 {NormalHitDamage(player):0.#}"
         };
-        private double AttackStrength(Player player) => _hasWindow
-            ? 5
-            : DifficultyValues.HybertyDuelStr(Math.Clamp(player.Hp / player.BaseHp, 0, 1));
+        private double NormalHitDamage(Player player) =>
+            Damage * (player.EquippedHybertyVariable != null ? 0.6 : 1);
 
         public override void Attack(Player player)
         {
-            Str = AttackStrength(player);
             if (player.EquippedHybertyVariable != null && Random.Shared.NextDouble() < 0.1)
             {
                 Console.WriteLine("Hyberty 变量挡下了这次攻击！");
                 return;
             }
-            player.TakeDamage(Calculator.CalculateAttack(Str, Atk) * (player.EquippedHybertyVariable != null ? 0.6 : 1));
+            player.TakeDamage(NormalHitDamage(player));
         }
 
         public override void OnMonsterTurn(Player player)
@@ -160,7 +157,7 @@ namespace LostCompound.Monsters.Boss
                 case 4: player.BurnHybertyInventory(DifficultyValues.HybertyBurnCount); break;
                 case 5: player.AddBuff(new LostCompound.Buffs.Types.BleedBuff(DifficultyValues.HybertyBleedDamage, LostCompound.Buffs.Buff.Permanent)); break;
                 case 6:
-                    for (int i = 0; i < 3 && player.IsAlive; i++) player.TakeDamage(AttackStrength(player) * 0.3);
+                    for (int i = 0; i < 3 && player.IsAlive; i++) player.TakeDamage(DifficultyValues.HybertyTripleHitDamage);
                     break;
                 case 7: Buffs.RemoveAll(buff => buff.IsDebuff); Hp = Math.Min(_maxHp, Hp + _maxHp * 0.05); Console.WriteLine("Hyberty 净化了负面状态并恢复生命。"); break;
                 case 8: player.AddSkipTurn(1); Console.WriteLine("Hyberty 干扰了你的下一回合。"); break;

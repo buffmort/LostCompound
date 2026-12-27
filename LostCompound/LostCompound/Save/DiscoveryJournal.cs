@@ -12,8 +12,20 @@ public sealed class BestiaryEntry
     public string Rank { get; set; } = "";
     public int FirstLayer { get; set; }
     public double Hp { get; set; }
-    public double Atk { get; set; }
-    public double Str { get; set; }
+    public double? Damage { get; set; }
+    // 旧图鉴只记录了攻击属性，读取时转换为对应怪物的基础伤害。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? Atk { get; set; }
+    internal double DisplayDamage => Damage ?? (Name switch
+    {
+        "僵尸" => 4,
+        "食人鱼" => 5,
+        "穿模骆驼" => 5,
+        "Twisted Pair P1" => 10,
+        "Twisted Pair P2" => 5,
+        "Hyberty" => Atk == 50 ? 37 : 22,
+        _ => Atk ?? 0
+    });
     public double Def { get; set; }
 }
 
@@ -49,7 +61,7 @@ internal static class DiscoveryJournal
             {
                 Name = monster.Name, Rank = monster.Rank.ToString(),
                 FirstLayer = Tools.GameProgress.Layer,
-                Hp = monster.Hp, Atk = monster.Atk, Str = monster.Str, Def = monster.Def
+                Hp = monster.Hp, Damage = monster.Damage, Def = monster.Def
             });
         }
         if (changed) Profile.Save();

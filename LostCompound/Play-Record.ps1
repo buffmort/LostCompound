@@ -9,7 +9,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 $game = Join-Path $PSScriptRoot 'LostCompound/bin/Debug/net10.0/LostCompound.dll'
 $folder = Join-Path $PSScriptRoot 'LostCompound/bin/playtest-logs'
-$log = Join-Path $folder ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.jsonl')
+. (Join-Path $PSScriptRoot 'Play-Number.ps1')
+$log = New-PlayNumber -Folder $folder -Extension '.jsonl'
 $previousLog = $env:LOSTCOMPOUND_PLAYTEST_LOG
 try {
     $env:LOSTCOMPOUND_PLAYTEST_LOG = $log

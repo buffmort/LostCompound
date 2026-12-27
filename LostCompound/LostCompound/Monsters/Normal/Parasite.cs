@@ -11,7 +11,7 @@ namespace LostCompound.Monsters.Normal
     /// 寄生虫（普通怪，6–12 层）—— 背包污染。
     ///
     /// 设计（Hyberty 2026-11-22 设计书）：
-    ///   · HP 45、DEF 1、STR 2、ATK 10
+    ///   · HP 45、DEF 1、打 10
     ///   · 每次命中玩家，随机污染背包里 1 个可堆叠物品（材料/消耗品，
     ///     **不污染武器/防具/饰品**）
     ///   · 被污染物品本场战斗不可使用，但**可正常合成**
@@ -26,7 +26,7 @@ namespace LostCompound.Monsters.Normal
     {
         private const double BaseHp = 45;
         private const double BaseDef = 1;
-        private const double BaseAtk = 10;
+        private const double BaseDamage = 10;
 
         /// <summary>最多同时污染几个道具。</summary>
         private const int MaxContaminated = 3;
@@ -50,8 +50,7 @@ namespace LostCompound.Monsters.Normal
         {
             Name = "寄生虫";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = 2;
+            Damage = BaseDamage;
             Def = BaseDef;
             Type = MonsterType.Parasite;
         }
@@ -62,14 +61,14 @@ namespace LostCompound.Monsters.Normal
         /// 意图明说「打 N + 污染」——设计书里它的攻击频率是关键信息（每轮都命中），
         /// 玩家据此决定先杀谁。不把「污染」写进意图的话，玩家会以为它只是一只弱怪。
         /// </summary>
-        public override string IntentText() => "打 " + Atk.ToString("F0") + " + 污染";
+        public override string IntentText() => "打 " + Damage.ToString("F0") + " + 污染";
 
         public override void PlanIntent(Player p) => SetPlannedOption(0);
 
         public override void Attack(Player p)
         {
             Console.WriteLine("寄生虫弹射过来，细长的口器扎进你的背包缝里！");
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
 
             // 玩家被这一下打死就不必再污染了（背包马上就没人背了）
             if (!p.IsAlive) return;

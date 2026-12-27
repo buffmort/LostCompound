@@ -17,6 +17,7 @@ using LostCompound.Items.Equipment;
 using LostCompound.Rooms.Types;
 using LostCompound.Tools.Debug;
 using LostCompound.Buffs.Types;
+using LostCompound.Save;
 
 namespace LostCompound.Tools.Players
 {
@@ -153,7 +154,8 @@ namespace LostCompound.Tools.Players
             RecomputeStats();
         }
         internal int LastHybertyConversationLayer { get; set; }
-        internal HashSet<int> SeenHybertyConversations { get; } = [];
+        private readonly ProfileData _debugDialogue = new();
+        private ProfileData DialogueProfile => IsDebugExploration ? _debugDialogue : Profile.Current;
         internal bool FloodedCavernSulphurReceived { get; set; }
         private bool _warnedAboutSulphurSpace;
 
@@ -162,11 +164,11 @@ namespace LostCompound.Tools.Players
             if (FloodedCavernSulphurReceived || Difficulty.IsHard ||
                 CurrentEnvironment?.Type != EnvType.FloodedCavern) return;
 
-            int before = CountItemById(ItemIds.FushionSluphur);
-            string speaker = Difficulty.Current == GameDifficulty.Normal && Save.Profile.Clears == 0 &&
-                LastHybertyConversationLayer == 0 ? "???" : "Hyberty";
+            int before = CountItemById(ItemIds.HeatSulphurCan);
+            string speaker = Difficulty.Current == GameDifficulty.Normal &&
+                DialogueProfile.HybertyEncounterCount == 0 ? "???" : "Hyberty";
             if (Inventory.Count >= InventoryCapacity &&
-                !Inventory.Any(item => item is FushionSluphur && item.Count < item.MaxStack))
+                !Inventory.Any(item => item is HeatSulphurCan && item.Count < item.MaxStack))
             {
                 if (!_warnedAboutSulphurSpace)
                     WriteRoomDialogue([$"{speaker} 的留言：{HybertyDialogue.FloodedCavernInventoryFull}"]);
@@ -174,8 +176,8 @@ namespace LostCompound.Tools.Players
                 return;
             }
 
-            AddItem(new FushionSluphur(1));
-            if (CountItemById(ItemIds.FushionSluphur) <= before) return;
+            AddItem(new HeatSulphurCan(1));
+            if (CountItemById(ItemIds.HeatSulphurCan) <= before) return;
 
             FloodedCavernSulphurReceived = true;
             WriteRoomDialogue([$"{speaker} 的留言：{HybertyDialogue.FloodedCavernGift(DifficultyValues.FusionSulphurPlugTurns)}"]);
@@ -362,6 +364,8 @@ namespace LostCompound.Tools.Players
                     // 传空列表 = 场上没有敌人；实现方必须做到不依赖怪物列表
                     // （接口注释里写明了这条义务）。
                     outsideUseable.Use(this, []);
+                    if (PlaytestRecorder.Enabled)
+                        PlaytestRecorder.Record("ITEM_USE", new { item.Id, item.Name, hp = Hp });
                     RemoveConsumedItems();
                     RefreshAfterItemUse();
                     return;
@@ -485,6 +489,8 @@ namespace LostCompound.Tools.Players
                 // 换成空表之后它们会「什么也没打中」地正常走完 —— 与它们的语义一致：
                 // 房间里没有敌人，AOE 自然落空（道具照样消耗，这也是文档对 AOE 的口径）。
                 useable.Use(this, monsters ?? []);
+                if (PlaytestRecorder.Enabled)
+                    PlaytestRecorder.Record("ITEM_USE", new { item.Id, item.Name, hp = Hp });
 
                 // 用完立刻收尸：把「数量归零 / 该转变」的道具当场处理掉，别再等下一个玩家回合。
                 //

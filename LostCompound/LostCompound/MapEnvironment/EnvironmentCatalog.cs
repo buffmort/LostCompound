@@ -58,7 +58,8 @@ namespace LostCompound.MapEnvironment
         ///   「哪些层能有熔岩瀑布」是一条规则，散成两处必然有一天只改一边
         ///   （自选菜单里还有熔岩瀑布、随机却已经排掉它，就是最典型的走样形态）。
         /// </summary>
-        public static IReadOnlyList<(string Name, EnvType Type)> ForLayer(int layer)
+        public static IReadOnlyList<(string Name, EnvType Type)> ForLayer(
+            int layer, EnvType current = EnvType.None, EnvType previous = EnvType.None)
         {
             // 最后一层：放射性区域独占（Hyberty 2026-11-22）
             // 用 LastLayer 而不是写死 10：本局层数现在每局不一样（普通 10-12 / 困难 7-11）。
@@ -73,12 +74,15 @@ namespace LostCompound.MapEnvironment
             }
 
             // 中间层：熔岩瀑布（第一层专属）与放射性区域（最后一层专属）都排除
-            if (layer == GameProgress.LastLayer - 2 ||
-                (!Difficulty.IsHard && layer == GameProgress.LastLayer - 4))
+            // 两次矿洞之间留两层。旧档可能刚走过旧位置的矿洞，此时改选普通环境。
+            if ((layer == GameProgress.LastLayer - 2 ||
+                 (!Difficulty.IsHard && layer == GameProgress.LastLayer - 5)) &&
+                current != EnvType.Mine && previous != EnvType.Mine)
                 return All.Where(entry => entry.Type == EnvType.Mine).ToList();
 
             return All.Where(entry => entry.Type != FirstLayerEnv &&
-                entry.Type != FinalLayerEnv && entry.Type != EnvType.Mine).ToList();
+                entry.Type != FinalLayerEnv && entry.Type != EnvType.Mine &&
+                entry.Type != current && entry.Type != previous).ToList();
         }
 
         /// <summary>显示名查表；清单里没有（如 <see cref="EnvType.None"/>）就返回「无环境」。</summary>

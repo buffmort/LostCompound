@@ -10,9 +10,9 @@ namespace LostCompound.Monsters.Normal
     /// 装甲（普通怪，6–12 层）—— 拆甲反噬。
     ///
     /// 设计（Hyberty 2026-11-22 设计书）：
-    ///   · HP 60、DEF 8 + 开局额外 +15 = **23**、STR 3、ATK 13
+    ///   · HP 60、DEF 8 + 开局额外 +15 = **23**、打 13
     ///   · 每被玩家攻击命中 1 次，DEF −3
-    ///   · DEF 扣到 0 时，立刻反击一次，伤害等于 ATK
+    ///   · DEF 扣到 0 时，立刻反击一次，伤害等于普通攻击伤害
     ///     —— **不吃玩家 DEF、不吃盾**，是机制伤
     ///   · 反击后 DEF 保持 0，不再触发（**每场仅 1 次**）
     ///
@@ -24,7 +24,7 @@ namespace LostCompound.Monsters.Normal
     {
         private const double BaseHp = 60;
         private const double BaseDef = 8;
-        private const double BaseAtk = 13;
+        private const double BaseDamage = 13;
 
         /// <summary>开局额外护甲：BaseDef + 这一层 = 23。</summary>
         private const double OpeningArmor = 15;
@@ -40,8 +40,7 @@ namespace LostCompound.Monsters.Normal
         {
             Name = "装甲";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = 3;
+            Damage = BaseDamage;
             Def = BaseDef + OpeningArmor;
             Type = MonsterType.ArmoredHulk;
         }
@@ -54,10 +53,10 @@ namespace LostCompound.Monsters.Normal
         /// </summary>
         public override string IntentText()
         {
-            string attack = $"打 {Atk:F0}";
+            string attack = $"打 {Damage:F0}";
             if (_counterFired) return attack;
             return Def <= ArmorLossPerHit
-                ? $"碎甲反刺 {Atk:F0} 真伤 / {attack}"
+                ? $"碎甲反刺 {Damage:F0} 真伤 / {attack}"
                 : $"{attack} · 近战碎甲反刺";
         }
 
@@ -66,7 +65,7 @@ namespace LostCompound.Monsters.Normal
         public override void Attack(Player p)
         {
             Console.WriteLine("装甲抡起重拳砸了下来！");
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
         }
 
         public override void OnMonsterTurn(Player p)
@@ -120,7 +119,7 @@ namespace LostCompound.Monsters.Normal
 
             // 机制伤：无视 DEF 与护盾，也**不触发斗篷的「受伤」计数**（设计书要求）。
             // 用 TakeMechanicDamage 而不是 TakeDamage，正是因为它跳过 DEF 减免与 IOnDamaged。
-            player.TakeMechanicDamage(Atk);
+            player.TakeMechanicDamage(Damage);
         }
 
         protected override int RollIndex(int count) => count <= 0 ? 0 : Random.Shared.Next(count);

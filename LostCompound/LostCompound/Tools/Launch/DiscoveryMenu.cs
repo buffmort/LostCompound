@@ -26,7 +26,7 @@ internal static class DiscoveryMenu
                 case "1":
                     ShowEntries("怪物 · 初次遭遇属性", profile.DiscoveredMonsters.Values
                         .OrderBy(entry => entry.FirstLayer).ThenBy(entry => entry.Name)
-                        .Select(entry => $"{entry.Name} · {RankName(entry.Rank)} · 第 {entry.FirstLayer} 层 · HP {entry.Hp:F1} ATK {entry.Atk:F1} STR {entry.Str:F1} DEF {entry.Def:F1}"));
+                        .Select(entry => $"{entry.Name} · {RankName(entry.Rank)} · 第 {entry.FirstLayer} 层 · HP {entry.Hp:F1} 打 {entry.DisplayDamage:0.#} DEF {entry.Def:F1}"));
                     break;
                 case "2":
                     ShowEntries("道具", ItemFactory.All.Where(entry => profile.DiscoveredItems.Contains(entry.Id))

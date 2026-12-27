@@ -12,13 +12,13 @@ namespace LostCompound.Monsters.Normal
     /// <summary>
     /// **硫磺怪**（设计文档 §6「地图 1 · 熔岩瀑布」专属怪，Hyberty 2026-11-08 定）。
     ///
-    /// 数值：`hp 20` / `def 2` / `atk 5` / `str 0`，档位 **普通**。
+    /// 生命 20，防御 2，打 5。
     /// 行为：**必定普通攻击**（没有技能、不掷骰子选招式）。
     ///
     /// 它的特色全押在「站在高温房间里」这一条上：
     ///   · **普通房间**：就是一次普通的 5 点攻击，正常过玩家的 DEF 与护盾。
     ///   · **高温房间**（<see cref="Room.IsHot"/>）：
-    ///       ① 攻击**无视 DEF 与护盾**，5 点直接砍血（见
+    ///       ① 攻击**无视 DEF 与护盾**，4 点直接砍血（见
     ///          <see cref="Player.TakeDamageIgnoringDefenseAndShield"/>）；
     ///       ② 每次攻击附带 **1 层 / 1 回合的流血**。
     ///
@@ -35,11 +35,8 @@ namespace LostCompound.Monsters.Normal
         public override MonsterRank Rank => MonsterRank.Normal;
 
         /// <summary>攻击力（设计文档 §6：5）。</summary>
-        public const double BaseAtk = 5;
+        public const double BaseDamage = 5;
         public const double HotRoomAttack = 4;
-
-        /// <summary>力量（裁定：0 —— 它不吃力量加成，伤害就是固定的 5）。</summary>
-        public const double BaseStr = 0;
 
         /// <summary>生命（裁定：20）。</summary>
         public const double BaseHp = 20;
@@ -58,8 +55,7 @@ namespace LostCompound.Monsters.Normal
             Type = MonsterType.SulphurMonster;
             Name = "硫磺怪";
             Hp = BaseHp;
-            Atk = BaseAtk;
-            Str = BaseStr;
+            Damage = BaseDamage;
             Def = BaseDef;
             Shield = 0;
             SkipTurn = 0;
@@ -85,7 +81,7 @@ namespace LostCompound.Monsters.Normal
                 return;
             }
 
-            p.TakeDamage(Atk);
+            p.TakeDamage(Damage);
         }
 
         /// <summary>怪物回合：必定普通攻击（跳过检查由 Tools.RunBattle 统一处理）。</summary>
@@ -97,7 +93,7 @@ namespace LostCompound.Monsters.Normal
         public override string IntentText(Player p)
         {
             bool inHotRoom = p?.CurrentRoom?.IsHot == true;
-            string dmg = "打 " + (inHotRoom ? HotRoomAttack : Atk).ToString("F0");
+            string dmg = "打 " + (inHotRoom ? HotRoomAttack : Damage).ToString("F0");
             return inHotRoom ? dmg + " + 流血" : dmg;
         }
         public override void OnMonsterTurn(Player p)

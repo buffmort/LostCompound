@@ -117,16 +117,14 @@ namespace LostCompound.Save
 
             // 镜子(45) 留下的朝向（只属于这一局）：名字要跟着复原成「左旋-张三」。
             player.RestoreMirrorSide(data.Player.MirrorSide);
+            player.PreviousEnvironment = Enum.TryParse(data.PreviousEnvType, out EnvType previous)
+                ? previous
+                : !Difficulty.IsHard && GameProgress.Layer == GameProgress.LastLayer - 3
+                    ? EnvType.Mine // 旧版普通档的倒数第五层固定为矿洞
+                    : EnvType.None;
             player.LastHybertyConversationLayer = data.Player.LastHybertyConversationLayer;
-            if (data.Player.SeenHybertyConversations is { } seen)
-                player.SeenHybertyConversations.UnionWith(seen);
-            else
-            {
-                // 旧存档已读过的固定台词也不能再次出现。
-                foreach (var (layer, id) in new[] { (2, 2), (4, 5), (5, 6), (6, 7), (7, 8), (8, 11), (9, 12) })
-                    if (player.LastHybertyConversationLayer >= layer)
-                        player.SeenHybertyConversations.Add(id);
-            }
+            player.BossVictories = data.Player.BossVictories ?? Math.Max(0, GameProgress.Layer - 1);
+            ImportDialogueHistory(data.Player);
             player.FloodedCavernSulphurReceived = data.Player.FloodedCavernSulphurReceived;
             player.HasDrunkCoffee = data.Player.HasDrunkCoffee;
             player.HasUsedGodPotion = data.Player.HasUsedGodPotion;
@@ -168,6 +166,25 @@ namespace LostCompound.Save
             player.SyncRadiationBuff();
 
             return true;
+        }
+
+        private static void ImportDialogueHistory(PlayerData player)
+        {
+            if (player.LastHybertyConversationLayer <= 0) return;
+            var seen = player.SeenHybertyConversations;
+            if (seen == null)
+            {
+                seen = [];
+                foreach (var (layer, id) in new[] { (2, 2), (4, 5), (5, 6), (6, 7), (7, 8), (8, 11), (9, 12) })
+                    if (player.LastHybertyConversationLayer >= layer) seen.Add(id);
+            }
+            var profile = Profile.Current;
+            int previous = profile.SeenHybertyConversations.Count;
+            profile.SeenHybertyConversations.UnionWith(seen);
+            int minimum = 1 + profile.SeenHybertyConversations.Count;
+            if (previous == profile.SeenHybertyConversations.Count && profile.HybertyEncounterCount >= minimum) return;
+            profile.HybertyEncounterCount = Math.Max(profile.HybertyEncounterCount, minimum);
+            Profile.Save();
         }
 
         /// <summary>

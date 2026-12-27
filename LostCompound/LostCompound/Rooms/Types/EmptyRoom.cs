@@ -36,6 +36,13 @@ namespace LostCompound.Rooms.Types
             //
             // 没有环境时（EnvironmentFactory 对未实现的环境返回 null）：
             //   EnvKind 是 None → 通用掉落表为空 → 与改造前完全一致（「什么也没找到」）。
+            if (HasAccessoryCache)
+            {
+                Console.WriteLine("你从墙缝里摸出一个旧布包。");
+                p.GrantAccessoryReward();
+                IsCleaned = true;
+                return;
+            }
             EmptyRoomEvent ev = Environment?.RollEmptyRoomEvent();
             if (ev != null)
             {

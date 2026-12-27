@@ -64,10 +64,12 @@ namespace LostCompound.MapEnvironment.Environments
 
         public FloodedCavern() : base(EnvType.FloodedCavern) { }
 
-        public override void OnBattleStarted()
+        public override void OnBattleStarted(bool hasTidecaller = false)
         {
-            if (Difficulty.IsHard || WaterLevel <= DifficultyValues.NormalCavernBattleStartWaterCap) return;
-            WaterLevel = DifficultyValues.NormalCavernBattleStartWaterCap;
+            int cap = hasTidecaller ? DifficultyValues.NormalTidecallerStartWaterCap
+                                    : DifficultyValues.NormalCavernBattleStartWaterCap;
+            if (Difficulty.IsHard || WaterLevel <= cap) return;
+            WaterLevel = cap;
             Console.WriteLine($"你找到了一处较高的落脚点，水位降至 {WaterLevel}。");
         }
 

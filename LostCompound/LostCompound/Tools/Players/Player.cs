@@ -302,11 +302,13 @@ namespace LostCompound.Tools.Players
             Atk = BaseAtk;
             Def = BaseDef;
 
-            // 2. 环境修正（如熔岩瀑布缺水扣 STR）。
-            //    环境目前只声明 STR 的修正量；将来若有环境要改 ATK/DEF，
-            //    照 StrModifier 的样子加一个虚属性，在这里读一行即可。
+            // 2. 环境修正（熔岩瀑布缺水扣 STR，墓地恐惧增加 ATK）。
             Environment env = CurrentEnvironment;
-            if (env != null) Str += env.StrModifier;
+            if (env != null)
+            {
+                Str += env.StrModifier;
+                Atk += env.AtkModifier;
+            }
 
             // 3. buff 修正（如某个增益 +1 STR）。buff 消失时不需要谁去「加回来」：
             //    下次重算就是「基础 + 当前还在的修正」。

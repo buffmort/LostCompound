@@ -12,7 +12,7 @@ namespace LostCompound.Buffs.Types
     ///
     /// 效果：**每层 -1 DEF**（走 <see cref="DefBonus"/> 这条既有通道，
     /// 由 <see cref="Player.RecomputeStats"/> 统一相加，不需要任何「还原」代码）。
-    /// 最多 5 层（= -5 DEF），持续 3 回合。
+    /// 最多 3 层，再次施加刷新至 3 回合。
     ///
     /// 为什么用 <see cref="DefBonus"/> 而不是在结算时直接改 `p.Def`：
     ///   与 STR/ATK 的修正通道同一套原因 —— 直接改会被下一次重算冲掉，
@@ -25,14 +25,14 @@ namespace LostCompound.Buffs.Types
         /// <summary>每层扣多少 DEF。</summary>
         public const double DefLossPerStack = 1.0;
 
-        /// <summary>层数上限（= 最多扣 5 点 DEF）。</summary>
-        public const int MaxLayers = 5;
+        /// <summary>层数上限（= 最多扣 3 点 DEF）。</summary>
+        public const int MaxLayers = 3;
 
         /// <summary>标准持续时间。</summary>
         public const int StandardTurns = 3;
 
         public Rusted(int stacks, int turns = StandardTurns)
-            : base(stacks, turns)
+            : base(stacks, Math.Min(turns, StandardTurns))
         {
         }
 
@@ -51,14 +51,14 @@ namespace LostCompound.Buffs.Types
         public override string Describe() =>
             "DEF-" + (DefLossPerStack * Stacks).ToString("F0") + " " + RemainingTurnsText;
 
-        /// <summary>纯修正量 buff，没有每回合效果（伤害由施加方决定）。</summary>
-        public override void OnTurnTick(Player owner)
+        public override void MergeFrom(Buff other)
         {
+            AddStacks(other.Stacks);
+            if (!IsPermanent) AddTurns(StandardTurns - RemainingTurns);
         }
 
-        /// <summary>挂到怪物身上不产生任何效果（本 buff 只对玩家有意义）。</summary>
-        public override void OnTurnTick(Monster owner)
-        {
-        }
+        public override void OnTurnTick(Player owner) => ConsumeTurn();
+
+        public override void OnTurnTick(Monster owner) => ConsumeTurn();
     }
 }

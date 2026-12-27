@@ -27,27 +27,16 @@ namespace LostCompound.Monsters.Normal
 
         public Zombie()
         {
-            Atk = 20;
-            Str = 0.5;
+            Damage = 4;
             Def = 0;
             Hp = 30;
             Name = "僵尸";
-        }
-        public Zombie(double atk, double str, double def, double hp, string name)
-        {
-            Atk = atk;
-            Def = def;
-            Str = str;
-            Hp = hp;
-            Name = name;
         }
 
         public override void Attack(Player p)
         {
             Console.WriteLine("僵尸咬了你一口！");
-            double dmg = Calculator.CalculateAttack(Str, Atk);
-            p.TakeDamage(dmg);
-
+            p.TakeDamage(Damage);
         }
 
         public override void TakeDamage(double dmg)
@@ -80,7 +69,7 @@ namespace LostCompound.Monsters.Normal
         {
             return PlannedOption switch
             {
-                0 => "打 " + Calculator.CalculateAttack(Str, Atk).ToString("F0"),
+                0 => "打 " + Damage.ToString("F0"),
                 1 => "盾 5",
                 _ => "0",               // 什么也不干
             };

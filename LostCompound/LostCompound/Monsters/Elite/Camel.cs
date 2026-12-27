@@ -9,11 +9,11 @@ namespace LostCompound.Monsters.Elite
     /// <summary>
     /// 穿模骆驼（DESIGN §6「地图 3 沙漠」，**精英**）。
     ///
-    /// 文档原文：「50 血；20%（困难 30%）穿模（跳过玩家回合）；Hard 前两回合必跳过；ATK = 5」。
+    /// 文档原文：「50 血；20%（困难 30%）穿模（跳过玩家回合）；Hard 前两回合必跳过；打 5」。
     ///
     /// 三条落地口径：
-    ///   ① **ATK = 5 是固定伤害**，不走 `Calculator.CalculateAttack`（文档给的就是一个数；
-    ///      公式在 STR=0 时会算出 2，对不上）。走 <see cref="Player.TakeDamage"/>，
+    ///   ① **打 5 是固定伤害**，不走 `Calculator.CalculateAttack`（文档给的就是一个数；
+    ///      按固定伤害结算）。走 <see cref="Player.TakeDamage"/>，
     ///      照常过 DEF 与护盾 —— 与食人鱼同一口径。
     ///   ② **穿模 = 让玩家跳过下一回合**：`p.AddSkipTurn(1)`，由战斗循环的
     ///      `TryConsumeSkipTurn` 消费（与热硫/压缩沙瓶跳过怪物是同一套机制）。
@@ -28,7 +28,7 @@ namespace LostCompound.Monsters.Elite
         /// <summary>穿模概率（文档：20%，困难 30%）。</summary>
         public static double PhaseThroughChance => DifficultyValues.CamelPhaseThroughChance;
 
-        /// <summary>每次造成的固定伤害（文档：ATK = 5）。</summary>
+        /// <summary>每次造成的固定伤害（文档：打 5）。</summary>
         public const double BiteDamage = 5;
 
         public Camel()
@@ -36,8 +36,7 @@ namespace LostCompound.Monsters.Elite
             Type = MonsterType.Camel;
             Name = "穿模骆驼";
             Hp = MaxHp;
-            Atk = 0;      // 伤害是固定值，见类注释①
-            Str = 0;
+            Damage = BiteDamage;
             Def = 0;
             Shield = 0;
             SkipTurn = 0;
@@ -48,7 +47,7 @@ namespace LostCompound.Monsters.Elite
         public override void Attack(Player p)
         {
             Console.WriteLine("穿模骆驼踢了你一脚！");
-            p.TakeDamage(BiteDamage);
+            p.TakeDamage(Damage);
         }
 
         public override void TakeDamage(double dmg)
@@ -67,7 +66,7 @@ namespace LostCompound.Monsters.Elite
         /// <summary>意图：穿模会让玩家动不了，比攻击更该让玩家提前知道。</summary>
         public override string IntentText()
         {
-            return PlannedOption == 0 ? "穿模" : "打 " + Atk.ToString("F0");
+            return PlannedOption == 0 ? "穿模" : "打 " + Damage.ToString("F0");
         }
 
         public override void OnMonsterTurn(Player p)
