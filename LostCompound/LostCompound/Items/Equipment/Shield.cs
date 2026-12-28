@@ -10,14 +10,13 @@ using LostCompound.Tools.Players;
 namespace LostCompound.Items.Equipment
 {
     /// <summary>
-    /// 盾（配方 1，ID 28）：防具。**护盾值 +5**。
+    /// 盾（配方 1，ID 28）：防具。每回合提供 3 点护盾。
     /// 合成材料：3 金属。
     ///
     /// 本次改动：原效果是「格挡次数 +1」—— 次数制下 1 层格挡 = 完全免疫一次任意大的伤害，
     /// Hyberty裁定「太超模」，整套机制换成护盾值制后，这里相应改为加护盾值。
     ///
-    /// 为什么定 5 点：
-    ///   每回合提供 5 点护盾，与主动防御取较高值。
+    /// 与主动防御取较高值。
     /// 注意它仍然是被动物件（IEquippable：放背包或饰品栏就生效），但**护盾加成**走
     /// RefreshEquipmentShield 这条路径：
     /// 一旦盾离开背包/饰品栏，下一次重置（开战 / 换装 / 下一回合开头）护盾就回到 0。
@@ -35,7 +34,7 @@ namespace LostCompound.Items.Equipment
         public override ItemType? Type => ItemType.Shield;
 
         /// <summary>背包/饰品栏时提供的护盾值加成。</summary>
-        public const double ShieldBonus = 5;
+        public const double ShieldBonus = 3;
 
         /// <summary>
         /// 派生属性加成为 0（护盾走 <see cref="ApplyShield"/>）。
@@ -43,7 +42,7 @@ namespace LostCompound.Items.Equipment
         /// </summary>
         public void ApplyPassive(Player p) { }
 
-        /// <summary>加 5 点护盾（每回合开头由 Player.ResetShieldForTurn 调用一次）。</summary>
+        /// <summary>刷新装备护盾，重复装备不叠加。</summary>
         public void ApplyShield(Player p) => p.AddShield(ShieldBonus);
 
         public string DescribePassive() => "每回合提供 " + ShieldBonus + " 点护盾";

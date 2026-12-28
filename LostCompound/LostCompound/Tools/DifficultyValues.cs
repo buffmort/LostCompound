@@ -31,7 +31,7 @@ namespace LostCompound.Tools
         public static int HybertyBleedDamage => Difficulty.IsHard ? 2 : 1;
         public static double HybertyDuelHp => Difficulty.IsHard ? 512 : 256;
         public static double BossHealthMultiplier(int layer) => 1.0 + layer * (Difficulty.IsHard ? 0.1 : 0.05);
-        public static double DefenseShield(double defense, int layer) => 5 + defense * 0.4 * layer;
+        public static double DefenseShield(double defense, int layer) => 5 + defense * 0.3 * layer;
         public static double FoggedCityDamageMultiplier => Difficulty.IsHard ? 1.2 : 1.1;
         public static double CityCoffeeChance => Difficulty.IsHard ? 0.5 : 0.7;
         public static int CoffeeTurns => Difficulty.IsHard ? 10 : 15;

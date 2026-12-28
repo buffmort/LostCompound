@@ -24,6 +24,14 @@ namespace LostCompound.Monsters.Boss
 
         private const double ShieldPerTurn = 5;
 
+        internal double MaxHp { get; private set; }
+
+        public override void ApplyStartingHealthMultiplier(double multiplier)
+        {
+            base.ApplyStartingHealthMultiplier(multiplier);
+            MaxHp = Hp;
+        }
+
         public Dragon()
         {
             // 龙的基础属性：防御力 5，生命值高一些，攻击力等可以按需调整
@@ -32,6 +40,7 @@ namespace LostCompound.Monsters.Boss
             Damage = 10;
             Def = 5;       // 防御力 5
             Hp = 80;       // 龙的生命值
+            MaxHp = Hp;
             Name = "龙";
         }
 

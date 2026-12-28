@@ -736,7 +736,12 @@ namespace LostCompound.Tools.Players
         public int CountItemById(int id)
         {
             lock (_radiationGate)
-                return (int)Math.Min(int.MaxValue, Inventory.Where(item => item.Id == id).Sum(item => (long)Math.Max(0, item.Count)));
+            {
+                long total = 0;
+                foreach (Item item in Inventory)
+                    if (item.Id == id) total += Math.Max(0, item.Count);
+                return (int)Math.Min(int.MaxValue, total);
+            }
         }
 
         /// <summary>
@@ -835,14 +840,7 @@ namespace LostCompound.Tools.Players
                     return item.Name;
                 }
             }
-            foreach ((int Id, string Name, Func<int, Item> Create) entry in ItemFactory.All)
-            {
-                if (entry.Id == id)
-                {
-                    return entry.Name;
-                }
-            }
-            return "未知道具(" + id + ")";
+            return ItemFactory.NameOf(id) ?? "未知道具(" + id + ")";
         }
     }
 }

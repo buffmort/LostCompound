@@ -176,10 +176,7 @@ namespace LostCompound.Tools.Debug
                     monsters = MobSpawner.Spawn(env.Type, GameProgress.Layer);
                     break;
                 case 3:
-                    Monster boss = BossRoom.CreateBoss(p, env.Type, debugEncounter: true);
-                    monsters = [boss];
-                    if (boss is not Hyberty)
-                        monsters.AddRange(MobSpawner.SpawnExtras(env.Type, GameProgress.Layer));
+                    monsters = BossRoom.CreateEncounter(p, env.Type, debugEncounter: true);
                     break;
                 default:
                     return;

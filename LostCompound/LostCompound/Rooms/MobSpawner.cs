@@ -179,17 +179,62 @@ namespace LostCompound.Rooms
 
         private static List<Monster> SpawnMany(EnvType envType, int layer, int count)
         {
-            List<Monster> monsters = [];
-            HashSet<string> excluded = [];
-            // 保留单只小怪时的限制，首领由 BossRoom 单独生成。
-            if (count == 1) excluded.UnionWith(["盾兵", "食人鱼"]);
-            for (int i = 0; i < count; i++)
+            List<Monster> monsters = new(count);
+            if (count == 0) return monsters;
+
+            layer = Math.Max(layer, 1);
+            PoolEntry[] local = EnvPool(envType);
+            // 一场只建一份候选表，保留通用池在前、环境池在后的抽取顺序。
+            PoolEntry[] candidates = new PoolEntry[CommonPool.Length + local.Length];
+            int available = 0;
+            AddEligible(CommonPool, true);
+            AddEligible(local, true);
+
+            while (monsters.Count < count)
             {
-                Monster monster = SpawnOne(envType, Math.Max(layer, 1), excluded);
+                if (available == 0)
+                {
+                    Console.WriteLine($"【警告】{envType} 第 {layer} 层没有符合条件的怪，临时放宽层数限制。");
+                    AddEligible(CommonPool, false);
+                    AddEligible(local, false);
+                    if (available == 0)
+                    {
+                        monsters.Add(CreateSpawned(() => new LavaSlime(), layer));
+                        continue;
+                    }
+                }
+
+                PoolEntry entry = PickWeighted(candidates.AsSpan(0, available));
+                Monster monster = CreateSpawned(entry.Create, layer);
                 monsters.Add(monster);
-                if (monster is ShieldSoldier or Piranha or Camel) excluded.Add(monster.Name);
+                if (monster is ShieldSoldier or Piranha or Camel)
+                {
+                    // 移除同名候选，不能交换末项，否则会改变权重区间顺序。
+                    int keep = 0;
+                    for (int i = 0; i < available; i++)
+                        if (candidates[i].Name != entry.Name) candidates[keep++] = candidates[i];
+                    available = keep;
+                }
             }
             return monsters;
+
+            void AddEligible(PoolEntry[] pool, bool checkLayer)
+            {
+                foreach (PoolEntry entry in pool)
+                {
+                    if (checkLayer && (layer < entry.FromLayer || layer > entry.ToLayer)) continue;
+                    if (count == 1 && entry.Name is "盾兵" or "食人鱼") continue;
+                    if (!checkLayer && AlreadySpawnedUnique(entry.Name)) continue;
+                    candidates[available++] = entry;
+                }
+            }
+
+            bool AlreadySpawnedUnique(string name)
+            {
+                foreach (Monster m in monsters)
+                    if (m.Name == name && m is ShieldSoldier or Piranha or Camel) return true;
+                return false;
+            }
         }
 
         /**
@@ -209,49 +254,6 @@ namespace LostCompound.Rooms
                 _ => [],
             };
 
-        /**
-         * 抽一只怪：候选 = 通用池 ∪ 环境专属池，合并后按层数过滤，再**等权重**取一只。
-         *
-         * 空池兜底（硬要求：绝不能因为池空而崩溃）：
-         *   1. 第一优先：过滤后为空 → **忽略层数限制**，用「通用池 + 专属池」的全部成员再抽一次。
-         *      今天只有「水淹洞穴第 4 层起」会走到这里（专属池为空、通用池 [1,3] 全被滤掉），
-         *      于是会**破例**出僵尸 / 骷髅 —— 这是**临时状态**：该环境还没有原生怪，
-         *      只能借用通用池。实现食人鱼 / 洞潜僵尸（填进 <see cref="FloodedCavernPool"/>）后，
-         *      第 4 层起的候选池不再为空，这条兜底就不会再被走到。
-         *   2. 第二优先：如果连「全部成员」都是空的（两张表都空，理论上不该发生），
-         *      打印一行醒目的警告并回退到**岩浆怪** —— 它的区间是 [1, ∞]，任何层都可用，
-         *      所以这个回退分支自身**不可能**再抽到空池。
-         *
-         * 为什么第 1 步不直接回退到岩浆怪：水淹洞穴第 4 层起出岩浆怪（熔岩专属怪）
-         * 比出通用池的僵尸 / 骷髅更不符合环境设定；借用通用池的怪是偏差最小的临时解。
-         */
-        private static Monster SpawnOne(EnvType envType, int layer, HashSet<string> excluded)
-        {
-            PoolEntry[] pool = CommonPool.Concat(EnvPool(envType))
-                .Where(entry => !excluded.Contains(entry.Name)).ToArray();
-
-            PoolEntry[] available =
-                pool.Where(m => m.FromLayer <= layer && layer <= m.ToLayer).ToArray();
-
-            if (available.Length > 0)
-            {
-                return CreateSpawned(PickWeighted(available).Create, layer);
-            }
-
-            // 兜底 1：忽略层数限制，从「通用池 + 专属池」的全部成员里抽。
-            if (pool.Length > 0)
-            {
-                Console.WriteLine("【警告】" + envType + " 第 " + layer +
-                                  " 层没有符合层数区间的怪（专属池为空、通用池又被层数滤掉），" +
-                                  "临时忽略层数限制，从全部候选里抽一只。实现该环境的原生怪后不会再走到这里。");
-                return CreateSpawned(PickWeighted(pool).Create, layer);
-            }
-
-            // 兜底 2：两张表都空（理论上不该发生）—— 醒目警告 + 岩浆怪（[1, ∞]，永远可用）。
-            Console.WriteLine("【警告】" + envType + " 第 " + layer +
-                              " 层的候选池完全为空（通用池与环境专属池都没有成员），已回退到岩浆怪。请检查 MobSpawner 的池表！");
-            return CreateSpawned(() => new LavaSlime(), layer);
-        }
 
         /// <summary>
         /// 按权重抽一条（Hyberty 2026-11-21）。
@@ -262,7 +264,7 @@ namespace LostCompound.Rooms
         /// 权重 <= 0 的条目会被跳过（防御性：将来有人填 0 表示"暂时禁用"也能按预期工作）；
         /// 万一所有条目都是 0（理论上不该发生），退回等权重，绝不返回 null。
         /// </summary>
-        private static PoolEntry PickWeighted(PoolEntry[] entries)
+        private static PoolEntry PickWeighted(ReadOnlySpan<PoolEntry> entries)
         {
             double total = 0;
             foreach (PoolEntry e in entries) if (e.Weight > 0) total += e.Weight;

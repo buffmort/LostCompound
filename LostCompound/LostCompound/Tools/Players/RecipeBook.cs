@@ -92,7 +92,7 @@ namespace LostCompound.Tools.Players
         public static List<ICraftable> Build(bool tier0Only)
         {
             int count = tier0Only ? Tier0Count : All.Length;
-            List<ICraftable> result = [];
+            List<ICraftable> result = new(count);
             for (int i = 0; i < count && i < All.Length; i++)
             {
                 (string name, int[][] materials, Func<Item> create) = All[i];

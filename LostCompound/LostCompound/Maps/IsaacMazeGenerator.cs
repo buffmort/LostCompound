@@ -285,18 +285,19 @@ namespace LostCompound.Maps
             // 房间占用表：生长时既要查「这格有没有房」，也要查「放了它会不会凑成 2×2」
             bool[][] occupied = new bool[_rows][];
             for (int r = 0; r < _rows; r++) occupied[r] = new bool[_cols];
-            List<(int Row, int Col)> rooms = [];
+            List<(int Row, int Col)> rooms = new(target);
 
             // 起点放地图正中心：从角落长会全挤在左上角，大图上看起来「房间只占了一小块」
             (int Row, int Col) origin = (_rows / 2, _cols / 2);
             Place(origin);
 
             int guard = 0;
+            Span<(int Row, int Col, Direction Dir)> options = stackalloc (int, int, Direction)[AllDirections.Length];
             while (rooms.Count < target && guard++ < _rows * _cols * 40)
             {
                 (int Row, int Col) from = rooms[_rng.Next(rooms.Count)];
 
-                List<(int Row, int Col, Direction Dir)> options = [];
+                int optionCount = 0;
                 foreach (Direction dir in AllDirections)
                 {
                     int nr = from.Row + DRows[(int)dir];
@@ -304,11 +305,11 @@ namespace LostCompound.Maps
                     if (!IsInside(nr, nc)) continue;
                     if (occupied[nr][nc]) continue;
                     if (WouldMake2x2(occupied, nr, nc)) continue;
-                    options.Add((nr, nc, dir));
+                    options[optionCount++] = (nr, nc, dir);
                 }
-                if (options.Count == 0) continue;      // 这间房四周都长不了，换一间
+                if (optionCount == 0) continue;      // 这间房四周都长不了，换一间
 
-                (int Row, int Col, Direction Dir) pick = options[_rng.Next(options.Count)];
+                (int Row, int Col, Direction Dir) pick = options[_rng.Next(optionCount)];
                 Place((pick.Row, pick.Col));
                 OpenDoor(from, pick.Dir);
             }
@@ -367,11 +368,14 @@ namespace LostCompound.Maps
                 deadEnds.Add(pick);
             }
 
+            // 补位只影响前两个特殊房，其余死路仍可从门数判断。
+            var treasureCell = deadEnds.Count > 0 ? deadEnds[0] : (-1, -1);
+            var craftCell = deadEnds.Count > 1 ? deadEnds[1] : (-1, -1);
             HashSet<(int Row, int Col)> mineFights = [];
             if (_env?.Type == EnvType.Mine)
             {
                 var candidates = rooms.Where(cell => cell != origin && cell != bossCell &&
-                    !deadEnds.Take(2).Contains(cell)).ToList();
+                    cell != treasureCell && cell != craftCell).ToList();
                 Shuffle(candidates);
                 mineFights.UnionWith(candidates.Take(5));
             }
@@ -389,15 +393,14 @@ namespace LostCompound.Maps
                     continue;
                 }
 
-                int index = deadEnds.IndexOf(cell);
-                Room replacement = index switch
+                Room replacement = cell switch
                 {
-                    0 => new TreasureRoom(_env),
-                    1 => new CraftRoom(_env),
+                    _ when cell == treasureCell => new TreasureRoom(_env),
+                    _ when cell == craftCell => new CraftRoom(_env),
                     _ when _env?.Type == EnvType.Mine => mineFights.Contains(cell)
                         ? new FightRoom(_env)
                         : new EmptyRoom(_env) { HasOreVein = true },
-                    _ when index > 1 => new EmptyRoom(_env),
+                    _ when DoorCount(_grid[cell.Row][cell.Col]) == 1 => new EmptyRoom(_env),
                     _ => RollOrdinaryRoom(),
                 };
                 _grid[cell.Row][cell.Col] = CreateKeepingDoors(cell, replacement);
@@ -722,25 +725,8 @@ namespace LostCompound.Maps
             int rows = box.MaxRow - box.MinRow + 1;
             int cols = box.MaxCol - box.MinCol + 1;
 
-            int displayRows = rows * 2 + 1;
-            int displayCols = cols * RoomCellWidth + 1;
-            // Java: new char[displayRows][displayCols]；C# 保持交错数组，需要逐行分配并初始化
-            char[][] display = new char[displayRows][];
-
-            // 初始化为空格
-            for (int i = 0; i < displayRows; i++)
-            {
-                display[i] = new char[displayCols];
-                Array.Fill(display[i], ' ');
-            }
-
-            // 1. 计算可见房间（visited 及其周围 3x3）
-            // Java: new boolean[rows][cols]；C# 保持交错数组，需要逐行分配（默认值即 false）
-            bool[][] visible = new bool[_rows][];
-            for (int r = 0; r < _rows; r++)
-            {
-                visible[r] = new bool[_cols];
-            }
+            // 可见性只属于本次绘制，紧凑地图无需创建完整版画布。
+            bool[,] visible = new bool[_rows, _cols];
             // 调试模式：**全图可见**（去掉迷雾）。
             // 只影响"这一次绘制"，**不改 IsVisited** —— 那是进度，会被存档采集，
             // 改了等于用调试模式永久探索了整层（而且关掉调试后迷雾再也回不来）。
@@ -771,14 +757,14 @@ namespace LostCompound.Maps
             {
                 // 每格三个字符：房型、四向连通图形、间隔。保留房间及门的拓扑，纵向只占一行。
                 const string doorGlyphs = "·╵╷│╴┘┐┤╶└┌├─┴┬┼";
-                StringBuilder compactMap = new();
+                StringBuilder compactMap = new(rows * (cols * 3 + 1));
                 for (int r = box.MinRow; r <= box.MaxRow; r++)
                 {
                     for (int c = box.MinCol; c <= box.MaxCol; c++)
                     {
                         Room room = _grid[r][c];
                         bool isPlayer = r == playerRow && c == playerCol;
-                        if (!isPlayer && (!visible[r][c] || room == null || room.Type == RoomType.Blank))
+                        if (!isPlayer && (!visible[r, c] || room == null || room.Type == RoomType.Blank))
                         {
                             compactMap.Append("   ");
                             continue;
@@ -799,12 +785,21 @@ namespace LostCompound.Maps
                 return compactMap.ToString();
             }
 
+            // 每行末尾预留一个换行符，整张地图只生成一次字符串。
+            int displayRows = rows * 2 + 1;
+            int displayCols = cols * RoomCellWidth + 1;
+            int stride = displayCols + 1;
+            int length = checked(displayRows * stride);
+            Span<char> display = length <= 2048 ? stackalloc char[length] : new char[length];
+            display.Fill(' ');
+            for (int end = stride - 1; end < length; end += stride) display[end] = '\n';
+
             // 2. 设置可见房间的中心标签
             for (int r = 0; r < _rows; r++)
             {
                 for (int c = 0; c < _cols; c++)
                 {
-                    if (!visible[r][c] || _grid[r][c] == null) continue;
+                    if (!visible[r, c] || _grid[r][c] == null) continue;
                     int centerRow = 2 * (r - rowOffset) + 1;
                     int centerCol = RoomCellWidth * (c - colOffset) + 2;
                     if (!InDisplay(centerRow, centerCol)) continue;
@@ -821,9 +816,9 @@ namespace LostCompound.Maps
                         label = _grid[r][c].IsHidden ? " ? " : GetRoomTypeLabel(_grid[r][c].Type);
                     }
 
-                    display[centerRow][centerCol - 1] = label[0];
-                    display[centerRow][centerCol] = label[1];
-                    display[centerRow][centerCol + 1] = label[2];
+                    display[centerRow * stride + centerCol - 1] = label[0];
+                    display[centerRow * stride + centerCol] = label[1];
+                    display[centerRow * stride + centerCol + 1] = label[2];
                 }
             }
 
@@ -834,8 +829,8 @@ namespace LostCompound.Maps
                 for (int c = 0; c < _cols; c++)
                 {
                     int wallCol = RoomCellWidth * (c - colOffset) + 1;
-                    bool topVisible = (r > 0) && visible[r - 1][c];
-                    bool bottomVisible = (r < _rows) && visible[r][c];
+                    bool topVisible = (r > 0) && visible[r - 1, c];
+                    bool bottomVisible = (r < _rows) && visible[r, c];
                     if (!topVisible && !bottomVisible) continue;
                     if (wallRow < 0 || wallRow >= displayRows) continue;
 
@@ -852,13 +847,13 @@ namespace LostCompound.Maps
                         int col = wallCol + k;
                         if (col < 0 || col >= displayCols) continue;
                         bool isDoorGap = hasDoor && k > 0 && k < RoomCellWidth - 2;
-                        display[wallRow][col] = isDoorGap ? ' ' : '-';
+                        display[wallRow * stride + col] = isDoorGap ? ' ' : '-';
                     }
                     // 两个墙角：左边在 wallCol-1，右边**正好是 wallCol + RoomCellWidth - 1**
                     // （也就是那道竖墙所在的列）。原先写成 +RoomCellWidth 会多推一格，
                     // 在窄格子(4)时刚好落在下一个横墙的起点、看不出来；格子加宽(6)之后就多出一个「++」。
-                    SetCross(display, wallRow, wallCol - 1);
-                    SetCross(display, wallRow, wallCol + RoomCellWidth - 1);
+                    SetCross(display, stride, wallRow, wallCol - 1);
+                    SetCross(display, stride, wallRow, wallCol + RoomCellWidth - 1);
                 }
             }
 
@@ -870,8 +865,8 @@ namespace LostCompound.Maps
                 for (int c = 0; c <= _cols; c++)
                 {
                     int wallCol = RoomCellWidth * (c - colOffset);
-                    bool leftVisible = (c > 0) && visible[r][c - 1];
-                    bool rightVisible = (c < _cols) && visible[r][c];
+                    bool leftVisible = (c > 0) && visible[r, c - 1];
+                    bool rightVisible = (c < _cols) && visible[r, c];
                     if (!leftVisible && !rightVisible) continue;
                     if (wallCol < 0 || wallCol >= displayCols) continue;
 
@@ -879,7 +874,7 @@ namespace LostCompound.Maps
                     if (leftVisible) hasDoor |= _grid[r][c - 1].HasDoor(Direction.Right);
                     if (rightVisible) hasDoor |= _grid[r][c].HasDoor(Direction.Left);
 
-                    display[roomRow][wallCol] = hasDoor ? ' ' : '|';
+                    display[roomRow * stride + wallCol] = hasDoor ? ' ' : '|';
                 }
             }
 
@@ -892,14 +887,14 @@ namespace LostCompound.Maps
                 {
                     int crossCol = RoomCellWidth * (c - colOffset);
                     if (crossCol < 0 || crossCol >= displayCols) continue;
-                    bool upLeft = (r > 0 && c > 0) && visible[r - 1][c - 1];
-                    bool upRight = (r > 0 && c < _cols) && visible[r - 1][c];
-                    bool downLeft = (r < _rows && c > 0) && visible[r][c - 1];
-                    bool downRight = (r < _rows && c < _cols) && visible[r][c];
+                    bool upLeft = (r > 0 && c > 0) && visible[r - 1, c - 1];
+                    bool upRight = (r > 0 && c < _cols) && visible[r - 1, c];
+                    bool downLeft = (r < _rows && c > 0) && visible[r, c - 1];
+                    bool downRight = (r < _rows && c < _cols) && visible[r, c];
 
                     if (upLeft || upRight || downLeft || downRight)
                     {
-                        display[crossRow][crossCol] = '+';
+                        display[crossRow * stride + crossCol] = '+';
                     }
                 }
             }
@@ -917,19 +912,13 @@ namespace LostCompound.Maps
                 int pc = RoomCellWidth * (playerCol - colOffset) + 2;
                 if (InDisplay(pr, pc - 1) && InDisplay(pr, pc + 1))
                 {
-                    display[pr][pc - 1] = ' ';
-                    display[pr][pc] = '*';
-                    display[pr][pc + 1] = ' ';
+                    display[pr * stride + pc - 1] = ' ';
+                    display[pr * stride + pc] = '*';
+                    display[pr * stride + pc + 1] = ' ';
                 }
             }
 
-            // 6. 构建字符串
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < displayRows; i++)
-            {
-                sb.Append(new string(display[i])).Append('\n');
-            }
-            return sb.ToString();
+            return new string(display);
 
             // 局部函数：坐标是否落在裁切后的画布内
             bool InDisplay(int rr, int cc) => rr >= 0 && rr < displayRows && cc >= 0 && cc < displayCols;
@@ -960,12 +949,10 @@ namespace LostCompound.Maps
         }
 
         // 辅助方法：安全地标记 visible 数组
-        private static void MarkVisible(bool[][] visible, int r, int c)
+        private static void MarkVisible(bool[,] visible, int r, int c)
         {
-            if (r >= 0 && r < visible.Length && c >= 0 && c < visible[0].Length)
-            {
-                visible[r][c] = true;
-            }
+            if ((uint)r < visible.GetLength(0) && (uint)c < visible.GetLength(1))
+                visible[r, c] = true;
         }
 
         // 房间类型 → 三字符显示标签（DebugMap 与探索地图共用，避免重复）
@@ -985,15 +972,11 @@ namespace LostCompound.Maps
         }
 
         // 辅助方法：设置交叉点为 '+'（如果当前位置是空格）
-        private static void SetCross(char[][] display, int row, int col)
+        private static void SetCross(Span<char> display, int stride, int row, int col)
         {
-            if (row >= 0 && row < display.Length && col >= 0 && col < display[0].Length)
-            {
-                if (display[row][col] == ' ')
-                {
-                    display[row][col] = '+';
-                }
-            }
+            if ((uint)row >= display.Length / stride || (uint)col >= stride - 1) return;
+            int index = row * stride + col;
+            if (display[index] == ' ') display[index] = '+';
         }
 
         // 反向方向映射：用于打通对面房间的门

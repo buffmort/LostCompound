@@ -12,10 +12,10 @@ namespace LostCompound.Tools
     ///   而且顺序**改不了**：想做「城市地图让玩家双动」这种差异，只能往循环里塞 if。
     ///   做成清单之后，顺序一眼看完，环境还能往清单里追加步骤。
     ///
-    /// ⚠️ **每回合必须 Clone 一份再往里追加**，不能直接往模板上塞：
+    /// 每回合从模板恢复工作列表，不能直接往模板上塞：
     ///   模板是常驻的，如果环境每回合都 Add 一个「玩家行动」，
     ///   第 2 回合玩家动 2 次、第 3 回合动 3 次 …… 回合越多越离谱。
-    ///   Clone 出来的副本跑完就丢，环境每次追加都是干净的。
+    ///   ResetFrom 清除上一轮追加的步骤，同时复用列表容量。
     ///
     /// 每一步是一个 <c>Func&lt;bool&gt;</c>：
     ///   返回 true  = 这一步正常做完，继续下一步；
@@ -73,8 +73,15 @@ namespace LostCompound.Tools
             }
         }
 
-        /// <summary>复制一份。每回合跑之前都要 Clone（见类注释里那个「越动越多」的坑）。</summary>
+        /// <summary>创建一份独立的步骤列表。</summary>
         public TurnPipeline Clone() => new([.. _steps]);
+
+        // 复用本场战斗的工作列表，上一回合环境插入的步骤不能带入下一回合。
+        internal void ResetFrom(TurnPipeline template)
+        {
+            _steps.Clear();
+            _steps.AddRange(template._steps);
+        }
 
         /// <summary>追加到末尾。</summary>
         public void Add(string name, Func<bool> step)

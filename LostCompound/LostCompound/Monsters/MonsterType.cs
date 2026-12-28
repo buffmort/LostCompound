@@ -56,5 +56,6 @@ namespace LostCompound.Monsters
 
         /// <summary>活棱镜（第 6-12 层通用普通怪，Hyberty 2026-11-22 定）。</summary>
         LivingPrism,
+        DragonKnight,
     }
 }

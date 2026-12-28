@@ -187,6 +187,9 @@ namespace LostCompound.Monsters
                         loots.Add(new Metal(1));
                     }
                     break;
+                case MonsterType.DragonKnight:
+                    // 双体战沿用龙的掉落和双怪胜利奖励。
+                    break;
                 case MonsterType.Dragon:
                     loots.Add(new WhitePhosphorus(2));
                     if (Random.Shared.NextDouble() < 0.6)

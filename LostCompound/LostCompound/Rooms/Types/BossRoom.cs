@@ -26,23 +26,7 @@ namespace LostCompound.Rooms.Types
             {
                 Console.WriteLine("首领现身了！");
                 // 层数与 FightRoom 同一口径：读全局进度，本房间只读不写。
-                int currentLayer = GameProgress.Layer;
-
-                // 同层双怪、三怪概率各减半。
-                // 组合方式是 **[龙] + 额外普通小怪**，不是「龙本身可能有多只」：
-                //   · Boss 是剧情/数值上的唯一单位（MonsterRank.Boss、毒气弹的「非 Boss」判定、
-                //     将来的掉落与通关奖励都按「一只 Boss」记账），复制多只龙会直接改变 Boss 战数值；
-                //   · Hyberty要的是「怪变多」带来的场面压力，额外的小怪完全能达到这个效果；
-                //   · 首领至多带两名随从。
-                // Boss 按**环境**选，而不是写死龙（Hyberty 2026-11-22：沙葬者是沙漠层专属 Boss）。
-                // 为什么放这里而不是 MobSpawner：Boss 是「这一层的主角」，与随机刷怪的池子不是一回事；
-                // 将来每张地图加专属 Boss，就在 CreateBoss 里加一条，别的地方都不用动。
-                Monster boss = CreateBoss(p, EnvKind, p.IsDebugExploration);
-                List<Monster> monsters = [boss];
-                if (boss is not Hyberty)
-                {
-                    monsters.AddRange(MobSpawner.SpawnExtras(EnvKind, currentLayer));
-                }
+                List<Monster> monsters = CreateEncounter(p, EnvKind, p.IsDebugExploration);
 
                 // 注意：类 Tools 与命名空间 LostCompound.Tools 同名，简单名 Tools 会被解析成
                 // 命名空间，因此这里必须写全限定名 LostCompound.Tools.Tools。
@@ -105,7 +89,16 @@ namespace LostCompound.Rooms.Types
         /// 为什么默认是龙：龙是第 1 层（熔岩瀑布）的 Boss，也是其余所有还没配专属 Boss 的环境的兜底。
         ///   将来每张图加专属 Boss，在这里加一条 case 即可，别的地方不用动。
         /// </summary>
-        internal static Monster CreateBoss(Player player, EnvType envKind, bool debugEncounter = false)
+        internal static List<Monster> CreateEncounter(Player player, EnvType envKind, bool debugEncounter)
+        {
+            Monster boss = CreateBoss(player, envKind, debugEncounter);
+            if (boss is Hyberty) return [boss];
+            if (boss is Dragon dragon && GameProgress.Layer > 3)
+                return [dragon, new DragonKnight(dragon)];
+            return [boss, .. MobSpawner.SpawnExtras(envKind, GameProgress.Layer)];
+        }
+
+        private static Monster CreateBoss(Player player, EnvType envKind, bool debugEncounter)
         {
             return envKind switch
             {

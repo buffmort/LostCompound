@@ -69,6 +69,8 @@ namespace LostCompound.Tools
             ApplyEnvironmentMonsterTraits(env, monsters);
             Save.DiscoveryJournal.DiscoverMonsters(p, monsters);
             Hyberty hyberty = monsters.OfType<Hyberty>().FirstOrDefault();
+            if (monsters.Any(m => m is DragonKnight))
+                Console.WriteLine("龙骑士：「抓稳了，老伙计。」");
 
             // 战斗期间状态栏会显示血量/防御/护盾/攻击力；用 try/finally 保证异常退出也能恢复
             p.SetInBattle(true);
@@ -110,7 +112,9 @@ namespace LostCompound.Tools
                 HashSet<Buff> pendingDebuffs = [];
                 template.Add(TurnPipeline.BuffStep, () =>
                 {
-                    pendingDebuffs = p.Buffs.Where(buff => buff.IsDebuff).ToHashSet();
+                    pendingDebuffs.Clear();
+                    foreach (Buff buff in p.Buffs)
+                        if (buff.IsDebuff) pendingDebuffs.Add(buff);
                     return SettleBuffs(p, monsters, pendingDebuffs);
                 });
                 template.Add(TurnPipeline.EnvironmentStep, () => AdvanceEnvironment(p, monsters, env));
@@ -131,6 +135,7 @@ namespace LostCompound.Tools
                     return p.IsAlive;
                 });
                 template.Add(TurnPipeline.MonsterTurnStep, () => RunMonsterTurns(p, monsters, env));
+                TurnPipeline roundSteps = new();
 
                 while (p.IsAlive && monsters.Count > 0)
                 {
@@ -146,9 +151,7 @@ namespace LostCompound.Tools
                     PlaytestRecorder.Record("ROUND", new { round, hp = p.Hp, actions = p.ActionCount });
                     BattleDelay.Tick();     // 回合分隔前停一下（关键节点，见 BattleDelay）
 
-                    // 每回合**克隆**一份再让环境追加：
-                    // 直接往模板上塞的话，第 N 回合玩家会动 N 次（见 TurnPipeline 类注释）。
-                    TurnPipeline roundSteps = template.Clone();
+                    roundSteps.ResetFrom(template);
                     env?.ContributeTurnSteps(roundSteps, p, monsters);
 
                     // 调试模式下把本回合的实际顺序打一次（只在第 1 回合打，不刷屏）。
@@ -536,6 +539,11 @@ namespace LostCompound.Tools
                 if (!m.IsAlive)
                 {
                     m.Die(p);
+                    if (m is Dragon dragon && monsters.Any(ally => ally is DragonKnight knight && knight.IsAlive && knight.Mount == dragon))
+                    {
+                        Console.WriteLine("龙骑士：「……我们还没到终点呢。」");
+                        Console.WriteLine("龙骑士握枪的手在发抖。伤害减半，防御归零。");
+                    }
                     if (m is Hyberty && p.IsAlive)
                     {
                         p.HybertyRewardCount = Random.Shared.Next(5, 21);

@@ -82,52 +82,16 @@ namespace LostCompound.Items
             (ItemIds.Compass, "罗盘", count => new Compass(count)),
         ];
 
-        /// <summary>
-        /// 按 ID 造道具；未登记的 ID 返回 <c>null</c>（不抛异常 —— 调用方大多是调试/事件路径，
-        /// 为一个不存在的 ID 崩掉整个游戏不值得）。
-        /// </summary>
-        public static Item Create(int id, int count)
-        {
-            foreach ((int Id, string Name, Func<int, Item> Create) entry in All)
-            {
-                if (entry.Id == id)
-                {
-                    return entry.Create(count);
-                }
-            }
-            return new NullItem(count);
-        }
+        // 保留 All 的菜单顺序，只索引工厂，不共享带耐久度等状态的道具实例。
+        private static readonly Dictionary<int, (string Name, Func<int, Item> Create)> ById =
+            All.ToDictionary(entry => entry.Id, entry => (entry.Name, entry.Create));
 
-        /// <summary>ID 是否已登记。</summary>
-        public static bool IsKnown(int id)
-        {
-            foreach ((int Id, string Name, Func<int, Item> Create) entry in All)
-            {
-                if (entry.Id == id)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
+        public static Item Create(int id, int count) =>
+            ById.TryGetValue(id, out var entry) ? entry.Create(count) : new NullItem(count);
 
-        /// <summary>
-        /// 按 ID 查**显示名**；未登记的 ID 返回 <c>null</c>。
-        ///
-        /// 为什么单独开一个而不是让调用方 `Create(id, 1).Name`：
-        ///   只为了打一行播报就造一个对象，会白白跑一遍构造器（有的道具构造器会建状态、
-        ///   有的还会读存档键）—— 而且那些副作用对「只想问名字」的调用方是纯噪音。
-        /// </summary>
-        public static string NameOf(int id)
-        {
-            foreach ((int Id, string Name, Func<int, Item> Create) entry in All)
-            {
-                if (entry.Id == id)
-                {
-                    return entry.Name;
-                }
-            }
-            return null;
-        }
+        public static bool IsKnown(int id) => ById.ContainsKey(id);
+
+        public static string NameOf(int id) =>
+            ById.TryGetValue(id, out var entry) ? entry.Name : null;
     }
 }
