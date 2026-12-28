@@ -23,7 +23,7 @@
 
 ## 二、难度及通关
 
-普通一周目最终房有窗户。持有耐久大于 0 的镐子可破窗逃离，按通关处理并解锁困难。首次遭遇 Hyberty 时不提示镐子或窗框，并在玩家档案中记录遭遇；再次挑战时，放射性区域及最终房会提示镐子与窗框。通关后的普通周目、困难及 Fatal 的正式决斗中使用镐子时，Hyberty 告诉玩家窗户已修好，本次使用消耗行动且追加跳过玩家下一回合，镐子不损耗耐久，也不触发采矿。
+普通一周目最终房有窗户。连续两个大回合各使用一次耐久大于 0 的镐子可破窗逃离，按通关处理并解锁困难。首次遭遇 Hyberty 时不提示镐子或窗框，并在玩家档案中记录遭遇；再次挑战时，放射性区域及最终房会提示镐子与窗框。通关后的普通周目、困难及 Fatal 的正式决斗中使用镐子时，Hyberty 告诉玩家窗户已修好，本次使用消耗行动且追加跳过玩家下一回合，镐子不损耗耐久，也不触发采矿。
 
 困难通关后可解锁 Fatal。Fatal 分两阶段，第一阶段采用普通难度规则，第二阶段重建地图并采用困难规则；前阶段怪物伤害倍率 1，后阶段一般为 1.3，末层 1.5，最终 Hyberty 额外 5% 减伤。
 
@@ -43,7 +43,7 @@
 - 探索房间保留房间事件日志的最近内容及完整 Hyberty 探索对话。打开背包、合成、饰品等菜单后回到探索界面，会恢复该房间记录。探索中输入 10 可分页查看记录；当前楼层的记录随存档保留，再次进入房间时可回看。回看不重复触发剧情、停顿或消耗行动。
 - 进入高温房间时在日志提示，探索与战斗日志框标题显示「高温」，信息栏显示水量和力量惩罚。探索背包在选定道具或返回时清除旧清单，保留道具结果；加载条与血条统一以 `█` 和 `-` 显示进度。
 
-玩家普攻采用 `2 + STR × √ATK`。怪物直接使用单次伤害「打 X」，意图显示防御与护盾结算前的数值。普通 DEF 系数 0.5，困难 1.0；护盾抵扣最终伤害。机制真伤不消耗护盾或触发普通受伤回调。环境辐射以后台时间推进，非环境辐射按回合处理。战斗有 Buff、环境、意图、玩家回合、额外行动、怪物回合等结算阶段。
+玩家普攻采用 `2 + STR × √ATK`。怪物直接使用单次伤害「打 X」，意图显示防御与护盾结算前的数值。双方共用 DEF 减伤系数，普通 0.25，困难 0.5；护盾抵扣最终伤害。机制真伤不消耗护盾或触发普通受伤回调。环境辐射以后台时间推进，非环境辐射按回合处理。战斗有 Buff、环境、意图、玩家回合、额外行动、怪物回合等结算阶段。
 
 玩家选择防御获得 `5 + DEF × 0.3 × 当前层数` 点护盾，剩余护盾持续至下一回合结束，战斗结束时清除。重复防御刷新持续时间。玩家和怪物的护盾均不叠加，取当前剩余值与新护盾值中较高者。怪物获得的护盾保护下一轮玩家行动，随后在怪物阶段开始时统一清除，即使怪物跳过行动也会过期。
 
@@ -69,7 +69,8 @@
 | HybertyBurnCount | 1 | 2 |
 | HybertyBleedDamage | 1 | 2 |
 | HybertyDuelHp | 256 | 512 |
-| BossHealthMultiplier（当前层 x） | 1 + 0.05x | 1 + 0.1x |
+| BossHealthMultiplier（当前层 x） | 1 + 0.10x | 1 + 0.15x |
+| NormalHealthMultiplier（普通怪，第 5 层起每层增加基础生命的 5%） | 1 + 0.05 × max(0, x − 4) | 同普通 |
 | FoggedCityDamageMultiplier | 1.1 | 1.2 |
 | CityCoffeeChance | 0.7 | 0.5 |
 | CoffeeTurns | 15 | 10 |
@@ -80,7 +81,7 @@
 | HybertyTripleHitDamage | 1 | 1.5 |
 | HybertyDamageCapBypassRatio | 0.20 | 0.10 |
 | HybertyLifeDrainRatio | 0.05 | 0.10 |
-| DefCoefficient | 0.5 | 1.0 |
+| DefCoefficient | 0.25 | 0.5 |
 | RadiationIntervalMultiplier | 1.0 | 0.5 |
 | NonEnvRadiationDamage | 1.0 | 2.0 |
 | SandPerDig | 5 | 3 |
@@ -154,9 +155,9 @@
 
 进入 Hyberty 战斗时，背包中每组超过 10 的道具数量降至 10。调试战斗可独立选择普通、困难、Fatal 第一或第二阶段、当前楼层、总层数、地形及战斗类型（自选怪物、按该层刷普通怪或本层 Boss）；可直接挑战 Hyberty 正式决斗或破窗阶段。调试结束恢复原层数、总层数、种子及难度，调试遭遇不写入正式玩家档案。
 
-破窗阶段 HP = (入场 HP × 20 + 7810.8) × max(入场 HP / 最大 HP, 0.4)，打 37，普通攻击与生命扣除交替。破窗成功结束战斗，不需击杀。
+破窗阶段 HP = (入场 HP × 20 + 7810.8) × max(入场 HP / 最大 HP, 0.4)，打 37，普通攻击与生命扣除交替。第一回合用镐子撬松窗框，下一回合再次使用才可破窗。同回合额外行动不能完成破窗，间隔一回合后需重新开始。破窗成功结束战斗，不需击杀。
 
-正式决斗基础 HP 普通 256（2⁸）、困难 512（2⁹）；基础伤害普通 22、困难 30。普攻伤害按斐波那契增长（5/3 回合，佩戴 Hyberty 变量时 7 回合）。单次受伤上限为 (当前 HP + 最大 HP) × 10%，当玩家 HP 低于 20%/10% 时取消限制。所有 Boss（包括 Hyberty 的两种阶段）开战时生命再乘当前层系数：普通为 1 + 0.05 × 层数，困难为 1 + 0.1 × 层数；与地形生命倍率相乘，并同步 Hyberty 的最大生命。
+正式决斗基础 HP 普通 256（2⁸）、困难 512（2⁹）；基础伤害普通 22、困难 30。普攻伤害按斐波那契增长（5/3 回合，佩戴 Hyberty 变量时 7 回合）。单次受伤上限为 (当前 HP + 最大 HP) × 10%，当玩家 HP 低于 20%/10% 时取消限制。所有 Boss（包括 Hyberty 的两种阶段）开战时生命再乘当前层系数：普通为 1 + 0.10 × 层数，困难为 1 + 0.15 × 层数；与地形生命倍率相乘，并同步 Hyberty 的最大生命。
 
 技能包括普通攻击、扣除玩家当前生命 5%/10%、盾 100 并跳过 2 回合、一次 DEF +10、烧背包 1/2 件、永久流血 1/2、三段攻击（每段普通 1、困难 1.5）、净化并恢复自身最大 HP 的 5%、让玩家跳过 1 回合、自身 HP <30 时处决。佩戴 Hyberty 变量时有 10% 几率挡下攻击，其余普攻乘 0.6。
 
@@ -178,15 +179,15 @@
 | 9 | 金属 | 99 | 使用永久 +1 DEF，可合成装备。 | [Metal.cs](LostCompound/Items/Materials/Metal.cs) |
 | 10 | 硫酸 | 10 | 在 CanMine 允许的位置每瓶提取 2–3 个金属，最后一次按余量结算。每张地图随机分配 5–10 个金属，全图共享，随存档保留，游戏内隐藏总量和余量。无法提取时不消耗硫酸。 | [SulfuricAcid.cs](LostCompound/Items/Consumables/SulfuricAcid.cs) |
 | 11 | 放射性矿物 | 99 | 非环境辐射，矿物代码参数间隔 5、每次 1，实际结算见难度与辐射规则。 | [RadioactiveOre.cs](LostCompound/Items/Materials/RadioactiveOre.cs) |
-| 12 | 镐子 | 不可堆叠 | 耐久 20；挖矿消耗 2，首次成功破窗消耗 1；正式 Hyberty 决斗使用会追加跳过玩家下一回合。 | [Pickaxe.cs](LostCompound/Items/Equipment/Pickaxe.cs) |
+| 12 | 镐子 | 不可堆叠 | 耐久 20；挖矿消耗 2，连续两回合破窗，仅成功时消耗 1；正式 Hyberty 决斗使用会追加跳过玩家下一回合。 | [Pickaxe.cs](LostCompound/Items/Equipment/Pickaxe.cs) |
 | 13 | 核电池 | 不可堆叠 | 充电后 STR +2，防降力量，可挡死一次；用金属和硫酸充电。 | [NuclearBattery.cs](LostCompound/Items/Equipment/NuclearBattery.cs) |
 | 14 | 碘 | 99 | 碘片合成材料。 | [Iodine.cs](LostCompound/Items/Materials/Iodine.cs) |
 | 15 | 碘片 | 5 | 每片抵挡 3 次辐射。 | [IodineTablet.cs](LostCompound/Items/Consumables/IodineTablet.cs) |
-| 16 | 万能药 | 5 | 每片 3 次，首次永久 STR +0.25、ATK +5、最大 HP +5；每次恢复最大 HP 的 50%、移除 3 层流血并跳过 1 回合。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 16 | 万能药 | 5 | 每片 3 次，首次永久 STR +0.25、ATK +5、最大 HP +4；每次恢复最大 HP 的 50%、移除 3 层流血并跳过 1 回合。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
 | 17 | 金属罐 | 10 | 放射金属罐合成材料。 | [MetalCan.cs](LostCompound/Items/Containers/MetalCan.cs) |
 | 18 | 放射金属罐 | 10 | 饰品栏屏蔽非环境辐射；自身辐射参数间隔 10、每次 2。 | [RadioactiveMetalCan.cs](LostCompound/Items/Equipment/RadioactiveMetalCan.cs) |
 | 19 | 热硫罐 | 5 | 完整继承热硫的击晕、群体伤害和堵水效果，密封保存不会冷却。 | [HeatSulphurCan.cs](LostCompound/Items/Containers/HeatSulphurCan.cs) |
-| 20 | 药 | 5 | 每片 3 次；首次最大 HP +3，每次恢复 15 HP。 | [Medicine.cs](LostCompound/Items/Consumables/Medicine.cs) |
+| 20 | 药 | 5 | 每片 3 次；每次恢复 15 HP，不增加生命上限。 | [Medicine.cs](LostCompound/Items/Consumables/Medicine.cs) |
 | 21 | 铁剑 | 不可堆叠 | ATK +7。 | [IronSword.cs](LostCompound/Items/Equipment/IronSword.cs) |
 | 22 | 磷化剑 | 不可堆叠 | ATK +15，每次命中施加 1 点流血、持续 3 回合。 | [PhosphorusSword.cs](LostCompound/Items/Equipment/PhosphorusSword.cs) |
 | 23 | 辐射剑 | 不可堆叠 | 饰品栏 ATK +20、STR +3；普通每 2 回合、困难每回合承受 1 点机制伤害。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
@@ -198,7 +199,7 @@
 | 29 | 压缩沙瓶 | 不可堆叠 | 全部怪物跳过 2 回合；非 Boss 当前 HP 低于玩家当前 HP 的一半时直接处死。 | [CompressedSandBottle.cs](LostCompound/Items/Consumables/CompressedSandBottle.cs) |
 | 30 | 咖啡 | 99 | 可重复获得；饮用后 STR 倍率每回合 0.8–1.5，持续普通 15/困难 10 回合。第二次及之后饮用前警告并确认，确认后当前 HP 减半、首次获得永久「猝死风险」Buff，并刷新咖啡效果。 | [Coffee.cs](LostCompound/Items/Consumables/Coffee.cs) |
 | 31 | 红磷 | 99 | 全部敌人流血 3 持续 2 回合，同时获得盾 3。 | [RedPhosphorus.cs](LostCompound/Items/Consumables/RedPhosphorus.cs) |
-| 32 | 金药 | 不可堆叠 | 持续 5 回合，每回合恢复 20 HP，满血时最大 HP +2。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 32 | 金药 | 不可堆叠 | 持续 5 回合，每回合恢复 20 HP，满血时最大 HP +2（高级药每次上限增量按原值 × 75% 向上取整）。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
 | 33 | Hyberty 变量 | 不可堆叠 | 饰品栏 DEF +10 加成长防御，随最大 HP 获得减伤（最高 50%）；对 Hyberty 普攻额外减伤并干预成长周期。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
 | 34 | 节奏琴弦 | 不可堆叠 | 连续攻击和受伤提高攻击伤害，受伤倍率累计 ×1.1，承担斐波那契机制伤害。 | [AdvancedEquipment.cs](LostCompound/Items/Equipment/AdvancedEquipment.cs) |
 | 36 | 反药 | 99 | 最大 HP -5，当前 HP ×0.8；攻击伤害 ×5 再加当前 HP/100。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
@@ -207,7 +208,7 @@
 | 39 | 骰子 | 99 | 选择一组道具，变成随机道具，数量减半、至少 1。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
 | 40 | 循环泵 | 不可堆叠 | 启用后道具堆叠限制 3，胜利按战前快照恢复允许的低阶库存。 | [FatalItems.cs](LostCompound/Items/Consumables/FatalItems.cs) |
 | 41 | 布料 | 99 | 合成材料。 | [Cloth.cs](LostCompound/Items/Materials/Cloth.cs) |
-| 42 | 神药 | 99 | 每局首次使用永久 STR +1、ATK +5、最大 HP +15；第二次及以后仅最大 HP +15。使用次数标记随存档保留，增加上限时不回复当前生命。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
+| 42 | 神药 | 99 | 每局首次使用永久 STR +1、ATK +5、最大 HP +12；第二次及以后仅最大 HP +12。使用次数标记随存档保留，增加上限时不回复当前生命。 | [AdvancedMedicine.cs](LostCompound/Items/Consumables/AdvancedMedicine.cs) |
 | 43 | 电子云 | 不可堆叠 | 价态、电子及杂化决定属性；ATK = 正价态×2 加指定杂化电子加成，DEF = 负价态绝对值加指定杂化电子加成；反式可按电子数回复 HP。 | [ElectronCloud.cs](LostCompound/Items/Equipment/ElectronCloud.cs) |
 | 44 | 硫酸剑 | 99 | 玩笑道具，获得后立即消失并输出反应提示。 | [SulfuricSword.cs](LostCompound/Items/Materials/SulfuricSword.cs) |
 | 45 | 镜子 | 不可堆叠 | 一次性交换基础属性、循环背包数量并切换镜面身份。 | [Mirror.cs](LostCompound/Items/Consumables/Mirror.cs) |
@@ -593,13 +594,27 @@
 
 ### 5.7 雾都城市（FoggedCity）
 
-- **工业化**：怪物血量 -20%。
+雾都专属精英做题蠕虫，普通基础生命 30，困难 20，DEF 5。四种意图等概率：打 10、做题、打 5 并获得 5 点护盾、0。每次做题累加 2 层锐化，两档攻击伤害各提高 4，护盾不变。意图 0 时只显示日志“做题蠕虫他累的昏倒了。”
+
+专属首领崔主任单独出场。基础生命 150（困难 200），套用首领生命倍率，DEF 为 5 + 0.5 × 当前层数。六种意图等概率：打 10、打 15、处分、防 10、防 15、锐化。每次锐化固定叠加 1 层，两档直接伤害各提高 2 点，与楼层无关。处分本场只生效一次，再次抽到显示 0 并空过。玩家本场受到等效 10 层易伤的增伤，装备结算后的 DEF 乘以 1 − 0.1 × 当前层数，允许负值。
+
+- **工业化**：怪物血量倍率 1。
 - **工作压力**：玩家受伤 +10（困难 20）%。
 - **双操作**：每回合可操作两次。
+
+雾都的未知房保留 25% 战斗、25% 宝箱、20% 饰品。余下 30% 为城市事件，按地图种子确定，结算后不重复。以下概率以城市事件为分母。
+
+| 事件 | 概率 | 选择与结果 |
+|---|---:|---|
+| 恒水中学 | 1/2 | 无离开选项。早读失去 10 HP，存活则本局 ATK +3、咖啡 ×1。模考三题，每错一题受 5 点机制伤害，每对一题本局 ATK +1。申请休息触发普通战斗。 |
+| 大型无用燃煤机 | 1/3 | 关机或保持运转。关机后本层受环境倍率影响的伤害额外乘 0.90（困难 0.95），总倍率 0.99（困难 1.14）。随环境存档，不叠加。关机后再遇其他机房可拾取金属 ×1。 |
+| 末班电车 | 1/6 | 后排休息恢复 15 HP，或拆扶手获得金属 ×2。 |
 
 ---
 
 ## 六、特色怪物
+
+精英怪抽取权重 0.5，标准普通怪权重 1，食人鱼保留特殊权重。精英入场生命按基础生命 ×（1 + 层数 × 成长率）计算。做题蠕虫普通 10%、困难 5%，其余精英普通 10%、困难 15%。普通怪和首领不套用此倍率。
 
 | 地图 | 怪物 | 类型 | 血量 | 机制 |
 |---|---|---|---|---|
@@ -677,7 +692,7 @@
 
 龙每次行动随机选择打 10、连续打 3 点三次或给自己 5 点护盾。第 1～3 层按常规首领规则生成随从。
 
-**第 4 层起，龙与[龙骑士](LostCompound/Monsters/Boss/DragonKnight.cs)同场。** 熔岩瀑布、雾都城市、墓地和矿洞原本生成龙的首领房改为固定双体，不再抽取其他随从。二者均为首领，各自应用一次首领生命倍率。两者都死亡才算胜利，按一次首领胜利结算，保留龙的掉落和双怪额外材料。
+**第 4 层起，龙与[龙骑士](LostCompound/Monsters/Boss/DragonKnight.cs)同场。** 熔岩瀑布、墓地和矿洞原本生成龙的首领房改为固定双体，不再抽取其他随从。二者均为首领，各自应用一次首领生命倍率。两者都死亡才算胜利，按一次首领胜利结算，保留龙的掉落和双怪额外材料。
 
 | 龙骑士 | 普通 | 困难 |
 |---|---:|---:|

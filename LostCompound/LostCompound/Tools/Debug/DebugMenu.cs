@@ -86,6 +86,7 @@ namespace LostCompound.Tools.Debug
             ("盾兵", () => [new ShieldSoldier()]),
             ("Hyberty（正式决斗）", () => [new Hyberty(DebugPlayer(), false, true)]),
             ("Hyberty（破窗阶段）", () => [new Hyberty(DebugPlayer(), true, true)]),
+            ("做题蠕虫", () => [new ExamWorm()]),
         ];
 
         /// <summary>

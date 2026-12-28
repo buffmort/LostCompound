@@ -83,6 +83,7 @@ namespace LostCompound.Monsters
         public abstract MonsterRank Rank { get; }
 
         public virtual void ApplyStartingHealthMultiplier(double multiplier) => Hp *= multiplier;
+        public virtual double EliteGrowthPerLayer => Difficulty.IsHard ? 0.15 : 0.10;
 
         public abstract void Attack(Player p);
         public abstract void TakeDamage(double dmg);
@@ -393,6 +394,8 @@ namespace LostCompound.Monsters
 
         private bool _lootDropped;
 
+        protected virtual string DeathMessage => Name + " 死了。";
+
         public List<Item> Die(Player player)
         {
             if (IsAlive || _lootDropped)
@@ -401,7 +404,7 @@ namespace LostCompound.Monsters
             }
             _lootDropped = true;
 
-            Console.WriteLine(Name + " 死了。");
+            Console.WriteLine(DeathMessage);
 
             // 环境可以「压掉怪物掉落」（DESIGN §5.3 沙漠第 2 条：怪物不掉落物品）。
             // 判定问的是环境能力位（Environment.SuppressMonsterLoot），不是 `env is Desert` ——

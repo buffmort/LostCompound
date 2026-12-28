@@ -92,7 +92,7 @@ namespace LostCompound.Rooms.Types
         internal static List<Monster> CreateEncounter(Player player, EnvType envKind, bool debugEncounter)
         {
             Monster boss = CreateBoss(player, envKind, debugEncounter);
-            if (boss is Hyberty) return [boss];
+            if (boss is Hyberty or DirectorCui) return [boss];
             if (boss is Dragon dragon && GameProgress.Layer > 3)
                 return [dragon, new DragonKnight(dragon)];
             return [boss, .. MobSpawner.SpawnExtras(envKind, GameProgress.Layer)];
@@ -103,6 +103,7 @@ namespace LostCompound.Rooms.Types
             return envKind switch
             {
                 EnvType.Desert => new SandBurial(),
+                EnvType.FoggedCity => new DirectorCui(GameProgress.Layer),
                 EnvType.FloodedCavern => new Tidecaller(),
                 EnvType.RadioactiveArea when GameProgress.Layer == GameProgress.LastLayer =>
                     new Hyberty(player, !debugEncounter && Hyberty.CanUseWindowEnding, debugEncounter),

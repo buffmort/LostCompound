@@ -49,6 +49,10 @@ namespace LostCompound.Tools
                 double multiplier = env?.MonsterHealthMultiplier ?? 1.0;
                 if (monster.Rank == MonsterRank.Boss)
                     multiplier *= DifficultyValues.BossHealthMultiplier(GameProgress.Layer);
+                else if (monster.Rank == MonsterRank.Elite)
+                    multiplier *= 1 + GameProgress.Layer * monster.EliteGrowthPerLayer;
+                else if (monster.Rank == MonsterRank.Normal)
+                    multiplier *= DifficultyValues.NormalHealthMultiplier(GameProgress.Layer);
                 monster.ApplyStartingHealthMultiplier(multiplier);
             }
 
@@ -140,6 +144,7 @@ namespace LostCompound.Tools
                 while (p.IsAlive && monsters.Count > 0)
                 {
                     round++;
+                    hyberty?.BeginWindowRound(round);
                     // ── 1. 回合头 ──
                     // 这行原先由 ApplyDotEffects 打印。DOT 机制已删除、那个方法整体删掉了，
                     // 所以必须把它搬到这里，否则战斗日志里再也没有「第N回合」的分隔。

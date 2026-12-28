@@ -68,5 +68,6 @@ namespace LostCompound.Buffs
         /// </summary>
         public const int RadiationStack = 13;
         public const int SuddenDeathRisk = 14;
+        public const int Discipline = 15;
     }
 }

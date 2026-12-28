@@ -3,6 +3,7 @@
 
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
+using LostCompound.MapEnvironment.Environments;
 using LostCompound.Tools;
 using LostCompound.Items;
 using LostCompound.Rooms;
@@ -11,8 +12,11 @@ using LostCompound.Tools.Players;
 
 namespace LostCompound.Rooms.Types
 {
+    internal enum CityEvent { None, School, Furnace, Tram }
+
     public sealed class EmptyRoom : Room
     {
+        internal CityEvent CityEvent { get; set; }
         public EmptyRoom(Environment environment) : base(RoomType.Empty, environment)
         {
         }
@@ -24,6 +28,12 @@ namespace LostCompound.Rooms.Types
                 return;
             }
 
+
+            if (CityEvent != CityEvent.None && Environment is FoggedCity city)
+            {
+                IsCleaned = city.ResolveEvent(CityEvent, p);
+                return;
+            }
 
             // 空房间里**会发生什么**由环境决定（Environment.RollEmptyRoomEvent）。
             // 本类只负责执行：把播报写进日志、把道具塞进背包。

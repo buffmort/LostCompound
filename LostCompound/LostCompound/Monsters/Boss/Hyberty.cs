@@ -78,6 +78,14 @@ namespace LostCompound.Monsters.Boss
             }
         }
 
+        private int _windowRound;
+        private int? _lastWindowHit;
+
+        internal void BeginWindowRound(int round)
+        {
+            _windowRound = round;
+        }
+
         internal bool TryBreakWindow(Player player)
         {
             if (!ReferenceEquals(player, _player) || !player.IsAlive || !IsAlive || PlayerEscaped) return false;
@@ -85,6 +93,18 @@ namespace LostCompound.Monsters.Boss
             {
                 player.WriteRoomDialogue(HybertyDialogue.RepairedWindow);
                 player.AddSkipTurn(1);
+                return false;
+            }
+
+            if (_lastWindowHit == _windowRound)
+            {
+                Console.WriteLine(HybertyDialogue.WindowWait);
+                return false;
+            }
+            if (_lastWindowHit != _windowRound - 1)
+            {
+                _lastWindowHit = _windowRound;
+                Console.WriteLine(HybertyDialogue.WindowCracked);
                 return false;
             }
 

@@ -277,6 +277,8 @@ namespace LostCompound.Tools.Players
             // 例如 4 点来伤、5 DEF，减免封顶后剩 2 点，斗篷再减至 1.6。
             double defSave = dmg - realDmg;
             realDmg *= DamageReductionMultiplier() * (CurrentEnvironment?.IncomingDamageMultiplier ?? 1.0);
+            foreach (var buff in Buffs)
+                if (buff is Discipline discipline) realDmg *= discipline.DamageFactor;
 
             // 无视护盾时不进「盾挡下」那条分支，也不清盾 —— 盾原样留着
             if (!ignoreDefenseAndShield && Shield >= realDmg)

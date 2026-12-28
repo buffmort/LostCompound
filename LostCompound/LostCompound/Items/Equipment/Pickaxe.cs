@@ -18,7 +18,7 @@ namespace LostCompound.Items.Equipment
     ///
     /// 现状：采掘(2) 已接上 —— 在可开采的环境（<see cref="LostCompound.MapEnvironment.Environment.CanMine"/>）
     /// 走 <see cref="Mining.Mine"/>，不在可开采环境里不消耗耐久。
-    /// 初次遭遇 Hyberty 时可消耗 1 点耐久破窗脱身。
+    /// 破窗阶段连续两回合使用，成功时消耗 1 点耐久。
     /// TODO 打破二叉树：需要二叉树地图（尚未实现），届时本道具要能直接损坏并触发地图重置。
     /// </summary>
     public sealed class Pickaxe(int count) : Item(ItemIds.Pickaxe, "镐子", 1, false, count), IUseable, IChangeable, IItemState, IOutsideBattleUsable

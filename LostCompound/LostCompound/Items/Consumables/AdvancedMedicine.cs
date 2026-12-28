@@ -9,6 +9,11 @@ using LostCompound.Tools.Players;
 
 namespace LostCompound.Items.Consumables;
 
+internal static class MedicineGrowth
+{
+    internal static int MaxHp(int baseGain) => (int)Math.Ceiling(baseGain * 0.75);
+}
+
 public sealed class UniversalMedicine(int count) : Item(ItemIds.UniversalMedicine, "万能药", 5, true, count), IUseable, IChangeable, IItemState
 {
     private const int UsesPerTablet = 3;
@@ -22,7 +27,7 @@ public sealed class UniversalMedicine(int count) : Item(ItemIds.UniversalMedicin
         {
             player.GrowBaseStr(0.25);
             player.GrowBaseAtk(5);
-            player.GrowBaseHp(5);
+            player.GrowBaseHp(MedicineGrowth.MaxHp(5));
         }
 
         double previousHp = player.Hp;
@@ -51,7 +56,7 @@ public sealed class GoldenMedicine(int count) : Item(ItemIds.GoldenMedicine, "�
 {
     public const int Duration = 5;
     public const int HealPerTurn = 20;
-    public const int MaxHealthGrowthPerTurn = 2;
+    public static readonly int MaxHealthGrowthPerTurn = MedicineGrowth.MaxHp(2);
     public override ItemType? Type => ItemType.GoldenMedicine;
 
     public void Use(Player player, List<Monster> monsters)

@@ -328,6 +328,8 @@ namespace LostCompound.Tools.Players
             Str *= _coffeeStrengthMultiplier;
             if (ChargedBattery != null) Str = Math.Max(BaseStr, Str) + 2;
             if (EquippedCloud is { IsCis: true } cloud) Str += cloud.Electrons / 5.0;
+            foreach (Buff buff in Buffs)
+                if (buff is Discipline discipline) Def *= discipline.DefenseFactor;
         }
     }
 }

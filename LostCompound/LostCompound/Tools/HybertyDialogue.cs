@@ -105,6 +105,8 @@ internal static class HybertyDialogue
     ];
     internal const string WindowHint = "窗框裂开了一道缝。要是有把镐子，或许能砸开它。";
     internal const string PickaxeHint = "窗框上有道裂缝。打开背包，选镐子试试。";
+    internal const string WindowCracked = "窗框松动了！下回合再用一次镐子，趁它还没合上。";
+    internal const string WindowWait = "镐头卡住了，得等到下回合才能再撬。";
     internal const string WindowEscape = "你一镐砸开窗框，翻了出去。";
     internal const string RetryHint = "墙上刻着一行小字：带上镐子，往窗框的裂缝里砸。";
     internal const string FloodedCavernInventoryFull = "我给你留了个热硫罐。背包满了，腾个位置再来拿吧。";

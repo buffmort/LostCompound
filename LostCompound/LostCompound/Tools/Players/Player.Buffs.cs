@@ -48,17 +48,18 @@ namespace LostCompound.Tools.Players
 
         internal void ApplyGodPotion()
         {
-            GrowBaseHp(15, increaseCurrentHp: false);
+            int gain = MedicineGrowth.MaxHp(15);
+            GrowBaseHp(gain, increaseCurrentHp: false);
             if (HasUsedGodPotion)
             {
-                Console.WriteLine("神药使你的最大生命提高 15 点。");
+                Console.WriteLine($"神药使你的最大生命提高 {gain} 点。");
                 return;
             }
 
             HasUsedGodPotion = true;
             GrowBaseStr(1);
             GrowBaseAtk(5);
-            Console.WriteLine("神药使你的力量提高 1、攻击提高 5、最大生命提高 15。");
+            Console.WriteLine($"神药使你的力量提高 1、攻击提高 5、最大生命提高 {gain}。");
         }
 
         private void UpdateCoffeeEffect()

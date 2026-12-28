@@ -33,6 +33,12 @@ namespace LostCompound.Rooms
         /// </summary>
         private readonly record struct PoolEntry(string Name, Func<Monster> Create, int FromLayer, int ToLayer, double Weight);
 
+        private const double EliteWeight = 0.5;
+        private static readonly PoolEntry[] FoggedCityPool =
+        [
+            new("做题蠕虫", () => new ExamWorm(), 1, int.MaxValue, EliteWeight),
+        ];
+
         private static readonly PoolEntry[] CommonPool =
         [
             // 僵尸与骷髅：只在第 1-3 层（闭区间 [1, 3]，第 1 层和第 3 层都算）。
@@ -110,7 +116,7 @@ namespace LostCompound.Rooms
             new("食人鱼", () => new Piranha(), 1, int.MaxValue, PiranhaWeight),
 
             // 洞潜僵尸：精英，100 血，每回合 10% 猝死 / 50% 挂 debuff。
-            new("洞潜僵尸", () => new DiverZombie(), 1, int.MaxValue, 1),
+            new("洞潜僵尸", () => new DiverZombie(), 1, int.MaxValue, EliteWeight),
 
             // 水蛭（Hyberty 2026-11-08 定）：普通怪，开局只有 10 血，但靠吸血能涨到 200。
             // 70% 攻击 + 30% 不动；吸血按玩家**实际掉血**算，被盾挡住就吸不到。
@@ -125,7 +131,7 @@ namespace LostCompound.Rooms
         private static readonly PoolEntry[] DesertPool =
         [
             // 穿模骆驼：精英，50 血，20% 让玩家跳过一回合。
-            new("穿模骆驼", () => new Camel(), 1, int.MaxValue, 1),
+            new("穿模骆驼", () => new Camel(), 1, int.MaxValue, EliteWeight),
 
             // 沙虫（Hyberty 2026-11-08 定）：普通怪，开局遁地 ——
             // 单体攻击打不中，只能靠采沙（把它翻出来）或 AOE；遁地时它的伤害翻倍。
@@ -133,7 +139,7 @@ namespace LostCompound.Rooms
 
             // 木乃伊（Hyberty 2026-11-08 定）：精英，100 血、DEF 10 ——
             // 怕磷系/火系道具（中了磷灼烧 DEF 归零），每回合一半概率给自己上易伤。
-            new("木乃伊", () => new Mummy(), 1, int.MaxValue, 1),
+            new("木乃伊", () => new Mummy(), 1, int.MaxValue, EliteWeight),
         ];
 
         /// <summary>
@@ -150,7 +156,7 @@ namespace LostCompound.Rooms
             new("秒针虫", () => new SecondHandWorm(), 1, int.MaxValue, 1),
 
             // 放射僵尸：精英，90 血、def 5，攻击力随玩家身上的辐照层数成长。
-            new("放射僵尸", () => new RadioactiveZombie(), 1, int.MaxValue, 1),
+            new("放射僵尸", () => new RadioactiveZombie(), 1, int.MaxValue, EliteWeight),
         ];
 
         public const int MaxMonsters = 3;
@@ -249,6 +255,7 @@ namespace LostCompound.Rooms
                 EnvType.LavaWaterfall => LavaWaterfallPool,
                 EnvType.FloodedCavern => FloodedCavernPool,
                 EnvType.Desert => DesertPool,
+                EnvType.FoggedCity => FoggedCityPool,
                 EnvType.RadioactiveArea => RadioactiveAreaPool,
                 // 未实现的环境（含 None）：没有专属怪，只用通用池。
                 _ => [],

@@ -30,7 +30,8 @@ namespace LostCompound.Tools
         public static int HybertyBurnCount => Difficulty.IsHard ? 2 : 1;
         public static int HybertyBleedDamage => Difficulty.IsHard ? 2 : 1;
         public static double HybertyDuelHp => Difficulty.IsHard ? 512 : 256;
-        public static double BossHealthMultiplier(int layer) => 1.0 + layer * (Difficulty.IsHard ? 0.1 : 0.05);
+        public static double BossHealthMultiplier(int layer) => 1.0 + layer * (Difficulty.IsHard ? 0.15 : 0.10);
+        public static double NormalHealthMultiplier(int layer) => 1.0 + Math.Max(0, layer - 4) * 0.05;
         public static double DefenseShield(double defense, int layer) => 5 + defense * 0.3 * layer;
         public static double FoggedCityDamageMultiplier => Difficulty.IsHard ? 1.2 : 1.1;
         public static double CityCoffeeChance => Difficulty.IsHard ? 0.5 : 0.7;
@@ -44,14 +45,10 @@ namespace LostCompound.Tools
         public static double HybertyLifeDrainRatio => Difficulty.IsHard ? 0.10 : 0.05;
 
         /// <summary>
-        /// 伤害结算时的 DEF 减免系数（设计文档 §7.2：`RealDmg = Basic - 0.5（困难 1）× def`）。
-        ///
-        /// 为什么这条是困难模式里最狠的一条：普通 0.5 意味着 5 点 DEF 只挡 2.5 点伤害，
-        /// 而困难 1.0 直接挡 5 点 —— 同一个 5 DEF 的玩家，敌人的 10 点攻击从「挨 7.5」
-        /// 变成「挨 5」。注意「最低取 1」仍然生效，所以不会变成完全免伤。
+        /// 玩家和怪物共用的 DEF 减伤系数（§7.2），不影响主动防御。
         /// </summary>
         public static double DefCoefficient =>
-            Difficulty.IsHard ? 1.0 : 0.5;
+            Difficulty.IsHard ? 0.5 : 0.25;
 
         /// <summary>
         /// 环境辐射的间隔倍率（设计文档 §5.6：「普通 20 秒 / 困难 10 秒」，

@@ -367,6 +367,8 @@ namespace LostCompound.Tools.Players
         /// ⚠️ 空行（<c>""</c>）不是 EOF：空行按原来的「输入无效」重问 —— 那是玩家有意不选，
         /// 与「输入流没了」是两件事，不能混为一谈。
         /// </summary>
+        internal int ReadEventNumber(string prompt) => ReadInt(prompt);
+
         private int ReadInt(string prompt)
         {
             while (true)
