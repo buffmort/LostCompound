@@ -29,8 +29,14 @@ namespace LostCompound.Tools.Launch
 
         public void Run()
         {
+            var updateCheck = GitHubUpdate.Enabled ? GitHubUpdate.CheckAsync() : null;
             AskNameIfNeeded();
             LostCompound.UI.LoadingAnimation.Play("进入主界面", "正在读取玩家档案", "正在初始化菜单", "正在准备界面");
+            if (updateCheck != null)
+            {
+                var release = updateCheck.GetAwaiter().GetResult();
+                if (release != null) Console.WriteLine($"发现新版本 {release.Tag}，输入 254 下载更新。");
+            }
 
             while (_running)
             {
@@ -119,6 +125,7 @@ namespace LostCompound.Tools.Launch
         private void PrintMenu()
         {
             Console.WriteLine("主菜单");
+            if (GitHubUpdate.Enabled) Console.WriteLine($"  254. 检查更新（当前 v{GitHubUpdate.Current}）");
 
             // 有存档时多出「继续游戏」，所以 1 是继续、2 是新游戏、3 是退出。
             // 没有存档时保持原来的 1 开始 / 2 退出 —— 玩家看不出区别，也不会误点到一个空选项。
@@ -175,6 +182,11 @@ namespace LostCompound.Tools.Launch
 
         private void HandleChoice(int choice)
         {
+            if (choice == 254 && GitHubUpdate.Enabled)
+            {
+                if (GitHubUpdate.ConfirmAndInstall()) _running = false;
+                return;
+            }
             if (choice == JournalChoice)
             {
                 DiscoveryMenu.Show();
