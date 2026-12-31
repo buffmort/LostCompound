@@ -15,6 +15,9 @@ namespace LostCompound.Monsters.Boss
     /// <summary>每两次实际行动发动潮涌。出水口被堵时改为攻击。</summary>
     public sealed class Tidecaller : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            !IsSurgeTurn || BattleEnvironment?.IsWaterSourceBlocked == true ? new(Damage) : default;
+
         /// <summary>
         /// 档位：**Boss**。占掉水淹洞穴 <c>BossRoom</c> 的位置（原先那层是龙），
         /// 与沙葬者占沙漠层完全对称。

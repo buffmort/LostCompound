@@ -20,6 +20,9 @@ namespace LostCompound.Monsters.Boss
 {
     public sealed class TwistedPairP1 : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption == 1 ? new(Damage) : default;
+
         private readonly TwistedPairState _state;
 
         /// <summary>
@@ -49,8 +52,10 @@ namespace LostCompound.Monsters.Boss
         {
             // 兄弟俩原来是「有格挡就整个免掉、连 DEF 都不算」，现在统一走基类的扣盾扣血。
             // 注意这里故意不过 Calculator.ApplyDefense：原实现就是裸 dmg，保持行为不变。
-            AbsorbWithShield(dmg);
+            AbsorbWithShield(BeforeShield(dmg, false));
         }
+
+        protected override double BeforeShield(double damage, bool halfDefense) => RadiationDamage(damage);
 
         /// <summary>回合开始摇：3 个技能里抽一个。</summary>
         public override void PlanIntent(Player p) => SetPlannedOption(RollIndex(3));

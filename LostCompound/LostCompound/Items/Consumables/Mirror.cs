@@ -37,7 +37,7 @@ namespace LostCompound.Items.Consumables
         public override ItemType? Type => ItemType.Mirror;
 
         /// <summary>提示语里的「左旋 / 右旋」由 <see cref="Player.NextMirrorSide"/> 决定（Hyberty裁定交替）。</summary>
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             // ① 先把自己拿走（裁定③）。不从背包里移除的话，它会参与下面的数量轮换。
             p.RemoveInventoryItem(this);
@@ -53,6 +53,7 @@ namespace LostCompound.Items.Consumables
             //    状态栏和之后的提示都用那个名字，所以这里不自己拼名字，直接问玩家。
             p.NextMirrorSide();
             Console.WriteLine("镜中人转过身来。你现在是" + p.RunDisplayName + "！");
+            return true;
         }
 
         /// <summary>

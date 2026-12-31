@@ -40,7 +40,11 @@ namespace LostCompound.Tools
         /// <summary>
         /// 在**战斗关键节点**停顿一下。没启用 / 输出被重定向 / 没有控制台时直接返回。
         /// </summary>
-        public static void Tick(int milliseconds = NodeDelayMs)
+        public static void Tick(int milliseconds = NodeDelayMs) => Wait(milliseconds, false);
+
+        internal static void Dialogue(int milliseconds) => Wait(milliseconds, true);
+
+        private static void Wait(int milliseconds, bool allowSpace)
         {
             if (!Enabled || milliseconds <= 0) return;
 
@@ -50,7 +54,20 @@ namespace LostCompound.Tools
                 // 而且那种场景下玩家本来也看不见「一行一行出现」的效果。
                 if (Console.IsOutputRedirected) return;
 
-                Thread.Sleep(milliseconds);
+                if (allowSpace && UI.TerminalPlay.SingleKey)
+                {
+                    long end = System.Environment.TickCount64 + milliseconds;
+                    while (System.Environment.TickCount64 < end)
+                    {
+                        if (Console.KeyAvailable)
+                        {
+                            if (Console.ReadKey(intercept: true).Key == ConsoleKey.Spacebar) break;
+                        }
+                        else Thread.Sleep(10);
+                    }
+                }
+                else Thread.Sleep(milliseconds);
+                UI.TerminalPlay.DiscardDelayInput();
             }
             catch
             {

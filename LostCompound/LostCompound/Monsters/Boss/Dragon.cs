@@ -10,6 +10,9 @@ namespace LostCompound.Monsters.Boss
 {
     public sealed class Dragon : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption switch { 1 => new(Damage), 2 => new(3, 3), _ => default };
+
         /// <summary>
         /// 档位：**Boss**。
         ///

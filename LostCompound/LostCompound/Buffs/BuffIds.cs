@@ -69,5 +69,6 @@ namespace LostCompound.Buffs
         public const int RadiationStack = 13;
         public const int SuddenDeathRisk = 14;
         public const int Discipline = 15;
+        public const int ChainArmorDelay = 16;
     }
 }

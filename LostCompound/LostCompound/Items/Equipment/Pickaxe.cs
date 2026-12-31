@@ -32,19 +32,19 @@ namespace LostCompound.Items.Equipment
         private const int MineDurabilityCost = 2;
         private const int WindowDurabilityCost = 1;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             if (Durability <= 0)
             {
                 Console.WriteLine("镐子已经损坏了。");
-                return;
+                return false;
             }
 
             Hyberty hyberty = m.OfType<Hyberty>().FirstOrDefault(boss => boss.IsAlive);
             if (hyberty != null)
             {
-                if (hyberty.TryBreakWindow(p)) Durability -= WindowDurabilityCost;
-                return;
+                if (hyberty.TryBreakWindow(p, out bool acted)) Durability -= WindowDurabilityCost;
+                return acted;
             }
 
             // 可开采的环境才动手：这里问的是环境自己的能力（CanMine），不是写死的类型判断 ——
@@ -53,7 +53,7 @@ namespace LostCompound.Items.Equipment
             {
                 Console.WriteLine("这里没有可开采的矿脉。");
                 // 没东西可挖：不扣耐久，玩家可以留着到矿洞/水淹洞穴再用
-                return;
+                return false;
             }
 
             Durability -= MineDurabilityCost;
@@ -73,6 +73,7 @@ namespace LostCompound.Items.Equipment
             // 挖完让环境消耗掉这一次的矿源（放射性区域：一间房一条矿脉，挖完就没了）。
             // 放在产出之后：万一 AddItem 抛异常，矿脉不会被白白吃掉。
             p.CurrentEnvironment?.ConsumeOreVein(p);
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

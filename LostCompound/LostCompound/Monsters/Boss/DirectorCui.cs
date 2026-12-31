@@ -7,6 +7,9 @@ namespace LostCompound.Monsters.Boss;
 
 public sealed class DirectorCui : Monster
 {
+    internal override StrikePreview PreviewStrike(Player p) =>
+        PlannedOption is 0 or 1 ? new(Damage) : default;
+
     private readonly int _layer;
     private bool _disciplined;
     private readonly Sharpen _sharpen = new(0, Buff.Permanent);

@@ -24,6 +24,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class Parasite : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(Damage);
+
         private const double BaseHp = 45;
         private const double BaseDef = 1;
         private const double BaseDamage = 10;

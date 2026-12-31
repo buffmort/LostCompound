@@ -78,7 +78,7 @@ namespace LostCompound.Items.Equipment
         public bool IsBroken => _damageTakenCount >= MaxDamageCount;
 
         /// <summary>减伤比例（0.2 = 20%）。由 Player.DamageReductionMultiplier 与其它来源连乘。</summary>
-        public double DamageReductionRatio => ReductionRatio;
+        public double DamageReductionRatio(Player player) => ReductionRatio;
 
         /// <summary>
         /// 只加 DEF（累加式，由 Player.RecomputeStats 保证「先还原成基础值再应用」）。
@@ -86,7 +86,7 @@ namespace LostCompound.Items.Equipment
         /// （回合开头 / buff 变化 / 环境变化…），把减伤当状态记在这里会被反复叠加/清零；
         /// 它走 <see cref="IDamageReduction"/>，每次受伤现读一次。
         /// </summary>
-        public void ApplyPassive(Player p) => p.Def += DefBonus;
+        public void ApplyPassive(PassiveStats stats) => stats.Def += DefBonus;
 
         /// <summary>
         /// 记一次「受伤」。只有伤害真的打进身体（`Hp` 被扣）时才会被调用

@@ -28,6 +28,9 @@ namespace LostCompound.Monsters.Elite
     /// </summary>
     public sealed class RadioactiveZombie : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(CurrentAttack(p));
+
         /// <summary>档位：精英。</summary>
         public override MonsterRank Rank => MonsterRank.Elite;
 

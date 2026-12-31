@@ -108,7 +108,7 @@ namespace LostCompound.MapEnvironment
 
         public virtual void OnBattleStarted(bool hasTidecaller = false) { }
 
-        public virtual void OnBattleWon() { }
+        public virtual void OnBattleWon(Player player) { }
 
         /// <summary>
         /// 对玩家 STR 的修正量（负值表示削弱，如熔岩瀑布缺水）。

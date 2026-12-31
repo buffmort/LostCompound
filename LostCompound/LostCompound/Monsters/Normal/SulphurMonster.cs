@@ -31,6 +31,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class SulphurMonster : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            p.CurrentRoom?.IsHot == true ? new(HotRoomAttack, Pierce: true) : new(Damage);
+
         /// <summary>档位：普通（与岩浆怪同档）。</summary>
         public override MonsterRank Rank => MonsterRank.Normal;
 

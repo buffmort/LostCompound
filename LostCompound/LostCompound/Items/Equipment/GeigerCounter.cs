@@ -33,7 +33,6 @@ namespace LostCompound.Items.Equipment
         public override ItemType? Type => ItemType.GeigerCounter;
 
         /// <summary>不做任何属性加成 —— 效果在环境里（见类注释）。</summary>
-        public void ApplyPassive(Player p) { }
 
         public string DescribePassive() =>
             "放在饰品栏里：环境辐射间隔 ×" + RadioactiveArea.GeigerMultiplier;

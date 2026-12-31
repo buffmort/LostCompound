@@ -16,15 +16,11 @@ namespace LostCompound.Items.Consumables
     {
         public override ItemType? Type => ItemType.WhitePhosphorus;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
-            Console.WriteLine("你掷出白磷。");
             int choice = p.SelectTarget(m);
-            if (choice == -1)
-            {
-                Console.WriteLine("没有这个目标。");
-                return;   // 修复：原先缺少 return，会继续执行下面的 m[-1] 导致越界崩溃
-            }
+            if (choice == -1) return false;
+            Console.WriteLine("你掷出白磷。");
             Monster target = m[choice];
             target.TakeDamage(DifficultyValues.WhitePhosphorusHit);
             if (target.IsAlive)
@@ -40,6 +36,7 @@ namespace LostCompound.Items.Consumables
                 if (monster.IsAlive) monster.OnElementalHit(DamageElement.Phosphorus);
             }
             Count -= 1;
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

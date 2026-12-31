@@ -11,11 +11,12 @@ public sealed class Coffee(int count) : Item(ItemIds.Coffee, "咖啡", 99, true,
 {
     public override ItemType? Type => ItemType.Coffee;
 
-    public void Use(Player player, List<Monster> monsters)
+    public bool Use(Player player, List<Monster> monsters)
     {
-        if (Count <= 0) return;
+        if (Count <= 0) return false;
         Count--;
         player.DrinkCoffee();
+        return true;
     }
 
     public string ConfirmationMessage(Player player) => player.HasDrunkCoffee

@@ -22,6 +22,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class ArmoredHulk : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(Damage);
+
         private const double BaseHp = 60;
         private const double BaseDef = 8;
         private const double BaseDamage = 13;

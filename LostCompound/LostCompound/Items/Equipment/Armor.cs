@@ -20,7 +20,7 @@ namespace LostCompound.Items.Equipment
         /// <summary>背包时提供的防御加成。</summary>
         public const double DefBonus = 8;
 
-        public void ApplyPassive(Player p) => p.Def += DefBonus;
+        public void ApplyPassive(PassiveStats stats) => stats.Def += DefBonus;
 
         public string DescribePassive() => "背包 +" + DefBonus + " DEF";
     }

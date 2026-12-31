@@ -13,18 +13,19 @@ namespace LostCompound.Items.Consumables
     {
         public override ItemType? Type => ItemType.SulfuricAcid;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             Item ore = p.CurrentEnvironment?.MineOreWithAcid(p);
             if (ore == null)
             {
                 Console.WriteLine("这里没有可供硫酸提取的金属。");
-                return;
+                return false;
             }
 
             Console.WriteLine("你将硫酸倒进岩缝，提取出金属。");
             p.AddItem(ore);
             Count--;
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

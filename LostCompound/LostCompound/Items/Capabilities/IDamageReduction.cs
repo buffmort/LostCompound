@@ -26,6 +26,6 @@ namespace LostCompound.Items.Capabilities
         /// 所以实现方不必自己夹；但**多个来源如何叠加由读取方定义**（本实现是连乘，
         /// 见 <c>Player.DamageReductionMultiplier</c>），道具不需要也不应该关心别人减多少。
         /// </summary>
-        double DamageReductionRatio { get; }
+        double DamageReductionRatio(LostCompound.Tools.Players.Player player);
     }
 }

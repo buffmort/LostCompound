@@ -29,6 +29,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class RustedGolem : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(Damage);
+
         /// <summary>档位：普通。</summary>
         public override MonsterRank Rank => MonsterRank.Normal;
 

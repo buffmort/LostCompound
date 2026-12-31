@@ -40,7 +40,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public void AddShield(double amount) => Shield = Math.Max(Shield, amount);
 
-        private double DefenseShield => DifficultyValues.DefenseShield(Def, GameProgress.Layer);
+        private double DefenseShield => DifficultyValues.DefenseShield(Def);
         private int _defenseTurns;
         private double _defenseRemaining;
 
@@ -137,7 +137,7 @@ namespace LostCompound.Tools.Players
         {
             if (InMonsterTurn) dmg *= Difficulty.FatalMonsterDamageMultiplier;
             if (dmg <= 0) return 0;
-            if (NuclearImmunityTurns > 0) return 0;
+            if (NuclearProtected) return 0;
 
             // ⚠️ 扣血必须进同一把锁（与 ApplyRadiationDamage 共用 _radiationGate）。
             //    `Hp = Math.Max(0, Hp - dmg)` 是读-改-写，不是原子操作：
@@ -178,12 +178,12 @@ namespace LostCompound.Tools.Players
             lock (_radiationGate)
             {
                 if (Hp <= 0) return (Hp, null, false);
-                if (NuclearImmunityTurns > 0) return (Hp, null, false);
+                if (NuclearProtected) return (Hp, null, false);
 
                 // 碘片免疫：吃掉一次耐久，这次就不扣了。
                 if (TryBlockRadiation())
                 {
-                    int usesLeft = Inventory.OfType<IodineTablet>().Sum(tablet => tablet.RemainingUses);
+                    int usesLeft = MedicineRadiationBlocks + Inventory.OfType<IodineTablet>().Sum(tablet => tablet.RemainingUses);
                     return (Hp, usesLeft, false);
                 }
 
@@ -207,6 +207,11 @@ namespace LostCompound.Tools.Players
         /// </summary>
         private bool TryBlockRadiation()
         {
+            if (MedicineRadiationBlocks > 0)
+            {
+                MedicineRadiationBlocks--;
+                return true;
+            }
             foreach (Item item in Inventory)
             {
                 if (item is IodineTablet tablet && tablet.ConsumeForRadiation())
@@ -257,28 +262,36 @@ namespace LostCompound.Tools.Players
             RefreshBuffBox();
         }
 
+        private double DamageBeforeShield(double dmg, bool pierce, out double defSave)
+        {
+            double result = pierce ? dmg : Math.Max(dmg * 0.5, Calculator.ApplyDefense(Def, dmg));
+            defSave = dmg - result;
+            result *= DamageReductionMultiplier() * (CurrentEnvironment?.IncomingDamageMultiplier ?? 1.0);
+            foreach (var buff in Buffs)
+                result *= buff.DamageFactor;
+            return result;
+        }
+
+        private bool HasChainArmor => Inventory.Any(item => item is ChainArmor) ||
+                                      Accessories.Any(item => item is ChainArmor);
+
+        internal double PreviewHpLoss(Monster.StrikePreview strike, ref double shield)
+        {
+            double raw = strike.Damage * Difficulty.FatalMonsterDamageMultiplier;
+            if (strike.Mechanic) return raw;
+            if (NuclearProtected) return 0;
+            double total = DamageBeforeShield(raw, strike.Pierce, out _) * strike.Hits;
+            double absorbed = strike.Pierce ? 0 : Math.Min(shield, total);
+            shield -= absorbed;
+            return (total - absorbed) * (HasChainArmor ? ChainArmorDelay.ImmediateRatio : 1);
+        }
+
         private double ApplyIncomingDamage(double dmg, bool ignoreDefenseAndShield, bool summarize = false)
         {
             if (InMonsterTurn) dmg *= Difficulty.FatalMonsterDamageMultiplier;
-            if (NuclearImmunityTurns > 0) return 0;
-            // 进门前先记下盾的厚度：后面扣盾时才能算出「护盾到底挡了多少」，
-            // 用于日志明细（Hyberty 2026-11-21 的信息化简：伤害要能看出明细）。
+            if (NuclearProtected) return 0;
             double shieldAtEntry = Shield;
-
-            // 无视 DEF 与盾时，最终伤害就是原始伤害（下面还要再乘一次装备减伤）
-            // 玩家 DEF 最多挡住单次来伤的一半。护盾和装备减伤仍在之后结算。
-            double realDmg = ignoreDefenseAndShield ? dmg : Math.Max(dmg * 0.5, Calculator.ApplyDefense(Def, dmg));
-
-            // ── 装备减伤（IDamageReduction，如斗篷 20%）──
-            // 位置：**DEF 之后、盾之前**，即它是「算最终伤害」的最后一步，和 DEF 同一段。
-            // 为什么必须排在盾前面：§7.1 的口径是「盾按**最终伤害** 1:1 抵扣」——
-            //   盾的每一层都不该被别的减免再削一次。减伤既然也在减少最终伤害，
-            //   就必须和 DEF 一样排在盾之前，否则「打来 10 点、盾 20」时盾白丢 2 点价值。
-            // 例如 4 点来伤、5 DEF，减免封顶后剩 2 点，斗篷再减至 1.6。
-            double defSave = dmg - realDmg;
-            realDmg *= DamageReductionMultiplier() * (CurrentEnvironment?.IncomingDamageMultiplier ?? 1.0);
-            foreach (var buff in Buffs)
-                if (buff is Discipline discipline) realDmg *= discipline.DamageFactor;
+            double realDmg = DamageBeforeShield(dmg, ignoreDefenseAndShield, out double defSave);
 
             // 无视护盾时不进「盾挡下」那条分支，也不清盾 —— 盾原样留着
             if (!ignoreDefenseAndShield && Shield >= realDmg)
@@ -302,6 +315,12 @@ namespace LostCompound.Tools.Players
             {
                 Shield = 0;
                 UpdateDefenseRemaining(0, "absorbed");
+            }
+            if (remaining > 0 && HasChainArmor)
+            {
+                double immediate = remaining * ChainArmorDelay.ImmediateRatio;
+                AddBuff(new ChainArmorDelay(remaining - immediate));
+                remaining = immediate;
             }
             lock (_radiationGate)
             {
@@ -399,13 +418,9 @@ namespace LostCompound.Tools.Players
             {
                 if (item is IDamageReduction reduction)
                 {
-                    multiplier *= 1.0 - Math.Clamp(reduction.DamageReductionRatio, 0.0, 1.0);
+                    multiplier *= 1.0 - Math.Clamp(reduction.DamageReductionRatio(this), 0.0, 1.0);
                 }
             });
-            if (EquippedHybertyVariable is { } variable)
-                multiplier *= 1 - variable.Reduction(this);
-            if (EquippedCloud is { } cloud)
-                multiplier *= Math.Max(0, 1 - cloud.Electrons * 0.02);
             return multiplier;
         }
 
@@ -462,10 +477,33 @@ namespace LostCompound.Tools.Players
             if (remaining > 0) TakeDamage(remaining);
         }
 
-        public void Attack(List<Monster> monsters)
+        private double NextAttackDamage()
         {
-            double dmg = Calculator.CalculateAttack(Str, Atk);
-            if (ReverseMedicineActive) dmg = dmg * 5 + Hp / 100;
+            double damage = EnchantedDamage(ActiveMagicSword, Calculator.CalculateAttack(Str, Atk));
+            if (ReverseMedicineTurns > 0 && !ReverseMedicinePending)
+                damage *= 1 + (70 + GameProgress.Layer) / 100.0;
+            return damage * NextRhythmMultiplier;
+        }
+
+        internal double PreviewAttack(Monster target) =>
+            target.PreviewMeleeLoss(NextAttackDamage(), ActiveMagicSword?.Enchantment == Enchantment.易伤);
+
+        private void ShowAttackPreview(IEnumerable<Monster> monsters)
+        {
+            int index = 0;
+            foreach (var target in monsters)
+            {
+                if (!target.IsAlive || target is ICannotBeTargeted) continue;
+                double loss = PreviewAttack(target);
+                string result = loss >= target.Hp ? " · 可击杀" : "";
+                Console.WriteLine($"普攻 [{index++}] {target.Name} −{Math.Min(loss, target.Hp):0.#} HP{result}");
+            }
+        }
+
+        public void Attack(List<Monster> monsters) => TryAttack(monsters);
+
+        private bool TryAttack(List<Monster> monsters)
+        {
             Console.WriteLine("攻击");
 
             // 单体攻击只能用「可以被选中」的目标 —— 食人鱼实现了 ICannotBeTargeted
@@ -475,7 +513,7 @@ namespace LostCompound.Tools.Players
             List<Monster> targets = [];
             foreach (Monster m in monsters)
             {
-                if (m is ICannotBeTargeted) continue;
+                if (!m.IsAlive || m is ICannotBeTargeted) continue;
                 targets.Add(m);
             }
 
@@ -487,32 +525,38 @@ namespace LostCompound.Tools.Players
                 {
                     Console.WriteLine("敌人躲起来了，试试范围攻击道具吧。");
                 }
-                return;
+                return false;
             }
 
             int choice = 0;
             if (targets.Count > 1)
             {
-                for (int i = 0; i < targets.Count; i++) Console.Write($"{i}. {targets[i]}   ");
-                Console.WriteLine();
+                ShowAttackPreview(targets);
                 while (true)
                 {
-                    choice = ReadInt("选择攻击目标");
+                    choice = ReadTarget("选择攻击目标（退格返回）", targets.Count);
                     if (choice >= 0 && choice < targets.Count) break;
-                    if (_inputClosed) return;
+                    if (_inputClosed || choice == -1) return false;
                     Console.WriteLine("请从列表中选择目标。");
                 }
             }
             Monster target = targets[choice];
             ClearLog();
-            dmg = ApplyRhythmAttack(dmg);
+            var sword = ActiveMagicSword;
+            double dmg = NextAttackDamage();
+            if (sword?.Enchantment == Enchantment.致命节奏)
+            {
+                _tempoAttacked = true;
+                _tempoHits++;
+            }
+            CommitRhythmAttack();
 
             // 记下挨打前的血量：这一刀**实际扣掉多少**要拿去喂 OnPlayerMeleeHit
             // （活棱镜按实际伤害反弹、装甲按「有没有打中」决定拆不拆甲）。
             // 用 Hp 的差而不是 CalculateAttack 的结果：DEF 减免和护盾都会吃掉一部分，
             // 设计书里这两只怪的机制都是按「真正打到身上的」算的。
             double hpBefore = target.Hp;
-            target.TakeDamage(dmg);
+            target.TakeMeleeDamage(dmg, sword?.Enchantment == Enchantment.易伤);
             if (CurrentEnvironment is LostCompound.MapEnvironment.Environments.Cemetery cemetery)
             {
                 cemetery.OnPlayerAttack();
@@ -532,8 +576,10 @@ namespace LostCompound.Tools.Players
             if (target.IsAlive)
             {
                 List<Type> triggered = [];
+                TriggerOnHit(MainWeapon, target, triggered);
                 foreach (Item item in Inventory)
                 {
+                    if (item is Sword) continue;
                     TriggerOnHit(item, target, triggered);
                 }
                 foreach (Item item in Accessories)
@@ -549,7 +595,9 @@ namespace LostCompound.Tools.Players
             // 目标已死也照样通知：装甲死前那一刀它还能反刺（设计书没排除这种情况，
             // 但从「甲碎的瞬间骨刺弹出」这个画面看，死了就不该再弹 —— 所以传 0 让
             // 那些怪自己判断；目前三只里只有装甲用 hpLoss，它内部会跳过已死的自己）。
+            FinishEnchantedHit(sword, target);
             target.OnPlayerMeleeHit(this, target.IsAlive ? hpLoss : 0);
+            return true;
         }
 
         /// <summary>
@@ -587,15 +635,12 @@ namespace LostCompound.Tools.Players
             // 越界不再直接放弃：重问直到选到合法编号（不消耗回合）
             while (true)
             {
-                int choice = ReadInt("选择目标");
+                int choice = ReadTarget("选择目标（退格返回）", monsters.Count);
+                if (choice == -1) return -1;
                 if (choice >= 0 && choice < monsters.Count)
                 {
                     return choice;
                 }
-                // 输入流结束：重问只会空转（ReadInt 每次都立刻返回 -1）。
-                // 按本方法既有的「没有可选对象」语义返回 -1，让调用方收场。
-                // 手输 -1 时 _inputClosed 为 false，照旧重问，行为不变。
-                if (_inputClosed) return -1;
                 Console.WriteLine("请从列表中选择目标。");
             }
         }

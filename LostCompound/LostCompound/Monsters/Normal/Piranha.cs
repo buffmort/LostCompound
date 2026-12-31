@@ -28,6 +28,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class Piranha : Monster, ICannotBeTargeted
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            HasLivingAlly() ? new(Damage) : default;
+
         /// <summary>每回合造成的固定伤害（文档：5；困难 10 待难度系统）。</summary>
         public static double BiteDamage => DifficultyValues.PiranhaBiteDamage;
 

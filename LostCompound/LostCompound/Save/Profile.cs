@@ -43,6 +43,7 @@ namespace LostCompound.Save
         public int Clears { get; set; }
         public bool HasEncounteredWindowHyberty { get; set; }
         public int HybertyEncounterCount { get; set; }
+        public bool VisitedFoggedCity { get; set; }
         public HashSet<int> SeenHybertyConversations { get; set; } = [];
         public bool HardCleared { get; set; }
         public bool FatalCleared { get; set; }
@@ -50,6 +51,7 @@ namespace LostCompound.Save
         public int PendingNullItems { get; set; }
 
         public HashSet<int> DiscoveredItems { get; set; } = [];
+        public bool UsesCompass35 { get; set; }
         public Dictionary<string, BestiaryEntry> DiscoveredMonsters { get; set; } = [];
         public HashSet<LostCompound.MapEnvironment.EnvType> DiscoveredEnvironments { get; set; } = [];
 
@@ -154,6 +156,7 @@ namespace LostCompound.Save
             {
                 Directory.CreateDirectory(SaveFile.DirectoryPath);
                 Current.Version = CurrentVersion;
+                Current.UsesCompass35 = true;
 
                 string json = JsonSerializer.Serialize(Current, JsonOptions);
                 File.WriteAllText(tempPath, json, new UTF8Encoding(false));
@@ -184,9 +187,15 @@ namespace LostCompound.Save
                     return new ProfileData();
                 }
                 data.ConversionChamber ??= [];
-                data.ConversionChamber.RemoveAll(item => item.Id == Items.ItemIds.RetiredDivisionOperator);
                 data.DiscoveredItems ??= [];
-                data.DiscoveredItems.Remove(Items.ItemIds.RetiredDivisionOperator);
+                if (!data.UsesCompass35)
+                {
+                    ItemData.MigrateCompass(data.ConversionChamber);
+                    data.DiscoveredItems.Remove(Items.ItemIds.Compass);
+                    if (data.DiscoveredItems.Remove(ItemData.LegacyCompass))
+                        data.DiscoveredItems.Add(Items.ItemIds.Compass);
+                    data.UsesCompass35 = true;
+                }
                 data.DiscoveredMonsters ??= [];
                 data.DiscoveredEnvironments ??= [];
                 data.SeenHybertyConversations ??= [];

@@ -10,6 +10,15 @@ namespace LostCompound.Monsters.Boss
 {
     public sealed class Hyberty : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption switch
+        {
+            0 => new(NormalHitDamage(p)),
+            1 => new(p.Hp * DifficultyValues.HybertyLifeDrainRatio, Mechanic: true),
+            6 => new(DifficultyValues.HybertyTripleHitDamage, 3),
+            _ => default
+        };
+
         private readonly Player _player;
         private double _maxHp;
         private readonly bool _hasWindow;
@@ -86,13 +95,15 @@ namespace LostCompound.Monsters.Boss
             _windowRound = round;
         }
 
-        internal bool TryBreakWindow(Player player)
+        internal bool TryBreakWindow(Player player, out bool acted)
         {
+            acted = false;
             if (!ReferenceEquals(player, _player) || !player.IsAlive || !IsAlive || PlayerEscaped) return false;
             if (!_hasWindow)
             {
                 player.WriteRoomDialogue(HybertyDialogue.RepairedWindow);
                 player.AddSkipTurn(1);
+                acted = true;
                 return false;
             }
 
@@ -101,6 +112,7 @@ namespace LostCompound.Monsters.Boss
                 Console.WriteLine(HybertyDialogue.WindowWait);
                 return false;
             }
+            acted = true;
             if (_lastWindowHit != _windowRound - 1)
             {
                 _lastWindowHit = _windowRound;

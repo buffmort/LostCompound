@@ -63,7 +63,7 @@ namespace LostCompound.Tools.Players
         }
 
         /// <summary>
-        /// 解锁配方 1（第十章第 5 次通关，或调试指令 128）。
+        /// 解锁配方 1（第 2 次通关，或调试指令 128）。
         /// 数据同样来自 <see cref="RecipeBook.All"/> —— 取 `Tier0Count` 之后的那些。
         /// </summary>
         public void AddTier1Recipes()
@@ -134,7 +134,7 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine("2. 合成道具");
                 Console.WriteLine(MenuBack + ". 返回");
 
-                int choice = ReadInt("选择操作");
+                int choice = ReadMenuInt("选择操作");
                 if (choice == MenuBack) return crafted;
                 if (_inputClosed) return crafted;
                 if (choice == 1)
@@ -240,7 +240,8 @@ namespace LostCompound.Tools.Players
                 {
                     ICraftable recipe = list[i];
                     string mark = markCraftable
-                        ? (recipe.CanCraft(this) ? "  ✔" : "  材料不足")
+                        ? (recipe.Name == "电子云" && OwnedCloud != null ? "  已持有" :
+                            recipe.CanCraft(this) ? "  ✔" : "  材料不足")
                         : "";
                     // **编号是本页内的 0 起序号**（0~9），不是全局下标 ——
                     // 屏幕上一眼能看到的就是这个数，不会出现「翻到第 3 页却要输 23」这种别扭事。
@@ -252,7 +253,7 @@ namespace LostCompound.Tools.Players
                     : "  " + MenuBack + "=返回");
 
                 Console.WriteLine("输入本页配方编号");
-                string line = LostCompound.UI.TerminalPlay.ReadLine();
+                string line = LostCompound.UI.TerminalPlay.ReadLine(LostCompound.UI.TerminalPlay.InputMode.Back);
                 if (line == null)
                 {
                     _inputClosed = true;

@@ -16,6 +16,9 @@ namespace LostCompound.Monsters.Normal
 {
     public sealed class LavaSlime : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(Damage);
+
         /// <summary>
         /// 档位：**普通**。依据是设计文档 §6 的表 ——「1 | 岩浆怪 | 普通 | 30 | 免疫 30%…」。
         /// </summary>

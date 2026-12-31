@@ -60,10 +60,6 @@ namespace LostCompound.Tools.Players
         public double BaseDef { get; private set; } = 5;
 
         // 派生值：由 RecomputeStats 一处写入。
-        // Str 连 setter 都不对外开放；Atk / Def 的 setter 仍是 public —— 因为装备的被动加成
-        // 走 IEquippable.ApplyPassive(Player p)（道具自己 p.Atk += 加成），收窄成 internal
-        // 在同一程序集里也挡不住误用，而改那个接口签名属于「改 public API」，
-        // 按 CONVENTIONS 1.2 要先问。真正的纪律写在 RecomputeStats 的注释里。
         public double Atk { get; set; }
         public double Def { get; set; }
 
@@ -284,52 +280,33 @@ namespace LostCompound.Tools.Players
         ///   属性就永久偏移一点，而且不报错、不崩溃，只是「打着打着变弱了」。
         ///   重算没有这些问题：不管谁改了什么，值永远等于「基础 + 当前所有修正之和」。
         ///
-        /// ⚠️ 三种修正的**叠加顺序不能改**：装备必须放最后。
-        ///   装备的通道是 IEquippable.ApplyPassive(p)，道具自己写 `p.Atk += 加成`
-        ///   —— 是累加式，必须在上面把 Atk/Def 赋成基础值**之后**才能加；
-        ///   否则打第二场会再叠一次，十场之后 ATK 就爆了。
-        ///   环境与 buff 提供的是「修正量」（返回增量，不写结果），谁先谁后只受加法交换律影响，
-        ///   放在前面读起来更接近「基础 + 各方修正」这句话。
-        ///
-        /// ⚠️ 这里**不碰** Hp / Shield：它们是资源，会被消耗（掉血 / 吃盾），
-        ///   进来重算等于回满 —— 那是静默的无限治疗。护盾的每回合重置是另一条通路
-        ///   （见 <see cref="ResetShieldForTurn"/>）。
+        /// 装备只写入本次重算的临时属性。先算加法，再算倍率、力量下限和最终加成。
+        /// 当前 HP 和护盾由各自的资源结算流程管理。
         /// </summary>
         public void RecomputeStats()
         {
-            // 1. 从基础值重来（「先重置再应用」，见 CONVENTIONS 2.3）
-            Str = BaseStr;
-            Atk = BaseAtk;
-            Def = BaseDef;
-
-            // 2. 环境修正（熔岩瀑布缺水扣 STR，墓地恐惧增加 ATK）。
-            Environment env = CurrentEnvironment;
-            if (env != null)
+            var stats = new PassiveStats(BaseStr)
             {
-                Str += env.StrModifier;
-                Atk += env.AtkModifier;
-            }
-
-            // 3. buff 修正（如某个增益 +1 STR）。buff 消失时不需要谁去「加回来」：
-            //    下次重算就是「基础 + 当前还在的修正」。
-            foreach (Buff b in Buffs)
-            {
-                Str += b.StrBonus;
-                Atk += b.AtkBonus;
-                Def += b.DefBonus;
-            }
-
-            // 4. 装备加成 —— 必须是最后一步，理由见本方法注释
-            ForEachEquippedItem(item =>
-            {
-                if (item is IEquippable eq) eq.ApplyPassive(this);
-            });
-            if (Accessories.OfType<LostCompound.Items.Equipment.RadiationSword>().Any()) Str += 3;
-            Str *= _coffeeStrengthMultiplier;
-            if (ChargedBattery != null) Str = Math.Max(BaseStr, Str) + 2;
-            if (EquippedCloud is { IsCis: true } cloud) Str += cloud.Electrons / 5.0;
+                Str = BaseStr + (CurrentEnvironment?.StrModifier ?? 0),
+                Atk = BaseAtk + (CurrentEnvironment?.AtkModifier ?? 0),
+                Def = BaseDef
+            };
+            double defenseFactor = 1;
             foreach (Buff buff in Buffs)
-                if (buff is Discipline discipline) Def *= discipline.DefenseFactor;
+            {
+                stats.Str += buff.StrBonus;
+                stats.Atk += buff.AtkBonus;
+                stats.Def += buff.DefBonus;
+                defenseFactor *= buff.DefenseFactor;
+            }
+
+            foreach (var equipment in ActiveEquipment())
+                equipment.ApplyPassive(stats);
+
+            Atk = stats.Atk;
+            Def = stats.Def * defenseFactor;
+            Str = Math.Max(stats.StrengthFloor, stats.Str * _coffeeStrengthMultiplier)
+                  + stats.FinalStrengthBonus;
         }
     }
 }

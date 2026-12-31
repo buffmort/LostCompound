@@ -28,7 +28,19 @@ namespace LostCompound.Tools.Players
         internal bool HasUsedGodPotion { get; set; }
         internal int CoffeeTurnsRemaining { get; set; }
         internal int GoldenMedicineTurns { get; set; }
-        internal bool ReverseMedicineActive { get; set; }
+        internal int MedicineRadiationBlocks { get; set; }
+        internal int AddMedicineRadiationBlocks()
+        {
+            lock (_radiationGate) return MedicineRadiationBlocks += 2;
+        }
+        internal int ReverseMedicineTurns { get; set; }
+        internal bool ReverseMedicinePending { get; set; }
+
+        internal void FinishMedicineTurn()
+        {
+            if (ReverseMedicinePending) ReverseMedicinePending = false;
+            else if (ReverseMedicineTurns > 0) ReverseMedicineTurns--;
+        }
         private double _coffeeStrengthMultiplier = 1.0;
 
         internal void DrinkCoffee()
@@ -52,7 +64,8 @@ namespace LostCompound.Tools.Players
             GrowBaseHp(gain, increaseCurrentHp: false);
             if (HasUsedGodPotion)
             {
-                Console.WriteLine($"神药使你的最大生命提高 {gain} 点。");
+                GrowBaseStr(0.25);
+                Console.WriteLine($"神药使你的力量提高 0.25、最大生命提高 {gain}。");
                 return;
             }
 
@@ -393,20 +406,39 @@ namespace LostCompound.Tools.Players
             // 被丢掉的那些 buff 效果照常生效（如洞潜僵尸 4 种 debuff 叠满），
             // 玩家看不到就会以为没中招。所以最后一行留作「还有 N 个」提示。
             int limit = ConsoleScreen.BuffRows;
-            bool overflow = Buffs.Count > limit;
-            int show = overflow ? Math.Max(limit - 1, 0) : Buffs.Count;
-
             List<string> lines = [];
             List<bool?> debuffs = [];
-            for (int i = 0; i < show && i < Buffs.Count; i++)
+            if (NuclearRescuePending)
             {
-                Buff b = Buffs[i];
-                lines.Add(b.Name + ": " + b.Describe());
-                debuffs.Add(b.IsDebuff);
+                lines.Add("核电池保命 · 保护至下次行动结束");
+                debuffs.Add(false);
             }
-            if (overflow)
+            if (NuclearImmunityTurns > 0)
             {
-                lines.Add("还有 " + (Buffs.Count - show) + " 个状态…");
+                lines.Add($"核电池免疫 · 剩余 {NuclearImmunityTurns} 回合");
+                debuffs.Add(false);
+            }
+            if (NuclearAftermathTurns > 0)
+            {
+                lines.Add($"保命后遗症 · 剩余 {NuclearAftermathTurns} 回合");
+                debuffs.Add(true);
+            }
+            if (NuclearRadiationTurns > 0)
+            {
+                lines.Add($"核电池辐射 · 剩余 {NuclearRadiationTurns} 回合");
+                debuffs.Add(true);
+            }
+            foreach (var buff in Buffs)
+            {
+                lines.Add(buff.Name + ": " + buff.Describe());
+                debuffs.Add(buff.IsDebuff);
+            }
+            if (lines.Count > limit)
+            {
+                int hidden = lines.Count - limit + 1;
+                lines.RemoveRange(limit - 1, hidden);
+                debuffs.RemoveRange(limit - 1, hidden);
+                lines.Add($"还有 {hidden} 个状态…");
                 debuffs.Add(null);
             }
             _screen.DrawBuffs(string.Join("\n", lines), debuffs.ToArray());

@@ -20,7 +20,7 @@ namespace LostCompound.Items.Consumables
         public static int BleedTurns => DifficultyValues.GasBombBleedTurns;
         public static double SelfDamage => DifficultyValues.GasBombSelfDamage;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             Console.WriteLine("毒气弹炸开了。");
 
@@ -33,6 +33,7 @@ namespace LostCompound.Items.Consumables
 
             p.TakeMechanicDamage(SelfDamage);
             Count -= 1;
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

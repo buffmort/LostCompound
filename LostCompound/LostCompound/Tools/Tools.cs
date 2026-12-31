@@ -167,7 +167,9 @@ namespace LostCompound.Tools
                     }
 
                     bool continued = roundSteps.Run();
+                    p.FinishTempoRound();
                     p.FinishNuclearTurn();
+                    p.FinishMedicineTurn();
                     if (!continued) break;
 
                 }
@@ -221,7 +223,7 @@ namespace LostCompound.Tools
             }
 
             Console.WriteLine("战斗结束，你赢了！");
-            env?.OnBattleWon();
+            env?.OnBattleWon(p);
             p.RefreshStatus();
             p.FinishElectronCloudBattle();
             p.FinishLoopPumpBattle(true);
@@ -348,7 +350,9 @@ namespace LostCompound.Tools
             if (p.SkippedThisTurn) return true;
 
             TimelineWindow.Write("     · 玩家行动");
+            bool rescued = p.NuclearRescuePending;
             p.OnPlayerTurn(monsters, env?.Type ?? EnvType.None);
+            if (rescued && !p.InputClosed) p.NuclearRescuePending = false;
             if (monsters.Any(monster => monster is Hyberty { PlayerEscaped: true })) return false;
             BattleDelay.Tick();      // 玩家这次行动之后停 100ms
             RemoveDeadMonsters(p, monsters);
@@ -457,6 +461,11 @@ namespace LostCompound.Tools
             foreach (Monster m in monsters)
             {
                 if (!m.IsAlive) continue;
+                if (m.PhosphorusStacks > 0)
+                {
+                    m.TakePenetratingDamage(m.PhosphorusStacks);
+                    if (!m.IsAlive) continue;
+                }
                 for (int i = m.Buffs.Count - 1; i >= 0; i--)
                 {
                     Buff b = m.Buffs[i];

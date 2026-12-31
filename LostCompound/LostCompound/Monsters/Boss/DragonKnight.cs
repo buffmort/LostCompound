@@ -5,6 +5,9 @@ namespace LostCompound.Monsters.Boss;
 
 public sealed class DragonKnight : Monster
 {
+    internal override StrikePreview PreviewStrike(Player p) =>
+        _step is 2 or 3 ? default : new(Strike);
+
     internal Dragon Mount { get; }
     public override MonsterRank Rank => MonsterRank.Boss;
     private readonly double _healRatio;

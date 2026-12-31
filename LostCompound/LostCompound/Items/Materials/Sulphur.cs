@@ -44,7 +44,18 @@ namespace LostCompound.Items.Materials
 
         // ==================== 规则 ②：使用 ====================
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
+        {
+            if (!ReduceDebuff(p, TurnsReducedPerUse))
+            {
+                Console.WriteLine("你身上没有能削弱的负面状态，硫磺没有反应（本次不消耗）。");
+                return false;
+            }
+            Count--;
+            return true;
+        }
+
+        internal static bool ReduceDebuff(Player p, int turns)
         {
             // 只抽「负面的、还在生效的、不是永久的」—— 永久 debuff 削不动，
             // 抽到它等于这次使用白费，所以直接排除在候选之外。
@@ -52,28 +63,22 @@ namespace LostCompound.Items.Materials
                 .Where(b => b.IsDebuff && !b.IsPermanent && !b.IsExpired)
                 .ToList();
 
-            if (candidates.Count == 0)
-            {
-                Console.WriteLine("你身上没有能削弱的负面状态，硫磺没有反应（本次不消耗）。");
-                return;
-            }
-
-            Console.WriteLine("你使用了硫磺。");
+            if (candidates.Count == 0) return false;
             Buff target = candidates[Random.Shared.Next(candidates.Count)];
-            target.AddTurns(-TurnsReducedPerUse);
+            // AddTurns(-1) 表示永久，缩短一回合使用 ConsumeTurn。
+            for (int i = 0; i < turns; i++) target.ConsumeTurn();
 
             if (target.IsExpired)
             {
                 p.Buffs.Remove(target);
-                Console.WriteLine("硫磺刺激之下，" + target.Name + " 被压制住了（效果消除）。");
+                Console.WriteLine($"{target.Name} 已消除。");
             }
             else
             {
-                Console.WriteLine("硫磺刺激之下，" + target.Name + " 的剩余回合 -" +
-                                  TurnsReducedPerUse + "（现在剩余 " + target.RemainingTurns + " 回合）。");
+                Console.WriteLine($"{target.Name} 缩短了 {turns} 回合，还剩 {target.RemainingTurns} 回合。");
             }
 
-            Count -= 1;
+            return true;
         }
 
         /// <summary>Hyberty裁定：只能在战斗内使用（地图上选中它会走这条提示）。</summary>

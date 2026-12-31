@@ -83,10 +83,18 @@ namespace LostCompound.Monsters
         public abstract MonsterRank Rank { get; }
 
         public virtual void ApplyStartingHealthMultiplier(double multiplier) => Hp *= multiplier;
-        public virtual double EliteGrowthPerLayer => Difficulty.IsHard ? 0.15 : 0.10;
+        public virtual double EliteGrowthPerLayer => Difficulty.IsHard ? 0.08 : 0.05;
 
         public abstract void Attack(Player p);
         public abstract void TakeDamage(double dmg);
+
+        private bool _ignoreHalfDefense;
+        internal void TakeMeleeDamage(double damage, bool ignoreHalfDefense)
+        {
+            _ignoreHalfDefense = ignoreHalfDefense;
+            try { TakeDamage(damage); }
+            finally { _ignoreHalfDefense = false; }
+        }
         public abstract void OnMonsterTurn(Player p);
         protected abstract int RollIndex(int count);
 
@@ -104,6 +112,9 @@ namespace LostCompound.Monsters
         /// 默认空串 = 不显示（还没有意图的怪）。
         /// </summary>
         public virtual string IntentText(Player p) => IntentText();
+        // 预览只读取已选招式，绝不掷骰或消费意图。默认结构的 Hits 为 0。
+        internal readonly record struct StrikePreview(double Damage, int Hits = 1, bool Pierce = false, bool Mechanic = false);
+        internal virtual StrikePreview PreviewStrike(Player p) => default;
 
         /// <summary>无参重载：拿不到玩家上下文的场合（例如测试）用它。</summary>
         public virtual string IntentText() => "";
@@ -227,9 +238,13 @@ namespace LostCompound.Monsters
         /// 否则那只怪对沙虫无效（不报错、只是打不动它）。
         /// </summary>
         public virtual void TakeAoeDamage(double dmg) => TakeDamage(dmg);
+        internal int PhosphorusStacks { get; set; }
+        internal bool Irradiated { get; set; }
+        protected double RadiationDamage(double damage) => Irradiated ? damage * 1.35 : damage;
+
         public void TakePenetratingDamage(double damage)
         {
-            double loss = Math.Max(0, ProcessIncomingDamage(damage));
+            double loss = Math.Max(0, ProcessIncomingDamage(RadiationDamage(damage)));
             Hp -= loss;
             LogDamageTaken(loss);
         }
@@ -341,11 +356,7 @@ namespace LostCompound.Monsters
         /// </summary>
         protected void TakeDamageWithDefaultLog(double incomingDamage, out double hpLoss)
         {
-            // 1. 预处理（岩浆怪在此削掉高温免疫的那 30%；其余怪物用默认的恒等）
-            double preprocessed = ProcessIncomingDamage(incomingDamage);
-
-            // 2. DEF 减免
-            double realDmg = Calculator.ApplyDefense(Def, preprocessed);
+            double realDmg = BeforeShield(incomingDamage, _ignoreHalfDefense);
 
             // 3. 先扣盾、盾不够再扣血；hpLoss = 实际扣掉的血量
             hpLoss = AbsorbWithShield(realDmg);
@@ -366,6 +377,13 @@ namespace LostCompound.Monsters
         /// 目前只有岩浆怪覆写它，用来先削掉高温免疫的那 30%（设计文档六）。
         /// </summary>
         protected virtual double ProcessIncomingDamage(double incomingDamage) => incomingDamage;
+
+        protected virtual double BeforeShield(double damage, bool halfDefense) =>
+            Calculator.ApplyDefense(halfDefense && Def > 0 ? Def * 0.5 : Def,
+                ProcessIncomingDamage(RadiationDamage(damage)));
+
+        internal virtual double PreviewMeleeLoss(double damage, bool halfDefense) =>
+            Math.Max(0, BeforeShield(damage, halfDefense) - Shield);
 
         /// <summary>
         /// 伤害**全部被护盾吸收**（血量没掉）时的播报。

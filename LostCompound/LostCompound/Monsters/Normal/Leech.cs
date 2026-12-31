@@ -28,6 +28,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class Leech : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption == 1 ? new(Damage) : default;
+
         /// <summary>档位：普通。</summary>
         public override MonsterRank Rank => MonsterRank.Normal;
 

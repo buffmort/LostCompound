@@ -83,7 +83,7 @@ namespace LostCompound.Items
         public const int Coffee = 30;
         public const int UniversalMedicine = 16;
         public const int GoldenMedicine = 32;
-        internal const int RetiredDivisionOperator = 35;
+        public const int Compass = 35;
         public const int ReverseMedicine = 36;
         public const int GodPotion = 42;
         public const int RadiationSword = 23;
@@ -144,6 +144,5 @@ namespace LostCompound.Items
 
         /// <summary>镜子（ID 45）：两组基础属性对换 + 背包数量整体轮换一格，用完即消失</summary>
         public const int Mirror = 45;
-        public const int Compass = 50;
     }
 }

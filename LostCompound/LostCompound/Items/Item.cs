@@ -6,7 +6,7 @@ namespace LostCompound.Items
     public abstract class Item(int id, string name, int maxStack, bool stackable, int count)
     {
         public int Id { get; } = id;
-        public string Name { get; } = name;
+        public virtual string Name { get; } = name;
         public int MaxStack { get; } = maxStack;
         public bool IsStackable { get; } = stackable;
 

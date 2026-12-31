@@ -107,6 +107,7 @@ namespace LostCompound.Maps
         /// `Environment.TickCount64`）可以直接丢进来，不用先想办法挤进 int。
         /// </summary>
         public long Seed { get; }
+        public bool MagicEnabled { get; }
 
         /// <summary>
         /// 这张图属于**第几层** —— 生成时由调用方传进来的快照。
@@ -155,8 +156,9 @@ namespace LostCompound.Maps
         /// 正常一局里两者本来就是同一个实例，只有调试路径会分叉。
         /// </param>
         public IsaacMazeGenerator(int rows, int cols, EnvType envType, long seed, int layer,
-                                  Environment sharedEnv = null)
+                                  Environment sharedEnv = null, bool? magicEnabled = null)
         {
+            MagicEnabled = magicEnabled ?? (Difficulty.Current == GameDifficulty.Hard && Save.Profile.Current.HardCleared);
             _rows = rows;
             _cols = cols;
             Seed = seed;
@@ -417,6 +419,20 @@ namespace LostCompound.Maps
             // 起点房不参与：玩家一睁眼就站在里面，躲都没法躲，那不叫「特殊房间」。
             // ⚠️ 必须写 `_env?.`：EnvType.None 的层根本没有环境对象（EnvironmentFactory 返回 null），
             //    直接 _env.HasHotRooms 会在「无环境」的层上抛 NullReferenceException。
+            if (MagicEnabled)
+            {
+                // 使用独立随机流，保持其他地形的种子序列。
+                Random magic = new(ToRngSeed(Seed) ^ 0x4D414749);
+                var eligible = rooms.Where(c => _grid[c.Row][c.Col] is FightRoom { IsMystery: false } or EmptyRoom { IsMystery: false }
+                    && !mineFights.Contains(c)).ToArray();
+                magic.Shuffle(eligible);
+                foreach (var cell in eligible)
+                {
+                    if (magic.Next(20) != 0) continue;
+                    _grid[cell.Row][cell.Col] = CreateKeepingDoors(cell, new MagicRoom(_env) { IsMystery = true });
+                    break;
+                }
+            }
             if (_env?.HasHotRooms == true)
             {
                 List<(int Row, int Col)> candidates = [];
@@ -969,6 +985,7 @@ namespace LostCompound.Maps
                 RoomType.Fight => " F ",
                 RoomType.Empty => " E ",
                 RoomType.Craft => " C ",
+                RoomType.Magic => " M ",
                 RoomType.Blank => " . ",
                 RoomType.Treasure => " T ",
                 _ => " ? ",

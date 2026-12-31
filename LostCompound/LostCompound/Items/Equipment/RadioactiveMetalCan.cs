@@ -45,10 +45,6 @@ namespace LostCompound.Items.Equipment
         /// 所以真正的屏蔽逻辑在那里，**不在这里** —— 本类只负责「我在饰品栏里」这个事实。
         /// 把判断写在发起方（buff）而不是道具里，好处是「谁施加、谁算伤害」这条线不被切断。
         /// </summary>
-        public void ApplyPassive(Player p)
-        {
-            // 被动数值：无（屏蔽在 buff 侧）。
-        }
 
         public string DescribePassive() => "放在饰品栏里：屏蔽非环境辐射";
 

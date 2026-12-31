@@ -30,6 +30,9 @@ namespace LostCompound.Monsters.Elite
     /// </summary>
     public sealed class DiverZombie : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption == 2 ? new(Damage) : default;
+
         /// <summary>每回合自己猝死的概率（文档：10%）。</summary>
         public const double SelfDeathChance = 0.1;
 

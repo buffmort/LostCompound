@@ -43,6 +43,7 @@ namespace LostCompound.Tools
 
         public bool CanCraft(Player player)
         {
+            if (Name == "电子云" && player.OwnedCloud != null) return false;
             if (Name is "Hyberty 变量" or "节奏琴弦" && !Difficulty.IsHard) return false;
             if (Name == "变量 i" && Difficulty.Current != GameDifficulty.Fatal) return false;
             foreach (int[] mat in _materials)
@@ -59,7 +60,8 @@ namespace LostCompound.Tools
         {
             if (!CanCraft(player))
             {
-                Console.WriteLine("材料不足，无法合成" + Name + "。");
+                Console.WriteLine(Name == "电子云" && player.OwnedCloud != null
+                    ? "你已经有一团电子云了。" : "材料不足，无法合成" + Name + "。");
                 return;
             }
             foreach (int[] mat in _materials)

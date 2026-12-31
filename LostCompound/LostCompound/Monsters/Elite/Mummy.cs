@@ -26,6 +26,9 @@ namespace LostCompound.Monsters.Elite
     /// </summary>
     public sealed class Mummy : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption == 0 ? new(Damage) : default;
+
         public override MonsterRank Rank => MonsterRank.Elite;
 
         public const double BaseHp = 100;

@@ -50,12 +50,12 @@ namespace LostCompound.Save
                 FatalSecondStage = Difficulty.FatalSecondStage,
 
                 EnvType = (env?.Type ?? EnvType.None).ToString(),
-                PreviousEnvType = p.PreviousEnvironment.ToString(),
                 EnvState = env?.SaveState() ?? [],
 
                 // 地图只存"能重建它"的参数：种子 + 尺寸 + 算法版本
                 Seed = tmg.Seed,
                 GeneratorVersion = IsaacMazeGenerator.GeneratorVersion,
+                MagicEnabled = tmg.MagicEnabled,
                 Rows = map.Length,
                 Cols = cols,
 
@@ -111,6 +111,7 @@ namespace LostCompound.Save
         {
             PlayerData d = new()
             {
+                UsesCompass35 = true,
                 Name = p.Name ?? "",
                 MirrorSide = p.MirrorSide ?? "",
                 Hp = p.Hp,
@@ -120,6 +121,7 @@ namespace LostCompound.Save
                 BaseAtk = p.BaseAtk,
                 BaseDef = p.BaseDef,
                 InventoryCapacity = p.InventoryCapacity,
+                QuickSlots = [.. p.QuickSlots],
                 AccessorySlots = p.AccessorySlots,
                 FightCount = p.FightCount,
                 BossVictories = p.BossVictories,
@@ -129,13 +131,17 @@ namespace LostCompound.Save
                 HasUsedGodPotion = p.HasUsedGodPotion,
                 CoffeeTurnsRemaining = p.CoffeeTurnsRemaining,
                 GoldenMedicineTurns = p.GoldenMedicineTurns,
-                ReverseMedicineActive = p.ReverseMedicineActive,
+                ReverseMedicineTurns = p.ReverseMedicineTurns,
+                MedicineRadiationBlocks = p.MedicineRadiationBlocks,
+                NuclearRescuePending = p.NuclearRescuePending,
                 NuclearImmunityTurns = p.NuclearImmunityTurns,
                 NuclearAftermathTurns = p.NuclearAftermathTurns,
                 NuclearRadiationTurns = p.NuclearRadiationTurns,
                 Tier2RecipesUnlocked = p.Tier2RecipesUnlocked,
                 Tier3RecipesUnlocked = p.Tier3RecipesUnlocked,
                 LoopPumpActive = p.LoopPumpActive,
+                HasWeaponSlot = true,
+                Weapon = p.MainWeapon == null ? null : CaptureItem(p.MainWeapon),
                 SkipTurn = p.SkipTurn,
                 IsDead = p.IsDead,
                 Row = p.PlayerRow,

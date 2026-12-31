@@ -37,7 +37,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public const int Tier0Count = 13;
         public const int Tier2Start = 23;
-        public const int Tier3Start = 32;
+        public const int Tier3Start = 33;
 
         /// <summary>
         /// 全部已实现的配方，**按档位顺序排列**（前 <see cref="Tier0Count"/> 条是配方 0）。
@@ -50,7 +50,7 @@ namespace LostCompound.Tools.Players
             ("热硫", [[ItemIds.WhitePhosphorus, 1], [ItemIds.Charcoal, 1], [ItemIds.Sulphur, 1]], () => new FushionSluphur(1)),
             ("玻璃罐", [[ItemIds.Sand, 3]], () => new GlassJar(1)),
             ("硫酸剑", [[ItemIds.IronSword, 1], [ItemIds.SulfuricAcid, 1]], () => new SulfuricSword(1)),
-            ("镜子", [[ItemIds.CompressedSandBottle, 5], [ItemIds.WhitePhosphorus, 1], [ItemIds.GlassJar, 1], [ItemIds.Metal, 2]], () => new Mirror(1)),
+            ("镜子", [[ItemIds.CompressedSandBottle, 3], [ItemIds.WhitePhosphorus, 1], [ItemIds.GlassJar, 1], [ItemIds.Metal, 2]], () => new Mirror(1)),
             ("水瓶", [[ItemIds.GlassJar, 1]], () => new WaterBottle(1)),
             ("布料", [[ItemIds.Wood, 5]], () => new Cloth(1)),
             ("热硫罐", [[ItemIds.FushionSluphur, 1], [ItemIds.GlassJar, 1]], () => new HeatSulphurCan(1)),
@@ -83,10 +83,24 @@ namespace LostCompound.Tools.Players
             ("核电池", [[ItemIds.RedPhosphorus, 1], [ItemIds.GlassJar, 1], [ItemIds.Sand, 1], [ItemIds.Metal, 1], [ItemIds.RadioactiveOre, 2], [ItemIds.SulfuricAcid, 1]], () => new NuclearBattery(1)),
             ("未完成鳞甲", [[ItemIds.Metal, 3]], () => new UnfinishedScaleArmor(1)),
             ("锁子甲", [[ItemIds.ChainLink, 3]], () => new ChainArmor(1)),
+            ("电子云", [[ItemIds.RadioactiveOre, 2], [ItemIds.Metal, 3], [ItemIds.GlassJar, 1]], () => new ElectronCloud(1)),
             ("变量 i", [[ItemIds.HybertyDrop, 1]], () => new VariableI(1)),
             ("骰子", [[ItemIds.CompressedSandBottle, 2], [ItemIds.GoldenMedicine, 2], [ItemIds.Wood, 20]], () => new Dice(1)),
             ("循环泵", [[ItemIds.HybertyDrop, 3], [ItemIds.Metal, 3]], () => new LoopPump(1)),
         ];
+
+        private static readonly Dictionary<int, int> MirrorLimits = All
+            .Select((recipe, index) => (Id: recipe.Create().Id, Index: index))
+            .Where(entry => entry.Index >= Tier0Count)
+            .ToDictionary(entry => entry.Id, entry => entry.Index switch
+            {
+                >= Tier3Start => 1,
+                >= Tier2Start => 3,
+                _ => 10
+            });
+
+        internal static int MirrorLimit(Item item) =>
+            Math.Min(item.MaxStack, MirrorLimits.GetValueOrDefault(item.Id, item.MaxStack));
 
         /// <summary>按档位造一批配方（`tier0Only` = 只要配方 0 的那前 13 条）。</summary>
         public static List<ICraftable> Build(bool tier0Only)

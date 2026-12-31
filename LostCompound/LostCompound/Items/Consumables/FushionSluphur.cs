@@ -17,15 +17,11 @@ namespace LostCompound.Items.Consumables
         public abstract bool ShouldRemove();
         public Item Become() => null;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
-            Console.WriteLine($"你掷出{Name}。");
             int choice = p.SelectTarget(m);
-            if (choice == -1)
-            {
-                Console.WriteLine("没有这个目标。");
-                return;
-            }
+            if (choice == -1) return false;
+            Console.WriteLine($"你掷出{Name}。");
             Monster target = m[choice];
             target.AddSkipTurn(1);
             Console.WriteLine($"{target}被热硫击晕，下回合无法行动。");
@@ -40,6 +36,7 @@ namespace LostCompound.Items.Consumables
             // 原先这里是 `if (p.CurrentEnvironment is FloodedCavern flooded) flooded.PlugOutlet(3)`，
             // 每加一种「某道具在某环境有额外效果」的组合，道具里就要多一个 is。
             p.CurrentEnvironment?.OnFusionSulphurUsed();
+            return true;
         }
 
         /// <summary>

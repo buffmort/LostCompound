@@ -15,20 +15,17 @@ namespace LostCompound.UI
     ///   ┌─ 日志 ──────────┐            └──────────────────────────┘
     ///   │ ...（滚动）      │            ┌─ 状态 ──────────────────┐
     ///   │ ...              │            │ 当前房间:Start           │
-    ///   └─────────────────┘            │ 血量:.... 防御:.... 护盾: |
-    ///   ┌─ 输入 ──────────┐            │ 力量:....                │
-    ///   │ > _              │            │ 熔岩瀑布水量：200/200    │
-    ///   └─────────────────┘            │ （DescribeStatus 另有行  │
-    ///                                  │   时会顶掉上面某一行）   │
+    ///   └─────────────────┘            │ 血量:100/100 ██████████  │
+    ///   ┌─ 输入 ──────────┐            │ DEF:5.0  护盾:0.0        │
+    ///   │ > _              │            │ STR:3.0  ATK:20.0        │
+    ///   └─────────────────┘
     ///                                  └──────────────────────────┘
     ///                                  ┌─ Buff ──────────────────┐
     ///                                  │ 流血: 每回合7伤害 · 剩余2回合 │
     ///                                  │ （空）                   │
     ///                                  └──────────────────────────┘
     ///
-    /// 状态框是 <see cref="StatusRows"/>（4）行，上面的示意图就是它的实际高度 ——
-    /// 注意它**并不**只有「当前房间 + 环境」两行：战斗时玩家自己的血量/防御/护盾/力量
-    /// 会插在房间行之后（见 Player.RefreshStatus），超出的行会被 DrawBox 丢掉。
+    /// 状态框固定四行，环境信息单独显示。
     ///
     /// 为什么左右分栏？地图是宽而方的（10×10 地图 = 41 列 × 21 行），
     /// 状态/日志/输入本来就窄。上下堆叠时地图会吃掉纵向空间，日志被压到个位数；
@@ -146,6 +143,7 @@ namespace LostCompound.UI
         public const int BuffRows = 4;
         /// <summary>地图框外框宽度（含左右竖线）。</summary>
         public int MapWidth { get; private set; }
+        internal int StatusWidth => MapWidth - 2 - ContentOffset;
         /// <summary>左列各框外框宽度（含左右竖线）。随地图宽度反向变化。</summary>
         public int LeftWidth { get; private set; }
 
@@ -516,11 +514,11 @@ namespace LostCompound.UI
             }
 
             const string fullFirst = "* 玩家  S 起点  F 战斗  B 首领";
-            const string fullSecond = "E 空房  C 合成  T 宝箱";
-            bool fullLegend = width >= DisplayWidth(fullFirst);
+            const string fullSecond = "E 空房  C 合成  T 宝箱  M 魔法";
+            bool fullLegend = width >= Math.Max(DisplayWidth(fullFirst), DisplayWidth(fullSecond));
             content[MapRows] = fullLegend ? fullFirst : "*我 S起 F战 B王";
-            content[MapRows + 1] = fullLegend ? fullSecond : "E空 C合 T宝";
-            if (_compactMap) content[MapRows + 1] = "E空 C合 T宝 门向";
+            content[MapRows + 1] = fullLegend ? fullSecond : "E空 C合 T宝 M魔";
+            if (_compactMap) content[MapRows + 1] = "E空 C合 T宝 M魔 门向";
             int mapEnd = _compactMap ? mapWidth - 1 : mapWidth;
             if (startRow > 0 || startRow + MapRows < lines.Length || startColumn > 0 || endColumn < mapEnd)
                 content[MapRows + 1] = "局部 " + content[MapRows + 1];

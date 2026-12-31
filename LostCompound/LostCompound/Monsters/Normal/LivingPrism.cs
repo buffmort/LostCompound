@@ -22,6 +22,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class LivingPrism : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(Damage);
+
         private const double BaseHp = 55;
         private const double BaseDef = 3;
         private const double BaseDamage = 11;

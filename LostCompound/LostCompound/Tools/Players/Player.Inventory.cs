@@ -60,7 +60,8 @@ namespace LostCompound.Tools.Players
             SyncRadiationBuff();
             RecomputeStats();
         }
-        private List<Item> _loopPumpSnapshot;
+        // 保留原实例用于识别战斗中换位、碎裂的剑，副本只用于还原。
+        private List<(Item Original, Item Copy)> _loopPumpSnapshot;
 
         private static bool CanRestoreWithLoopPump(Item item) => item.Id is
             ItemIds.Sulphur or ItemIds.Wood or ItemIds.Charcoal or ItemIds.FushionSluphur or
@@ -76,12 +77,13 @@ namespace LostCompound.Tools.Players
         {
             if (!LoopPumpActive && !Inventory.Any(item => item is LoopPump)) return;
             if (LoopPumpActive) ClampLoopPumpInventory();
-            _loopPumpSnapshot = Inventory.Where(item => CanRestoreWithLoopPump(item) && item.Count > 0)
+            _loopPumpSnapshot = (MainWeapon == null ? Inventory.AsEnumerable() : Inventory.Append(MainWeapon))
+                .Where(item => CanRestoreWithLoopPump(item) && item.Count > 0)
                 .Select(item =>
                 {
                     Item copy = ItemFactory.Create(item.Id, item.Count);
                     if (item is IItemState source && copy is IItemState target) target.LoadState(source.SaveState());
-                    return copy;
+                    return (item, copy);
                 }).ToList();
         }
 
@@ -99,7 +101,10 @@ namespace LostCompound.Tools.Players
                 lock (_radiationGate)
                 {
                     Inventory.RemoveAll(CanRestoreWithLoopPump);
-                    Inventory.AddRange(_loopPumpSnapshot.Take(Math.Max(0, InventoryCapacity - Inventory.Count)));
+                    Inventory.AddRange(_loopPumpSnapshot
+                        .Where(entry => entry.Original != MainWeapon && !Accessories.Contains(entry.Original))
+                        .Take(Math.Max(0, InventoryCapacity - Inventory.Count))
+                        .Select(entry => entry.Copy));
                 }
                 ClampLoopPumpInventory();
                 SyncRadiationBuff();
@@ -108,22 +113,33 @@ namespace LostCompound.Tools.Players
             _loopPumpSnapshot = null;
         }
 
-        internal void TransformInventoryItem(Item source, bool random)
+        internal bool TransformInventoryItem(Item source, bool random)
         {
             for (int i = 0; i < Inventory.Count; i++)
                 if (!ReferenceEquals(Inventory[i], source)) Console.WriteLine($"{i}. {Inventory[i]}");
             Console.WriteLine("-1. 返回");
-            int index = ReadInt("想转化哪个道具？");
-            if (index < 0 || index >= Inventory.Count || ReferenceEquals(Inventory[index], source)) return;
-            if (source.Count <= 0) return;
+            int index = ReadMenuInt("想转化哪个道具？");
+            if (index < 0 || index >= Inventory.Count || ReferenceEquals(Inventory[index], source)) return false;
+            if (source.Count <= 0) return false;
             Item original = Inventory[index];
             int id = random ? ItemFactory.All[Random.Shared.Next(ItemFactory.All.Count)].Id : original.Id + 1;
             int count = random ? Math.Max(original.Count / 2, 1) : original.Count;
+            Item result;
+            try
+            {
+                result = ItemFactory.Create(id, count) ?? new NullItem(count);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                Console.WriteLine($"道具 ID {id} 转化失败，得到 null。");
+                result = new NullItem(count);
+            }
             source.Count--;
             RemoveInventoryItemAt(index);
-            AddItem(ItemFactory.Create(id, count));
+            AddItem(result);
             SyncRadiationBuff();
             RecomputeStats();
+            return true;
         }
 
         internal void ApplyNullEffect(List<Monster> monsters, int effect)
@@ -314,7 +330,7 @@ namespace LostCompound.Tools.Players
         /// （列表要不要标 [可使用]、选完要不要收尸、要不要弹战斗提示…），
         /// 而这边的主线是「解释」。分成两个方法，各自读起来就是它该做的事。
         /// </summary>
-        private void ExplainItemsOutsideBattle()
+        private void ExplainItemsOutsideBattle(int slot = -1)
         {
             ClearLog();
             if (Inventory.Count == 0)
@@ -323,6 +339,12 @@ namespace LostCompound.Tools.Players
                 return;
             }
 
+            if (slot >= 0 || TerminalPlay.SingleKey)
+            {
+                int index = slot >= 0 ? QuickIndex(slot) : BrowseBag(false);
+                if (index >= 0) UseOutside(Inventory[index]);
+                return;
+            }
             Console.WriteLine("背包");
             for (int i = 0; i < Inventory.Count; i++)
             {
@@ -355,7 +377,13 @@ namespace LostCompound.Tools.Players
                     continue;
                 }
 
-                Item item = Inventory[choice];
+                UseOutside(Inventory[choice]);
+                return;
+            }
+        }
+
+        private void UseOutside(Item item)
+        {
                 ClearLog();
                 if (item is IOutsideBattleUsable && item is IUseable outsideUseable)
                 {
@@ -363,7 +391,7 @@ namespace LostCompound.Tools.Players
                     // 真的执行效果，并像战斗路径一样立刻收尸（用完即从背包消失）。
                     // 传空列表 = 场上没有敌人；实现方必须做到不依赖怪物列表
                     // （接口注释里写明了这条义务）。
-                    outsideUseable.Use(this, []);
+                    if (!outsideUseable.Use(this, [])) return;
                     if (PlaytestRecorder.Enabled)
                         PlaytestRecorder.Record("ITEM_USE", new { item.Id, item.Name, hp = Hp });
                     RemoveConsumedItems();
@@ -379,8 +407,6 @@ namespace LostCompound.Tools.Players
                 {
                     Console.WriteLine(item.Name + " 无法直接使用。");
                 }
-                return;
-            }
         }
 
         /// <summary>
@@ -388,11 +414,15 @@ namespace LostCompound.Tools.Players
         /// false = 取消 / 空背包 / 被封住 / 选了个不能用的 —— 那些都不该消耗回合
         /// （Hyberty 2026-11-21：查背包不应消耗回合）。
         /// </summary>
-        private bool OpenItems(List<Monster> monsters)
+        private bool OpenItems(List<Monster> monsters, int slot = -1)
         {
             // ★ 打开背包 = GUI 里"弹出面板、藏起主界面"（Hyberty 2026-11-21）。
             //   清掉日志，玩家看到的是一屏干净的背包清单，不会和刚才的战斗日志混在一起。
             ClearLog();
+
+            // 未绑定或已耗尽的快捷键不触发封包效果。
+            int quickIndex = slot >= 0 ? QuickIndex(slot) : -1;
+            if (slot >= 0 && quickIndex < 0) return false;
 
             // 「搅乱泥沙」这类 debuff 会封住背包（Buff.BlocksInventory）。
             // 口径：**尝试一次就消费一次** —— 挡下来的这一下算它生效，之后 buff 消失
@@ -408,6 +438,11 @@ namespace LostCompound.Tools.Players
                 return false;
             }
 
+            if (slot >= 0 || TerminalPlay.SingleKey)
+            {
+                int index = slot >= 0 ? quickIndex : BrowseBag(true);
+                return index >= 0 && UseBattleItem(Inventory[index], monsters);
+            }
             int count = 0;
             foreach (Item i in Inventory)
             {
@@ -476,19 +511,24 @@ namespace LostCompound.Tools.Players
             //   那恰恰是玩家最需要看的一屏。清在"清单已选完、效果还没开始"的缝隙上正好。
             ClearLog();
 
-            Item item = Inventory[choice];
+            return UseBattleItem(Inventory[choice], monsters);
+        }
+
+        private bool UseBattleItem(Item item, List<Monster> monsters)
+        {
+            ClearLog();
+            if (item.Contaminated)
+            {
+                Console.WriteLine("道具已被污染，战斗结束后才能用。");
+                return false;
+            }
             if (item is IUseable useable)
             {
                 if (item is IConfirmableUse confirmable && confirmable.ConfirmationMessage(this) is { } warning &&
-                    ReadInt(warning + " 1. 确定  0. 取消") != 1)
+                    ReadMenuInt(warning + " 1. 确定  0. 取消", true) != 1)
                     return false;
 
-                // **不在战斗中**（地图上按 5 使用道具）时 monsters 传的是 null。
-                // 这里换成空列表再交给道具：毒气弹 / 红磷 / 白磷 / 压缩沙瓶 都是
-                // `foreach (Monster x in m)`，对 null 会直接 NullReferenceException。
-                // 换成空表之后它们会「什么也没打中」地正常走完 —— 与它们的语义一致：
-                // 房间里没有敌人，AOE 自然落空（道具照样消耗，这也是文档对 AOE 的口径）。
-                useable.Use(this, monsters ?? []);
+                if (item.Count <= 0 || !useable.Use(this, monsters ?? [])) return false;
                 if (PlaytestRecorder.Enabled)
                     PlaytestRecorder.Record("ITEM_USE", new { item.Id, item.Name, hp = Hp });
 
@@ -563,8 +603,12 @@ namespace LostCompound.Tools.Players
                 Console.WriteLine("请从列表中选择道具。");
             }
 
-            Item item = Inventory[choice];
+            DiscardAt(choice);
+        }
 
+        private void DiscardAt(int choice)
+        {
+            Item item = Inventory[choice];
             if (IsEquipped(item))
             {
                 Console.WriteLine(item.Name + " 已装备，先卸下再丢弃。");
@@ -577,7 +621,7 @@ namespace LostCompound.Tools.Players
             {
                 while (true)
                 {
-                    int input = ReadInt("丢弃数量（最多 " + item.Count + " 个，-1 取消）");
+                    int input = ReadMenuInt("丢弃数量（最多 " + item.Count + " 个，-1 取消）");
                     if (input == -1) return;
                     if (input >= 1 && input <= item.Count)
                     {
@@ -778,7 +822,7 @@ namespace LostCompound.Tools.Players
             for (int i = 0; i < n; i++)
             {
                 int next = snapshot[(i + 1) % n];       // 最后一格取第 0 格 → 首尾相连
-                Inventory[i].Count = Math.Min(next, Inventory[i].MaxStack);
+                Inventory[i].Count = Math.Min(next, RecipeBook.MirrorLimit(Inventory[i]));
             }
         }
 
@@ -809,10 +853,6 @@ namespace LostCompound.Tools.Players
                         i--;
                     }
                 }
-            }
-            if (amount > 0 && remaining == 0 && id is ItemIds.RadioactiveOre or ItemIds.RadioactiveMetalCan)
-            {
-                AddItem(new ElectronCloud(1));
             }
             SyncRadiationBuff();
             RecomputeStats();

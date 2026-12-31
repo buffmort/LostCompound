@@ -62,6 +62,8 @@ internal static partial class TerminalPalette
 
     private static Tone LogTone(string text)
     {
+        if (text.StartsWith("普攻 [") && text.EndsWith("可击杀")) return Tone.Recovery;
+        if (text.StartsWith("▶ ")) return Tone.Accent;
         if (Has(text, "护盾全部挡下", "挡下了攻击", "挡下了伤害", "挡下了这次攻击", "完全挡下", "护盾完全吸收", "碘片挡下", "免疫伤害", "共 0.0 点伤害"))
             return Tone.Defense;
 
@@ -95,7 +97,7 @@ internal static partial class TerminalPalette
             }));
         if (title == "状态")
         {
-            if (text.StartsWith("血量:"))
+            if (text.StartsWith("血量:") && (text.Contains('█') || text.EndsWith("----------")))
                 return Paint(text, text.Count(c => c == '█') <= 3 ? Tone.Damage : Tone.Recovery);
             return StatusDefense().Replace(text, m => Paint(m.Value, Tone.Defense));
         }
@@ -128,7 +130,7 @@ internal static partial class TerminalPalette
     [GeneratedRegex(@"DEF\s*[-\d.]+\s*减免\s*[-\d.]+|护盾挡下\s*[-\d.]+|护盾(?:吸收|减免)\s*[-\d.]+")]
     private static partial Regex DefenseDetail();
 
-    [GeneratedRegex(@"(?:防御|护盾):\s*[-\d.]+")]
+    [GeneratedRegex(@"(?:DEF|防御|护盾|盾):\s*[-\d.]+")]
     private static partial Regex StatusDefense();
 
     [GeneratedRegex(@"盾\s*[-\d.]+")]

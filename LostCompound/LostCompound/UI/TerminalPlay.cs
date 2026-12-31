@@ -17,11 +17,107 @@ internal static class TerminalPlay
 
     internal static bool Enabled => SaveDirectory != null;
 
-    internal static string ReadLine()
+    internal static void DiscardDelayInput()
+    {
+        if (Enabled || Console.IsInputRedirected) return;
+        // 清掉停顿时积压的按键，包括回车，避免误选下一项。
+        while (Console.KeyAvailable) Console.ReadKey(intercept: true);
+    }
+
+    internal enum InputMode { Line, Battle, Map, Target, Back, ZeroBack, Cancel }
+    internal const int QuickStart = 1001;
+    internal const string QuickKeys = "QFG";
+
+    internal static bool IsBack(ConsoleKey key) => key is ConsoleKey.Backspace or ConsoleKey.Escape;
+
+    // 输入框为空时退格返回，有内容时仍然逐字删除。
+    private static string ReadMenuLine(string back, bool debugNumber = false)
+    {
+        var output = LogRegionWriter.RealOut ?? Console.Out;
+        string value = debugNumber ? "1" : "";
+        if (debugNumber) output.Write(value);
+        while (true)
+        {
+            var key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.Backspace && value.Length == 0)) return back;
+            if (key.Key == ConsoleKey.Enter) return value;
+            if (key.Key == ConsoleKey.Backspace && value.Length > 0)
+            {
+                value = value[..^1];
+                output.Write("\b \b");
+                if (debugNumber && value.Length == 0) return null;
+            }
+            else if (value.Length < 12 && key.KeyChar is >= ' ' and <= '~' &&
+                     (!debugNumber || char.IsAsciiDigit(key.KeyChar)))
+            {
+                value += key.KeyChar;
+                output.Write(key.KeyChar);
+                if (debugNumber && value.Length == 3) return value;
+            }
+        }
+    }
+
+    internal static bool SingleKey => !Enabled && !Console.IsInputRedirected && !Console.IsOutputRedirected;
+    internal static string WeaponKey => SingleKey ? "E" : "12";
+
+
+    private static string ReadCommand(InputMode mode)
+    {
+        if (!SingleKey || mode == InputMode.Line) return Console.ReadLine();
+        if (mode == InputMode.Cancel) return ReadMenuLine("");
+        if (mode is InputMode.Back or InputMode.ZeroBack)
+            return ReadMenuLine(mode == InputMode.Back ? "-1" : "0");
+        bool minus = false;
+        while (true)
+        {
+            ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+            if (minus && key.KeyChar == '1') return "-1";
+            minus = mode == InputMode.Map && key.KeyChar == '-';
+            if (key.KeyChar == '/')
+            {
+                Console.WriteLine("输入完整编号，按回车确认。");
+                string command = ReadMenuLine(null);
+                if (command == null) continue;
+                return command;
+            }
+            if (mode is InputMode.Battle or InputMode.Map && Tools.Debug.DebugState.Enabled && key.KeyChar == '1')
+            {
+                // 1 同时是操作键和调试编号前缀，等到第三位或回车。
+                string number = ReadMenuLine(null, debugNumber: true);
+                if (number == null) continue;
+                return number;
+            }
+            if (mode == InputMode.Battle && Tools.Debug.DebugState.Enabled && key.Key == ConsoleKey.Spacebar) return "1";
+            if (char.IsAsciiDigit(key.KeyChar)) return key.KeyChar.ToString();
+            if (mode == InputMode.Target)
+            {
+                if (IsBack(key.Key)) return "-1";
+                continue;
+            }
+            int slot = QuickKeys.IndexOf(char.ToUpperInvariant(key.KeyChar));
+            if (slot >= 0) return (QuickStart + slot).ToString();
+            if (key.Key == ConsoleKey.E) return "12";
+            if (mode != InputMode.Map) continue;
+            switch (key.Key)
+            {
+                case ConsoleKey.W: case ConsoleKey.UpArrow: return "0";
+                case ConsoleKey.S: case ConsoleKey.DownArrow: return "1";
+                case ConsoleKey.A: case ConsoleKey.LeftArrow: return "2";
+                case ConsoleKey.D: case ConsoleKey.RightArrow: return "3";
+                case ConsoleKey.R: return "10";
+                case ConsoleKey.M: return "11";
+                case ConsoleKey.N: return "-1";
+            }
+        }
+    }
+
+    internal static string ReadLine() => ReadLine(InputMode.Line);
+
+    internal static string ReadLine(InputMode mode)
     {
         if (Enabled) Console.WriteLine("[INPUT]");
         PlaytestRecorder.Record("INPUT_WAIT", null);
-        string line = Console.ReadLine();
+        string line = ReadCommand(mode);
         PlaytestRecorder.Record("INPUT", line);
         return line;
     }

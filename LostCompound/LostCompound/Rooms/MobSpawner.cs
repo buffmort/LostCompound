@@ -177,8 +177,8 @@ namespace LostCompound.Rooms
             return roll < triples ? 3 : roll < triples + pairs ? 2 : 1;
         }
 
-        public static List<Monster> Spawn(EnvType envType, int layer) =>
-            SpawnMany(envType, layer, RollSpawnCount(layer));
+        public static List<Monster> Spawn(EnvType envType, int layer, bool firstFight = false) =>
+            SpawnMany(envType, layer, firstFight && layer == 1 ? 1 : RollSpawnCount(layer));
 
         public static List<Monster> SpawnExtras(EnvType envType, int layer) =>
             SpawnMany(envType, layer, RollSpawnCount(layer, isBoss: true) - 1);

@@ -19,7 +19,7 @@ namespace LostCompound.Items.Materials
     {
         public override ItemType? Type => ItemType.Metal;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             // 改的是**基础值**，不是派生的 p.Def —— 改造前写的是 `p.Def += 1`，
             // 而每回合开头的护盾重置会顺带把 Def 还原成基础值，于是这 1 点 DEF 在下一回合
@@ -27,6 +27,7 @@ namespace LostCompound.Items.Materials
             p.GrowBaseDef(1);
             Count -= 1;
             Console.WriteLine("消耗 1 块金属，DEF +1。当前 DEF " + p.Def);
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

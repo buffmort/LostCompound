@@ -7,122 +7,54 @@ using LostCompound.Tools.Players;
 
 namespace LostCompound.Monsters.Boss
 {
-    /// <summary>
-    /// **沙葬者**（沙漠层专属 Boss，Hyberty 2026-11-22 定）。
-    ///
-    /// 设计原话（Hyberty）：
-    /// <code>
-    /// 技能 · 吞噬（每 4 次出手发动一次，其余出手普攻）
-    /// •有沙：吸走玩家背包全部沙；每吸 1 沙恢复自身 1 血（上限 20），并获得 吸走数量 ÷ 2
-    /// •无沙：造成 12 伤害 + 跳过玩家下 1 回合。
-    /// •其余回合：普攻 12 伤害，不跳回合。
-    /// 时序：第 4、8、12… 次出手发动吞噬。
-    ///
-    /// 设计边界
-    /// 每次吞噬前，玩家可以消耗多余的沙，或在沙袋空了时采沙来避免被埋。
-    /// </code>
-    ///
-    /// 三处「偏向玩家」的判定（Hyberty：「计数偏向玩家即可」）：
-    ///   · <b>吞噬的间隔只数它自己真出手的次数</b>。被跳过、被眩晕、死了的回合都不会进
-    ///     <see cref="OnMonsterTurn"/>（Tools.RunBattle 先 <c>TryConsumeSkipTurn</c>、被跳过就 continue）。
-    ///   · <b>有沙 / 无沙 在吞噬真正执行的那一刻才判</b>。玩家在自己回合里把沙合成掉、丢掉，
-    ///     它这一回合的吞噬就空手 —— 走「无沙」分支。判定不看回合开始的快照。
-    ///   · <b>「吸走数量 ÷ 2」向下取整</b>。吸走 3 个沙只补 1 点盾。
-    ///
-    /// 为什么回血上限是**整场战斗累计**（Hyberty 裁定「每场战斗」）：
-    ///   这是本场的核心张力 —— 一场 Boss 战最多靠吸沙回 20 血。如果每回合都能回 20，
-    ///   它就成了回血机器。上限只看它这场一共回了多少
-    ///   （<see cref="_healedByDevour"/>）。
-    ///
-    /// 沙甲和其他怪物护盾一样，持续至下一轮玩家行动结束。
-    /// </summary>
     public sealed class SandBurial : Monster
     {
-        /// <summary>档位：Boss。毒气弹的「10% 秒杀非 Boss」对它无效，与龙同档。</summary>
-        public override MonsterRank Rank => MonsterRank.Boss;
-
-        // ==================== 数值（Hyberty 定，改这里就是改平衡）====================
-
-        /// <summary>普攻伤害（设计书原文：每回合 12）。</summary>
         public const double AttackDamage = 12;
-
-        /// <summary>无沙吞噬时的一次性伤害（设计书原文：12）。</summary>
-        public const double EmptyDevourDamage = 12;
-
-        /// <summary>整场战斗靠吞噬回血的上限。</summary>
         public const int MaxHealPerBattle = 20;
-
-        /// <summary>每吸 1 沙恢复的 HP。</summary>
-        public const int HealPerSand = 1;
-
-        /// <summary>每吸 2 沙获得 1 点护盾（吸走数量 ÷ 2，向下取整）。</summary>
-        public const int SandPerShield = 2;
-
-        /// <summary>吞噬间隔，按沙葬者实际出手次数计算。</summary>
         public const int DevourEvery = 4;
-
-
-        /// <summary>掉落沙子数量范围（含两端）。见 <see cref="MonsterLootTable"/>。</summary>
         public const int MinLootSand = 20;
         public const int MaxLootSand = 40;
 
-        /// <summary>
-        /// 血量与防御。
-        ///
-        /// ⚠️ <b>这两个数字设计书里没有</b>，是我按「比龙（80 血 / 5 防）高一档的 Boss」暂定的，
-        ///    等 Hyberty 定。改这两行就是改难度，别的地方不用动。
-        ///
-        /// 为什么防御取 0：它的生存全靠「吞噬来的护盾 + 回血」，
-        /// 再加一个固定的 DEF 5 会让每次吸沙的收益被双重放大（回血的对象更值钱）。
-        /// </summary>
-        private const double BaseHp = 80;
-        private const double BaseDef = 5;
-
-        /// <summary>这场战斗里一共靠吞噬回了多少血（判定「上限 20」用）。</summary>
         private int _healedByDevour;
-
-        /// <summary>它自己已经真出手过几次（被跳过的回合不算，见类注释）。</summary>
         private int _turnsTaken;
+        private int _sandNeeded;
+
+        public override MonsterRank Rank => MonsterRank.Boss;
+        public bool IsDevourTurn => (_turnsTaken + 1) % DevourEvery == 0;
 
         public SandBurial()
         {
             Type = MonsterType.SandBurial;
             Name = "沙葬者";
-
-            Hp = BaseHp;
+            Hp = 80;
             Damage = AttackDamage;
-            Def = BaseDef;
-            Shield = 0;
-            SkipTurn = 0;
+            Def = 5;
         }
 
-        // ==================== 意图 ====================
+        public override string IntentText() => IsDevourTurn ? "吞噬" : $"打 {Damage:F0}";
 
-        /// <summary>
-        /// 下一次实际出手是否为吞噬。
-        /// </summary>
-        public bool IsDevourTurn => (_turnsTaken + 1) % DevourEvery == 0;
-
-        /// <summary>
-        /// 意图：吞噬回合要提前告诉玩家，否则玩家没法决定「要不要先把沙用掉」。
-        ///
-        /// 吞噬回合统一显示「吞噬」，不再去区分有沙 / 无沙：
-        ///   沙在**玩家自己回合里**会被用掉，回合开始显示的沙量到执行时早就不准了。
-        ///   显示死的数值反而骗人，所以只报技能名 —— 有沙没沙玩家自己清楚。
-        /// </summary>
-        public override string IntentText()
+        public override void PlanIntent(Player p)
         {
-            return IsDevourTurn ? "吞噬" : "打 " + Damage.ToString("F0");
+            SetPlannedOption(0);
+            if (IsDevourTurn) PrepareDevour();
         }
 
-        /// <summary>
-        /// 意图完全由「第几次出手」决定，不用摇骰子。
-        /// 但必须走一遍 <see cref="Monster.PlanIntent"/>：不调的话基类会留着 -1，
-        /// 让 TakePlannedOption 在出手时自己摇一个 —— 这里没有可摇的东西。
-        /// </summary>
-        public override void PlanIntent(Player p) => SetPlannedOption(0);
+        // 一次吞噬只抽一次，刷新预览和实际行动共用。背包数量按当时状态读取。
+        private void PrepareDevour()
+        {
+            if (_sandNeeded == 0)
+                _sandNeeded = Difficulty.IsHard ? Random.Shared.Next(7, 10) : Random.Shared.Next(4, 7);
+        }
 
-        // ==================== 出手 ====================
+        private double DevourDamage(int sand) => sand <= 0 ? DifficultyValues.EmptyDevourDamage
+            : sand < _sandNeeded ? DifficultyValues.PartialDevourDamage : 0;
+
+        internal override StrikePreview PreviewStrike(Player p)
+        {
+            if (!IsDevourTurn) return new(Damage);
+            double damage = DevourDamage(p.CountItemById(ItemIds.Sand));
+            return damage > 0 ? new(damage) : default;
+        }
 
         public override void Attack(Player p)
         {
@@ -132,125 +64,52 @@ namespace LostCompound.Monsters.Boss
 
         public override void OnMonsterTurn(Player p)
         {
-            // 回合头（「XXX的回合」）与跳过检查都在 Tools.RunMonsterTurns 里统一处理，
-            // 所以走到这里 = 这一回合它真的要出手了，计数可以安心 +1。
-            _turnsTaken++;
-            TakePlannedOption(1);   // 用掉本回合选项，与其它怪保持同一状态机
-
-            if (_turnsTaken % DevourEvery == 0)
-            {
-                Devour(p);
-            }
-            else
+            TakePlannedOption(1);
+            if (++_turnsTaken % DevourEvery != 0)
             {
                 Attack(p);
-            }
-        }
-
-        /// <summary>
-        /// 吞噬。
-        ///
-        /// 两条分支的分界只有一个：<b>此刻</b>玩家背包里还有没有沙（<see cref="Player.CountItemById"/>）。
-        /// 不看回合开始的快照 —— 玩家在自己回合里把沙烧掉就能躲过这一吸（偏向玩家）。
-        /// </summary>
-        private void Devour(Player p)
-        {
-            int sand = p.CountItemById(ItemIds.Sand);
-
-            if (sand <= 0)
-            {
-                Console.WriteLine(Name + "张开口吞向你的背包 —— 里面一粒沙也没有！");
-                DevourWithoutSand(p);
                 return;
             }
 
-            Console.WriteLine(Name + "张开巨口，把你背包里的沙全部吸了进去！（沙 x" + sand + "）");
-            TakeAllSand(p);
-            HealFromSand(sand);
-            GainShieldFromSand(sand);
+            PrepareDevour();
+            Devour(p);
+            _sandNeeded = 0;
         }
 
-        /// <summary>
-        /// **无沙**分支：造成伤害 + 跳过玩家下 1 回合。
-        ///
-        /// 伤害走 <see cref="Player.TakeDamage"/> 而不是直接扣血：
-        ///   与普攻同一口径 —— 玩家的 DEF、护盾照常挡，不会因为「这是技能伤害」就白挨。
-        ///
-        /// 跳过走 <see cref="Player.AddSkipTurn"/> 计数（设计书「实现边界」第 1 条）。
-        /// 消费在 <c>Player.TryConsumeSkipTurn</c>（玩家的 OnTurnStart 里，每回合一次），
-        /// 战后清零在 Tools.RunBattle 的 finally 里 —— 这两处都已存在，这里只负责加计数。
-        /// </summary>
-        private void DevourWithoutSand(Player p)
+        private void Devour(Player p)
         {
-            Console.WriteLine(Name + "把空空的沙袋砸向你！");
-            p.TakeDamage(EmptyDevourDamage);
-
-            // 玩家可能被这一下打死。死人不该再被挂「跳过」——
-            // 否则战后清理前还会多播报一次「你被跳过」。
-            if (!p.IsAlive) return;
-
-            p.AddSkipTurn(1);
-            Console.WriteLine("你被埋进沙里，下一回合无法行动！");
-        }
-
-        /// <summary>
-        /// 把玩家背包里的沙**全部**取走。
-        ///
-        /// 倒序遍历、整条目移除：沙是可堆叠道具（MaxStack 99），背包里理论上可能有不止一条
-        /// （99 堆满后又开了一格），设计书说的是「全部沙」，所以不能只处理第一条。
-        /// 倒序是移除元素时的常规写法 —— 正序删会让后面的下标全部前移、漏掉元素。
-        /// </summary>
-        private void TakeAllSand(Player p)
-        {
-            for (int i = p.Inventory.Count - 1; i >= 0; i--)
+            int sand = p.CountItemById(ItemIds.Sand);
+            int consumed = Math.Min(sand, _sandNeeded);
+            if (consumed > 0)
             {
-                if (p.Inventory[i].Id == ItemIds.Sand)
-                {
-                    p.RemoveInventoryItemAt(i);
-                }
+                p.ConsumeItem(ItemIds.Sand, consumed);
+                p.RefreshAfterItemUse();
+                Console.WriteLine($"{Name}吞掉了 {consumed} 份沙子。");
             }
 
-            // 背包被删过东西，状态栏的格数显示要刷新一次。
-            p.RefreshAfterItemUse();
-        }
+            double damage = DevourDamage(sand);
+            if (damage > 0)
+            {
+                Console.WriteLine(sand == 0 ? "背包里一粒沙也没有！" : "沙子不够，沙葬者扑向了你！");
+                p.TakeDamage(damage);
+                if (sand == 0 && p.IsAlive)
+                {
+                    p.AddSkipTurn(1);
+                    Console.WriteLine("你被埋进沙里，下一回合无法行动！");
+                }
+                return;
+            }
 
-        /// <summary>
-        /// 回血：每吸 1 沙回 1 血，**整场战斗累计**不超过 <see cref="MaxHealPerBattle"/>。
-        /// 血已经满了也不浪费额度 —— 上限只数真正回到身上的血量。
-        /// </summary>
-        private void HealFromSand(int sand)
-        {
-            int want = sand * HealPerSand;
-            int budget = MaxHealPerBattle - _healedByDevour;
-            int heal = Math.Min(want, budget);
-            if (heal <= 0)
+            int heal = Math.Min(DifficultyValues.DevourHeal, MaxHealPerBattle - _healedByDevour);
+            if (heal == 0)
             {
                 Console.WriteLine(Name + "的伤势已经无法靠吞沙复原了。");
                 return;
             }
-
             Hp += heal;
             _healedByDevour += heal;
-            Console.WriteLine(Name + "从沙里汲取养分，恢复了 " + heal + " 点生命！（本场已回 "
-                              + _healedByDevour + "/" + MaxHealPerBattle + "）");
+            Console.WriteLine($"{Name}恢复了 {heal} 点生命！（本场已回 {_healedByDevour}/{MaxHealPerBattle}）");
         }
-
-        /// <summary>护盾：吸走数量 ÷ 2，向下取整。</summary>
-        private void GainShieldFromSand(int sand)
-        {
-            int shield = sand / SandPerShield;
-            if (shield <= 0)
-            {
-                Console.WriteLine("沙太少，没有结成护甲。");
-                return;
-            }
-
-            AddShield(shield);
-            Console.WriteLine($"{Name}把沙压成护甲（护盾 {Shield:F1}）！");
-        }
-
-
-        // ==================== 受伤 ====================
 
         public override void TakeDamage(double dmg) => TakeDamageWithDefaultLog(dmg);
 

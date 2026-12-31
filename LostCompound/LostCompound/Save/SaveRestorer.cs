@@ -82,7 +82,8 @@ namespace LostCompound.Save
             }
             Difficulty.Restore(difficulty);
             Difficulty.RestoreFatalStage(data.FatalSecondStage);
-            tmg = new IsaacMazeGenerator(data.Rows, data.Cols, envType, data.Seed, GameProgress.Layer);
+            tmg = new IsaacMazeGenerator(data.Rows, data.Cols, envType, data.Seed, GameProgress.Layer,
+                magicEnabled: data.MagicEnabled);
             tmg.Generate();
             map = tmg.Grid;
 
@@ -94,6 +95,12 @@ namespace LostCompound.Save
             ApplyProgress(data, map);
 
             // ---- 4. 玩家 ----
+            if (!data.Player.UsesCompass35)
+            {
+                ItemData.MigrateCompass(data.Player.Inventory);
+                ItemData.MigrateCompass(data.Player.Accessories);
+                data.Player.UsesCompass35 = true;
+            }
             List<Item> inventory = BuildItems(data.Player.Inventory, "背包");
             List<Item> accessories = BuildItems(data.Player.Accessories, "饰品栏");
             List<Buff> buffs = BuildBuffs(data.Player.Buffs);
@@ -116,12 +123,11 @@ namespace LostCompound.Save
                 buffs);
 
             // 镜子(45) 留下的朝向（只属于这一局）：名字要跟着复原成「左旋-张三」。
+            var weapon = data.Player.Weapon == null ? null :
+                BuildItems([data.Player.Weapon], "武器槽").FirstOrDefault() as Items.Equipment.Sword;
+            player.RestoreWeapon(weapon, !data.Player.HasWeaponSlot);
+            player.RestoreQuickSlots(data.Player.QuickSlots);
             player.RestoreMirrorSide(data.Player.MirrorSide);
-            player.PreviousEnvironment = Enum.TryParse(data.PreviousEnvType, out EnvType previous)
-                ? previous
-                : !Difficulty.IsHard && GameProgress.Layer == GameProgress.LastLayer - 3
-                    ? EnvType.Mine // 旧版普通档的倒数第五层固定为矿洞
-                    : EnvType.None;
             player.LastHybertyConversationLayer = data.Player.LastHybertyConversationLayer;
             player.BossVictories = data.Player.BossVictories ?? Math.Max(0, GameProgress.Layer - 1);
             ImportDialogueHistory(data.Player);
@@ -130,7 +136,9 @@ namespace LostCompound.Save
             player.HasUsedGodPotion = data.Player.HasUsedGodPotion;
             player.CoffeeTurnsRemaining = data.Player.CoffeeTurnsRemaining;
             player.GoldenMedicineTurns = Math.Clamp(data.Player.GoldenMedicineTurns, 0, Items.Consumables.GoldenMedicine.Duration);
-            player.ReverseMedicineActive = data.Player.ReverseMedicineActive;
+            player.ReverseMedicineTurns = data.Player.ReverseMedicineActive ? 3 : Math.Clamp(data.Player.ReverseMedicineTurns, 0, 3);
+            player.MedicineRadiationBlocks = Math.Max(0, data.Player.MedicineRadiationBlocks);
+            player.NuclearRescuePending = data.Player.NuclearRescuePending;
             player.NuclearImmunityTurns = data.Player.NuclearImmunityTurns;
             player.NuclearAftermathTurns = data.Player.NuclearAftermathTurns;
             player.NuclearRadiationTurns = data.Player.NuclearRadiationTurns;
@@ -139,11 +147,12 @@ namespace LostCompound.Save
             // 配方表不可序列化（里面是 Func<Item>），只存了「解锁到第几档」，
             // 这里按档位重跑一次，与开局时的解锁顺序一致。
             player.AddDefaultRecipes();
-            if (data.Player.Tier1RecipesUnlocked)
+            if (data.Player.Tier1RecipesUnlocked || Profile.Clears >= ProgressUnlocks.Tier1RecipesClears)
             {
                 player.AddTier1Recipes();
             }
-            if (data.Player.Tier2RecipesUnlocked) player.AddTier2Recipes();
+            if (data.Player.Tier2RecipesUnlocked || Profile.Clears >= ProgressUnlocks.Tier2RecipesClears)
+                player.AddTier2Recipes();
             if (data.Player.Tier3RecipesUnlocked) player.AddTier3Recipes();
             player.LoopPumpActive = data.Player.LoopPumpActive;
 
@@ -255,7 +264,6 @@ namespace LostCompound.Save
             List<Item> result = [];
             foreach (ItemData d in source ?? [])
             {
-                if (d.Id == ItemIds.RetiredDivisionOperator) continue;
                 Item item = ItemFactory.Create(d.Id, d.Count);
                 if (item == null)
                 {

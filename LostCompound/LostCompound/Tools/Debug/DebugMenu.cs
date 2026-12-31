@@ -324,7 +324,7 @@ namespace LostCompound.Tools.Debug
                 Console.WriteLine("----------------------------------");
 
                 Console.WriteLine("请选择:");
-                string line = TerminalPlay.ReadLine();
+                string line = TerminalPlay.ReadLine(TerminalPlay.InputMode.Cancel);
                 if (line == null || line.Trim().Length == 0)
                 {
                     Console.WriteLine("已取消。\n");
@@ -710,7 +710,7 @@ namespace LostCompound.Tools.Debug
             while (true)
             {
                 Console.WriteLine(prompt);
-                string line = TerminalPlay.ReadLine();
+                string line = TerminalPlay.ReadLine(TerminalPlay.InputMode.Cancel);
                 if (line == null)
                 {
                     // 输入流结束：当作取消，否则外层重问循环会永不退出（空转）

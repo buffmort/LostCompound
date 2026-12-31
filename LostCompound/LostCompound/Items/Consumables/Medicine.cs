@@ -26,14 +26,14 @@ namespace LostCompound.Items.Consumables
         /// <summary>当前这颗药剩下的可用次数。</summary>
         public int Durability { get; private set; } = UsesPerTablet;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             if (Durability <= 0)
             {
                 // 防御：正常路径下耐久归零时 ShouldRemove 已经把它移出背包，
                 // 走到这里说明有别的调用点绕过了收尸 —— 提示而不是白扣次数。
                 Console.WriteLine("这颗药已经用完了。");
-                return;
+                return false;
             }
 
             double previousHp = p.Hp;
@@ -58,6 +58,7 @@ namespace LostCompound.Items.Consumables
                 Count -= 1;
                 Durability = UsesPerTablet;
             }
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

@@ -305,6 +305,8 @@ namespace LostCompound.Buffs
         /// ⚠️ 与 <see cref="StrBonus"/> 相同：**怪物不读本属性**。
         /// </summary>
         public virtual double DefBonus => 0.0;
+        public virtual double DefenseFactor => 1;
+        public virtual double DamageFactor => 1;
 
         /// <summary>
         /// 给显示用的「剩余时长」文本：永久就是「永久」，否则「N 回合」。

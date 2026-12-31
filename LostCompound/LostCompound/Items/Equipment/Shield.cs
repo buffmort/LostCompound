@@ -40,7 +40,6 @@ namespace LostCompound.Items.Equipment
         /// 派生属性加成为 0（护盾走 <see cref="ApplyShield"/>）。
         /// 不能写成 p.AddShield(ShieldBonus) —— 那样每次重算派生值都会补一次盾。
         /// </summary>
-        public void ApplyPassive(Player p) { }
 
         /// <summary>刷新装备护盾，重复装备不叠加。</summary>
         public void ApplyShield(Player p) => p.AddShield(ShieldBonus);

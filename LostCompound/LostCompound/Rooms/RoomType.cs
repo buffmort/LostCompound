@@ -7,7 +7,7 @@ namespace LostCompound.Rooms
     // Treasure 追加在末尾，不影响已有成员的数值。
     public enum RoomType
     {
-        Start, Blank, Fight, Empty, Craft, Boss, Treasure
+        Start, Blank, Fight, Empty, Craft, Boss, Treasure, Magic
     }
 
     internal static class RoomTypeExtensions
@@ -19,6 +19,7 @@ namespace LostCompound.Rooms
             RoomType.Fight => "战斗房",
             RoomType.Empty => "空房",
             RoomType.Craft => "合成房",
+            RoomType.Magic => "魔法房",
             RoomType.Boss => "首领房",
             RoomType.Treasure => "宝箱房",
             _ => type.ToString(),

@@ -61,6 +61,19 @@ internal static class HybertyDialogue
         return [$"Hyberty：{greeting}"];
     }
 
+    internal const int FoggedCityTopicId = 17;
+    internal static readonly string[] FoggedCityTopic =
+    [
+        "你：说起来，我怎么从来没在雾都见过你？",
+        "Hyberty：我不去那儿。",
+        "你：因为那边的雾？",
+        "Hyberty：……你去过恒水中学吗？",
+        "Hyberty：我都出来这么久了，有时候一睁眼，还以为自己趴在那张课桌上。",
+        "Hyberty：光是想起来我就恶心。",
+        "你：那要是出口就在那儿呢？",
+        "Hyberty：那我就不出去了。",
+    ];
+
     // ID 用于档案去重，修改文字时保持 ID 不变。
     internal static readonly (int Id, int EarliestLayer, int LatestLayer, string[] Lines)[] Exploration =
     [
@@ -173,6 +186,6 @@ internal static class HybertyDialogue
     internal static void WriteLine(string line)
     {
         Console.WriteLine(line);
-        if (!UI.TerminalPlay.Enabled) BattleDelay.Tick(LineDelayMs);
+        if (!UI.TerminalPlay.Enabled) BattleDelay.Dialogue(LineDelayMs);
     }
 }

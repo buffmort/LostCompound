@@ -22,6 +22,9 @@ namespace LostCompound.Monsters.Elite
     /// </summary>
     public sealed class Camel : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption == 1 ? new(Damage) : default;
+
         /// <summary>血量（文档：50）。</summary>
         public const double MaxHp = 50;
 

@@ -51,6 +51,19 @@ namespace LostCompound.Tools.Players
                 } while (pick is < 1 or > 3);
             }
             Item reward = ItemFactory.Create(options[pick - 1], 1);
+            if (reward is Sword sword)
+            {
+                if (MainWeapon != null) AddItem(sword);
+                else
+                {
+                    Save.DiscoveryJournal.DiscoverItem(this, sword);
+                    MainWeapon = sword;
+                    NotifyInfo($"装备 {sword.Name} → 武器槽");
+                    RecomputeStats();
+                    RefreshStatus();
+                }
+                return;
+            }
             if (Accessories.Count >= AccessorySlots)
             {
                 AddItem(reward);
@@ -71,26 +84,18 @@ namespace LostCompound.Tools.Players
         public List<Item> Accessories { get; } = [];
         internal bool InMonsterTurn { get; set; }
         internal ElectronCloud EquippedCloud => Accessories.OfType<ElectronCloud>().FirstOrDefault();
-        private ElectronCloud OwnedCloud => EquippedCloud ?? Inventory.OfType<ElectronCloud>().FirstOrDefault();
+        internal ElectronCloud OwnedCloud => EquippedCloud ?? Inventory.OfType<ElectronCloud>().FirstOrDefault();
 
         internal void SettleElectronCloudTurn(List<Monster> monsters)
         {
             if (EquippedCloud is not { } cloud) return;
-            if (cloud.LockTurns > 0) cloud.LockTurns--;
-            cloud.UpdateCis(Hp);
-            if (cloud.Hybrid == 2) AddShield(cloud.Electrons);
-            if (cloud.IsTrans) Heal(2.0 * cloud.Electrons);
-            if (cloud.Hybrid == 6)
-                foreach (Monster monster in monsters.Where(monster => monster.IsAlive))
-                    monster.TakePenetratingDamage(5.0 * cloud.Electrons);
+            cloud.ApplyTurn(this, monsters);
             RecomputeStats();
         }
 
         internal void CollectElectronCloudParticle()
         {
-            if (OwnedCloud is not { } cloud) return;
-            cloud.Protons++;
-            cloud.Electrons++;
+            OwnedCloud?.Collect();
         }
 
         internal void FinishElectronCloudBattle()
@@ -103,7 +108,7 @@ namespace LostCompound.Tools.Players
         {
             if (EquippedCloud is not { } cloud) return false;
             Console.WriteLine(cloud.DescribePassive());
-            int choice = ReadInt("1.sp  2.sp²  3.sp³  4.dsp²  6.dsp³  7.丢电子  8.丢质子  9.合成氢原子  0.返回");
+            int choice = ReadMenuInt("1.sp  2.sp²  3.sp³  4.dsp²  6.dsp³  7.丢电子  8.丢质子  9.合成氢原子  0.返回", true);
             if (choice is 1 or 2 or 3 or 4 or 6)
             {
                 if (cloud.LockTurns > 0)
@@ -111,11 +116,12 @@ namespace LostCompound.Tools.Players
                     Console.WriteLine($"反式还有 {cloud.LockTurns} 回合不能切换。");
                     return false;
                 }
+                if (choice == cloud.Hybrid && !cloud.IsCis) return false;
                 cloud.SetHybrid(choice, Hp);
             }
             else if (choice == 7 && cloud.Electrons > 0) cloud.Electrons--;
             else if (choice == 8 && cloud.Protons > 0) cloud.Protons--;
-            else if (choice == 9 && CountItemById(ItemIds.Metal) > 0 && CountItemById(ItemIds.SulfuricAcid) > 0)
+            else if (choice == 9 && cloud.CanCollect && CountItemById(ItemIds.Metal) > 0 && CountItemById(ItemIds.SulfuricAcid) > 0)
             {
                 ConsumeItem(ItemIds.Metal, 1);
                 ConsumeItem(ItemIds.SulfuricAcid, 1);
@@ -128,6 +134,8 @@ namespace LostCompound.Tools.Players
         }
 
         internal HybertyVariable EquippedHybertyVariable => Accessories.OfType<HybertyVariable>().FirstOrDefault();
+        internal bool NuclearRescuePending { get; set; }
+        private bool NuclearProtected => NuclearRescuePending || NuclearImmunityTurns > 0;
         internal int NuclearImmunityTurns { get; set; }
         internal int NuclearAftermathTurns { get; set; }
         internal int NuclearRadiationTurns { get; set; }
@@ -136,17 +144,17 @@ namespace LostCompound.Tools.Players
 
         private void SettleNuclearBattery()
         {
-            if (NuclearAftermathTurns > 0)
+            if (!NuclearRescuePending && NuclearAftermathTurns > 0)
             {
                 NuclearAftermathTurns--;
                 TakeMechanicDamage(1);
             }
-            if (NuclearImmunityTurns == 0 && NuclearRadiationTurns > 0)
+            if (!NuclearProtected && NuclearRadiationTurns > 0)
             {
                 NuclearRadiationTurns--;
                 ApplyRadiationDamage(1);
             }
-            if (ChargedBattery is { } battery && Random.Shared.NextDouble() < (Difficulty.IsHard ? 0.001 : 0.0003))
+            if (!NuclearRescuePending && ChargedBattery is { } battery && Random.Shared.NextDouble() < (Difficulty.IsHard ? 0.001 : 0.0003))
             {
                 battery.Drain();
                 Hp = Math.Min(Hp, 1);
@@ -162,13 +170,14 @@ namespace LostCompound.Tools.Players
                 Accessories.RemoveAll(item => item is NuclearBattery && item.Count <= 0);
             }
             if (NuclearImmunityTurns <= 0) return;
-            if (--NuclearImmunityTurns == 0) NuclearRadiationTurns = 15;
+            if (--NuclearImmunityTurns == 0) NuclearRadiationTurns += 15;
         }
 
         private bool TryNuclearDeathSave()
         {
             if (ChargedBattery is not { } battery) return false;
             battery.Count = 0;
+            NuclearRescuePending = true;
             NuclearAftermathTurns = 5;
             Hp = 1;
             return true;
@@ -205,12 +214,13 @@ namespace LostCompound.Tools.Players
             TakeMechanicDamage(damage);
         }
 
-        internal double ApplyRhythmAttack(double damage)
+        private double NextRhythmMultiplier => HasRhythmString ? _rhythmMultiplier * 1.2 : 1;
+
+        private void CommitRhythmAttack()
         {
-            if (!HasRhythmString) return damage;
+            if (!HasRhythmString) return;
             _rhythmAttacked = true;
-            _rhythmMultiplier *= 1.2;
-            return damage * _rhythmMultiplier;
+            _rhythmMultiplier = NextRhythmMultiplier;
         }
 
         private void RegisterRhythmDamage()
@@ -220,8 +230,7 @@ namespace LostCompound.Tools.Players
 
         internal void SettleAdvancedEquipmentTurn()
         {
-            if (Accessories.Concat(Inventory).Any(item => item is ChainArmor)) Heal(5);
-            if (Accessories.OfType<RadiationSword>().FirstOrDefault() is { } sword &&
+            if (MainWeapon is RadiationSword sword &&
                 ++sword.ExposureTurns >= (Difficulty.IsHard ? 1 : 2))
             {
                 sword.ExposureTurns = 0;
@@ -230,14 +239,14 @@ namespace LostCompound.Tools.Players
             if (EquippedHybertyVariable is { } variable && ++variable.Turns >= 3)
             {
                 variable.Turns = 0;
-                variable.BonusDefense++;
+                variable.GrowDefense();
             }
         }
 
         internal void OnAdvancedEquipmentKill()
         {
             if (EquippedHybertyVariable is not { } variable) return;
-            variable.BonusDefense++;
+            variable.GrowDefense();
             RecomputeStats();
         }
 
@@ -269,13 +278,20 @@ namespace LostCompound.Tools.Players
         /// 早晚会漏掉一处（例如忘了饰品栏，那时「放进饰品栏的盔甲不加 DEF」不报错、
         /// 不崩溃，只是安静地少一点属性）。
         /// </summary>
-        private void ForEachEquippedItem(Action<Item> action)
+        private IEnumerable<IEquippable> ActiveEquipment()
         {
             HashSet<int> activeIds = [];
+            if (MainWeapon != null) yield return MainWeapon;
             foreach (Item item in Accessories.Concat(Inventory))
             {
-                if (item is IEquippable && activeIds.Add(item.Id)) action(item);
+                if (item is Sword || item is not IEquippable equipment) continue;
+                if (equipment.IsActive(this) && activeIds.Add(item.Id)) yield return equipment;
             }
+        }
+
+        private void ForEachEquippedItem(Action<IEquippable> action)
+        {
+            foreach (var equipment in ActiveEquipment()) action(equipment);
         }
 
         // ==================== 饰品栏（设计文档 8.2） ====================
@@ -301,7 +317,7 @@ namespace LostCompound.Tools.Players
 
                 Console.WriteLine("1.装备   2.卸下   0.返回");
                 if (EquippedCloud != null) Console.WriteLine("3.电子云杂化");
-                int action = ReadInt("请选择操作");
+                int action = ReadMenuInt("请选择操作", true);
                 if (action == 0)
                 {
                     // 返回：先清屏再走，别把这一整屏菜单留在战斗日志里盖住战斗记录。
@@ -326,7 +342,7 @@ namespace LostCompound.Tools.Players
                     List<int> equipable = [];
                     for (int i = 0; i < Inventory.Count; i++)
                     {
-                        if (Inventory[i] is IEquippable)
+                        if (Inventory[i] is IEquippable and not Sword)
                         {
                             equipable.Add(i);
                         }
@@ -346,7 +362,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     Console.WriteLine("-1. 返回");
-                    int pick = ReadInt("选择要装备的道具");
+                    int pick = ReadMenuInt("选择要装备的道具");
                     if (pick == -1)
                     {
                         // 取消选装备 ⇒ 回到饰品栏菜单那一步（菜单还在，不用重画）。
@@ -372,7 +388,7 @@ namespace LostCompound.Tools.Players
                     }
 
                     Console.WriteLine("-1. 返回");
-                    int pick = ReadInt("选择要卸下的道具");
+                    int pick = ReadMenuInt("选择要卸下的道具");
                     if (pick == -1)
                     {
                         // 取消选卸下 ⇒ 回到饰品栏菜单那一步。
@@ -419,6 +435,11 @@ namespace LostCompound.Tools.Players
             }
 
             Item item = Inventory[index];
+            if (item is Sword)
+            {
+                Console.WriteLine($"剑请在武器槽中装备（{UI.TerminalPlay.WeaponKey}）。");
+                return false;
+            }
             if (item is not IEquippable)
             {
                 Console.WriteLine(item.Name + " 没有被动效果，无法装备到饰品栏。");

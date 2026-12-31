@@ -10,6 +10,9 @@ namespace LostCompound.Monsters.Normal
 {
     public sealed class Zombie : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption == 0 ? new(Damage) : default;
+
         /// <summary>
         /// 档位：**普通**。
         ///

@@ -5,6 +5,7 @@ using LostCompound.Items;
 using LostCompound.Tools;   // Player：环境直接改玩家（见 Environment 类注释的「方案 A」）
 using LostCompound.Tools.Players;   // Player 类型本身（CanMine(Player) 的签名要它）
 using LostCompound.Items.Materials;
+using LostCompound.Items.Consumables;
 using Environment = LostCompound.MapEnvironment.Environment;
 using LostCompound.MapEnvironment;
 
@@ -73,8 +74,16 @@ namespace LostCompound.MapEnvironment.Environments
             Console.WriteLine($"你找到了一处较高的落脚点，水位降至 {WaterLevel}。");
         }
 
-        public override void OnBattleWon()
+        public override void OnBattleWon(Player player)
         {
+            // 普通战和首领战共用胜利结算，每场只发一次。
+            bool hard = Difficulty.IsHard;
+            var rng = Random.Shared;
+            int count = rng.Next(1, 4) + (hard ? 1 : 0);
+            player.AddItem(rng.Next(2) == 0 ? new Metal(count + 1) : new Sulphur(count));
+            if (rng.Next(100) < (hard ? 35 : 25)) player.AddItem(new WhitePhosphorus(1));
+            if (rng.Next(100) < (hard ? 20 : 15)) player.AddItem(new Medicine(1));
+
             _surgeAmount = 0;
             if (Difficulty.IsHard || WaterLevel == 0) return;
             int drained = Math.Min(WaterLevel, DifficultyValues.NormalCavernVictoryWaterDrain);

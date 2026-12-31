@@ -30,6 +30,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class Sandworm : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            new(Damage * (IsBurrowed ? BurrowDamageMultiplier : 1));
+
         /// <summary>档位：普通。</summary>
         public override MonsterRank Rank => MonsterRank.Normal;
 
@@ -91,6 +94,9 @@ namespace LostCompound.Monsters.Normal
             }
             TakeDamageWithDefaultLog(dmg);
         }
+
+        internal override double PreviewMeleeLoss(double damage, bool halfDefense) =>
+            IsBurrowed ? 0 : base.PreviewMeleeLoss(damage, halfDefense);
 
         /// <summary>
         /// **AOE 伤害**：无视遁地，正常结算（这是遁地期间的唯二解法之一）。

@@ -7,6 +7,9 @@ namespace LostCompound.Monsters.Elite;
 
 public sealed class ExamWorm : Monster
 {
+    internal override StrikePreview PreviewStrike(Player p) =>
+        PlannedOption is 0 or 2 ? new(Damage) : default;
+
     private readonly Sharpen _sharpen = new(0, Buff.Permanent);
     public override MonsterRank Rank => MonsterRank.Elite;
     public override double EliteGrowthPerLayer => Difficulty.IsHard ? 0.05 : 0.10;

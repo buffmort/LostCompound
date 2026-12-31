@@ -6,6 +6,7 @@ using LostCompound.MapEnvironment;
 using LostCompound.Monsters;
 using LostCompound.Tools;
 using LostCompound.Monsters.Boss;
+using LostCompound.Monsters.Elite;
 using LostCompound.Rooms;
 
 using LostCompound.Tools.Players;
@@ -92,7 +93,14 @@ namespace LostCompound.Rooms.Types
         internal static List<Monster> CreateEncounter(Player player, EnvType envKind, bool debugEncounter)
         {
             Monster boss = CreateBoss(player, envKind, debugEncounter);
-            if (boss is Hyberty or DirectorCui) return [boss];
+            if (boss is Hyberty) return [boss];
+            if (boss is DirectorCui)
+            {
+                List<Monster> group = [boss];
+                if (Difficulty.IsHard || Random.Shared.Next(2) == 0) group.Add(new ExamWorm());
+                if (Random.Shared.Next(100) < (Difficulty.IsHard ? 20 : 10)) group.Add(new ExamWorm());
+                return group;
+            }
             if (boss is Dragon dragon && GameProgress.Layer > 3)
                 return [dragon, new DragonKnight(dragon)];
             return [boss, .. MobSpawner.SpawnExtras(envKind, GameProgress.Layer)];

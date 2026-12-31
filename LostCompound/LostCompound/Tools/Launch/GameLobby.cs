@@ -359,7 +359,7 @@ namespace LostCompound.Tools.Launch
             Console.Write("确定退出？(y/n): ");
             // Console.ReadLine() 在输入流结束（管道关闭 / Ctrl+Z / 重定向）时返回 null，
             // 直接 .Trim() 会 NullReferenceException 崩掉整个程序。
-            string line = (LostCompound.UI.TerminalPlay.ReadLine() ?? "").Trim();
+            string line = (LostCompound.UI.TerminalPlay.ReadLine(LostCompound.UI.TerminalPlay.InputMode.Cancel) ?? "").Trim();
             if (string.Equals(line, "y", StringComparison.OrdinalIgnoreCase))
             {
                 _running = false;

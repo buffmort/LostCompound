@@ -26,7 +26,7 @@ namespace LostCompound.Items.Consumables
     {
         public override ItemType? Type => ItemType.WaterBottle;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             // 通过 Player 的 internal CurrentEnvironment 拿到当前房间的环境对象，
             // 然后只问它「这里能不能回水」——不判断具体是哪种环境。
@@ -52,7 +52,9 @@ namespace LostCompound.Items.Consumables
             {
                 Console.WriteLine("这里没有可以使用的水源。");
                 // 没有水源：不消耗，玩家可以留着到熔岩瀑布再用
+                return false;
             }
+            return true;
         }
 
         /// <summary>

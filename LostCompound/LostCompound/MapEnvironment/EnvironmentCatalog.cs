@@ -51,7 +51,7 @@ namespace LostCompound.MapEnvironment
         /// 第 <paramref name="layer"/> 层**可以**出现的环境清单。
         ///
         ///   · 第 1 层：只有熔岩瀑布（固定，不给选）；
-        ///   · 第 2 层 ~ 倒数第 2 层：熔岩瀑布**被排除**，其余「非固定层环境」照常随机 / 自选；
+        ///   · 中间层优先安排固定矿洞，其他层排除当前环境；
         ///   · 最后一层：只有放射性区域（也不算「自选」——它必须是这一层）。
         ///
         /// 为什么收成一个方法而不是在两个调用点各写一遍筛选：
@@ -59,7 +59,7 @@ namespace LostCompound.MapEnvironment
         ///   （自选菜单里还有熔岩瀑布、随机却已经排掉它，就是最典型的走样形态）。
         /// </summary>
         public static IReadOnlyList<(string Name, EnvType Type)> ForLayer(
-            int layer, EnvType current = EnvType.None, EnvType previous = EnvType.None)
+            int layer, EnvType current = EnvType.None)
         {
             // 最后一层：放射性区域独占（Hyberty 2026-11-22）
             // 用 LastLayer 而不是写死 10：本局层数现在每局不一样（普通 10-12 / 困难 7-11）。
@@ -77,12 +77,37 @@ namespace LostCompound.MapEnvironment
             // 两次矿洞之间留两层。旧档可能刚走过旧位置的矿洞，此时改选普通环境。
             if ((layer == GameProgress.LastLayer - 2 ||
                  (!Difficulty.IsHard && layer == GameProgress.LastLayer - 5)) &&
-                current != EnvType.Mine && previous != EnvType.Mine)
+                current != EnvType.Mine)
                 return All.Where(entry => entry.Type == EnvType.Mine).ToList();
 
-            return All.Where(entry => entry.Type != FirstLayerEnv &&
-                entry.Type != FinalLayerEnv && entry.Type != EnvType.Mine &&
-                entry.Type != current && entry.Type != previous).ToList();
+            return All.Where(entry => entry.Type != current && Weight(entry.Type, layer) > 0).ToList();
+        }
+
+        private static int Weight(EnvType type, int layer)
+        {
+            (int early, int middle, int late) = type switch
+            {
+                EnvType.FoggedCity => (40, 25, 15),
+                EnvType.FloodedCavern => (25, 35, 5),
+                EnvType.Desert => (25, 20, 35),
+                EnvType.Cemetery => (10, 20, 45),
+                _ => (0, 0, 0)
+            };
+            return layer switch { <= 4 => early, <= 7 => middle, _ => late };
+        }
+
+        public static (string Name, EnvType Type) PickRandom(
+            int layer, IReadOnlyList<(string Name, EnvType Type)> catalog)
+        {
+            if (catalog.Count == 1) return catalog[0];
+            int total = catalog.Sum(entry => Weight(entry.Type, layer));
+            int roll = Random.Shared.Next(total);
+            foreach (var entry in catalog)
+            {
+                roll -= Weight(entry.Type, layer);
+                if (roll < 0) return entry;
+            }
+            throw new InvalidOperationException("当前楼层没有可抽取的环境。");
         }
 
         /// <summary>显示名查表；清单里没有（如 <see cref="EnvType.None"/>）就返回「无环境」。</summary>

@@ -18,6 +18,9 @@ namespace LostCompound.Monsters.Boss
 {
     public sealed class TwistedPairP2 : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            PlannedOption switch { 1 or 4 => new(Damage), 2 => new(1, 5), _ => default };
+
         private readonly TwistedPairState _state;
         private readonly TwistedPairP1 _brother;
 
@@ -46,8 +49,10 @@ namespace LostCompound.Monsters.Boss
         public override void TakeDamage(double dmg)
         {
             // 与 P1 同一口径：不过 DEF，直接扣盾再扣血（原实现就是裸 dmg）。
-            AbsorbWithShield(dmg);
+            AbsorbWithShield(BeforeShield(dmg, false));
         }
+
+        protected override double BeforeShield(double damage, bool halfDefense) => RadiationDamage(damage);
 
         /// <summary>
         /// 回合开始摇两次（PerformAction 每个回合最多跑两次：第一次 + 技能④触发的额外一次）。

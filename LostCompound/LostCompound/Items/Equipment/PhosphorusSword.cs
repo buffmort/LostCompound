@@ -13,19 +13,17 @@ using LostCompound.Tools.Players;
 namespace LostCompound.Items.Equipment
 {
     /// <summary>
-    /// 磷化剑（配方 1，ID 22）：武器。背包时 +15 ATK，攻击挂 1 流血。
+    /// 磷化剑（配方 1，ID 22）：武器。装备时 +15 ATK，攻击挂 1 流血。
     /// 合成材料：铁剑 + 2 白磷 + 2 红磷。
     /// 「攻击挂 1 流血」由本类实现 <see cref="IOnHit"/> 声明：命中且目标还活着时
     /// AddBuff(new BleedBuff(每回合伤害, 持续回合))，流血本身由 Buffs\Types\BleedBuff 实现、
     /// 由战斗回合管线 Tools.ApplyBuffs 每大回合结算。
-    /// 本项目没有「装备中的武器」概念（IEquippable 在背包/饰品栏都生效），
-    /// 所以「是否在用磷化剑」的判定 = 身上有没有磷化剑。
     /// </summary>
-    public sealed class PhosphorusSword(int count) : Item(ItemIds.PhosphorusSword, "磷化剑", 1, false, count), IEquippable, IOnHit
+    public sealed class PhosphorusSword(int count) : Sword(ItemIds.PhosphorusSword, "磷化剑", count, PhosphorusSword.AtkBonus), IOnHit
     {
         public override ItemType? Type => ItemType.PhosphorusSword;
 
-        /// <summary>背包时提供的攻击力加成。</summary>
+        /// <summary>装备时提供的攻击力加成。</summary>
         public const double AtkBonus = 15;
 
         /// <summary>每次命中挂上的流血「每回合伤害」（设计文档第九章配方 1：攻击挂 1 流血）。</summary>
@@ -39,7 +37,6 @@ namespace LostCompound.Items.Equipment
         /// </summary>
         public const int BleedTurnsPerHit = 3;
 
-        public void ApplyPassive(Player p) => p.Atk += AtkBonus;
 
         /// <summary>
         /// 命中特效：给目标挂一次流血（设计文档第九章配方 1 / 3.2 技能 6）。
@@ -54,6 +51,6 @@ namespace LostCompound.Items.Equipment
             Console.WriteLine("磷化剑的磷毒让" + target + "开始流血！");
         }
 
-        public string DescribePassive() => "背包 +" + AtkBonus + " ATK，命中施加 " + BleedDamagePerHit + " 点流血";
+        public override string DescribePassive() => "武器槽 +" + AtkBonus + " ATK，命中施加 " + BleedDamagePerHit + " 点流血";
     }
 }

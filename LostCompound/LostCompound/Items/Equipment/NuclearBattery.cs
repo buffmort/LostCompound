@@ -11,31 +11,44 @@ public sealed class NuclearBattery(int count) : Item(ItemIds.NuclearBattery, "�
 {
     internal bool Charged { get; private set; } = true;
     public override ItemType? Type => ItemType.NuclearBattery;
-    public void ApplyPassive(Player player) { }
+    public bool IsActive(Player player) => Count > 0 && Charged;
+    public void ApplyPassive(PassiveStats stats)
+    {
+        stats.StrengthFloor = Math.Max(stats.StrengthFloor, stats.BaseStrength);
+        stats.FinalStrengthBonus += 2;
+    }
     public string DescribePassive() => Charged ? "已充电：力量 +2，抵消力量降低，抵挡一次致命伤害" : "未充电：消耗金属和硫酸各 1 份充电";
 
-    public void Use(Player player, List<Monster> monsters)
+    internal bool CanUse(Player player)
     {
-        if (Count <= 0) return;
+        if (player.NuclearImmunityTurns > 0)
+        {
+            Console.WriteLine("请等免疫结束后再使用或充电。");
+            return false;
+        }
+        if (Charged || (player.CountItemById(ItemIds.Metal) > 0 && player.CountItemById(ItemIds.SulfuricAcid) > 0))
+            return true;
+        Console.WriteLine("充电需要 1 金属和 1 硫酸。");
+        return false;
+    }
+
+    public bool Use(Player player, List<Monster> monsters)
+    {
+        if (Count <= 0 || !CanUse(player)) return false;
         if (!Charged)
         {
-            if (player.CountItemById(ItemIds.Metal) < 1 || player.CountItemById(ItemIds.SulfuricAcid) < 1)
-            {
-                Console.WriteLine("充电需要 1 金属和 1 硫酸。");
-                return;
-            }
             player.ConsumeItem(ItemIds.Metal, 1);
             player.ConsumeItem(ItemIds.SulfuricAcid, 1);
             Charged = true;
             player.RecomputeStats();
             Console.WriteLine("核电池充满了。");
-            return;
+            return true;
         }
-        if (player.NuclearImmunityTurns > 0) return;
         Charged = false;
-        player.NuclearImmunityTurns = 5;
+        player.NuclearImmunityTurns = 8;
         player.RecomputeStats();
-        Console.WriteLine("核电池启动，接下来 5 回合免疫伤害。");
+        Console.WriteLine($"核电池启动，接下来 {player.NuclearImmunityTurns} 回合免疫伤害。");
+        return true;
     }
 
     internal void Drain() => Charged = false;

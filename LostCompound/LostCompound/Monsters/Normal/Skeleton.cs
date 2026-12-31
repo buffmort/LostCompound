@@ -13,6 +13,9 @@ namespace LostCompound.Monsters.Normal
     /// </summary>
     public sealed class Skeleton : Monster
     {
+        internal override StrikePreview PreviewStrike(Player p) =>
+            WillBlock ? default : new(Damage);
+
         /// <summary>
         /// 档位：**普通**。依据：设计文档 §6.2 把它列在「普通怪物（全地图可出现）」里。
         /// （Boss 在 §6.1，精英在 §6 表；骷髅都不属于那两处，故不是精英 / Boss。）
@@ -31,7 +34,7 @@ namespace LostCompound.Monsters.Normal
 
             Name = "骷髅";
             Hp = 40;   // 生命值（设计文档 §6.2）
-            Damage = 8;
+            Damage = 7;
             Def = 1;   // 防御（设计文档 §6.2）
         }
 

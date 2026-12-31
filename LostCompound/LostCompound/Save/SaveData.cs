@@ -75,7 +75,6 @@ namespace LostCompound.Save
         /// 而且不报错，只是「存档里的水淹洞穴读出来变成熔岩瀑布」。
         /// </summary>
         public string EnvType { get; set; } = "";
-        public string PreviousEnvType { get; set; } = "";
 
         /// <summary>环境自己的状态（水量 / 水位 / 堵住回合），见 <see cref="MapEnvironment.Environment.SaveState"/>。</summary>
         public Dictionary<string, int> EnvState { get; set; } = [];
@@ -93,6 +92,7 @@ namespace LostCompound.Save
         /// 硬读进来会让玩家站进墙里或让宝箱房凭空消失，而且全程不报错。
         /// </summary>
         public int GeneratorVersion { get; set; }
+        public bool MagicEnabled { get; set; }
 
         /// <summary>地图行数 / 列数。目前固定 10×10，但存下来才能诚实地重建。</summary>
         public int Rows { get; set; }
@@ -130,6 +130,7 @@ namespace LostCompound.Save
     /// <summary>玩家状态快照。</summary>
     public sealed class PlayerData
     {
+        public bool UsesCompass35 { get; set; }
         /// <summary>
         /// ⚠️ 这里**没有** Str / Atk / Def。
         /// 它们是派生值，读档后调一次 `RecomputeStats()` 就会从「基础值 + 环境 + buff + 装备」算回来。
@@ -163,6 +164,7 @@ namespace LostCompound.Save
         public double BaseDef { get; set; } = 5;
 
         public int InventoryCapacity { get; set; } = 15;
+        public int[] QuickSlots { get; set; } = [];
         public int AccessorySlots { get; set; } = 5;
         public int FightCount { get; set; }
         public int? BossVictories { get; set; }
@@ -176,6 +178,9 @@ namespace LostCompound.Save
         public int CoffeeTurnsRemaining { get; set; }
         public int GoldenMedicineTurns { get; set; }
         public bool ReverseMedicineActive { get; set; }
+        public int ReverseMedicineTurns { get; set; }
+        public int MedicineRadiationBlocks { get; set; }
+        public bool NuclearRescuePending { get; set; }
         public int NuclearImmunityTurns { get; set; }
         public int NuclearAftermathTurns { get; set; }
         public int NuclearRadiationTurns { get; set; }
@@ -198,12 +203,25 @@ namespace LostCompound.Save
 
         public List<ItemData> Inventory { get; set; } = [];
         public List<ItemData> Accessories { get; set; } = [];
+        public bool HasWeaponSlot { get; set; }
+        public ItemData Weapon { get; set; }
         public List<BuffData> Buffs { get; set; } = [];
     }
 
     /// <summary>一件道具：ID + 数量 + 实例状态。</summary>
     public sealed class ItemData
     {
+        internal const int LegacyCompass = 50;
+
+        // 旧格式的 35 是已移除的除法运算符，先移除再迁移罗盘。
+        internal static void MigrateCompass(List<ItemData> items)
+        {
+            if (items == null) return;
+            items.RemoveAll(item => item.Id == Items.ItemIds.Compass);
+            foreach (var item in items)
+                if (item.Id == LegacyCompass) item.Id = Items.ItemIds.Compass;
+        }
+
         public int Id { get; set; }
         public int Count { get; set; }
 

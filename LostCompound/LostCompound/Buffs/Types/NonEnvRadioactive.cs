@@ -258,6 +258,8 @@ namespace LostCompound.Buffs
 
             foreach (Source src in _sources)
             {
+                if (src.ItemId == ItemIds.RadioactiveOre &&
+                    owner.ActiveMagicSword?.Enchantment == Items.Equipment.Enchantment.放射化) continue;
                 src.TurnsLeft -= 1;
                 if (src.TurnsLeft > 0) continue;
 

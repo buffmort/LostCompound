@@ -43,14 +43,14 @@ namespace LostCompound.Items.Consumables
         /// <summary>斩杀阈值系数：怪物血量 &lt; 玩家血量 × 该系数即被处死（文档：0.5）。</summary>
         public const double ExecuteThresholdRatio = 0.5;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             Console.WriteLine("你砸开压缩沙瓶。");
 
             if (m.Count == 0)
             {
                 Console.WriteLine("没有可选目标。");
-                return;
+                return false;
             }
 
             // 阈值按「施放瞬间」的玩家血量算一次，全程不再变 ——
@@ -77,6 +77,7 @@ namespace LostCompound.Items.Consumables
             Console.WriteLine("压缩沙尘爆开：" + executed + " 只残血敌人被直接处死。");
 
             Count -= 1;
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)

@@ -24,7 +24,6 @@ namespace LostCompound.Tools.Players
     public partial class Player
     {
         private Room[][] _map;      // 当前地图
-        internal EnvType PreviousEnvironment { get; set; } = EnvType.None;
         public int PlayerRow { get; private set; }     // 玩家所在行
         public int PlayerCol { get; private set; }     // 玩家所在列
 
@@ -81,7 +80,7 @@ namespace LostCompound.Tools.Players
 
         public void ShowAvailableDirections()
         { //检查可以走的方向
-            Console.WriteLine("可通行方向：");
+            Console.WriteLine(TerminalPlay.SingleKey ? "WASD / 方向键移动 · 单键操作 · / 输入完整编号" : "可通行方向：");
             if (_map == null) return;
 
             // 判据统一走 CanStep —— 只列**真能走过去**的方向。
@@ -147,9 +146,9 @@ namespace LostCompound.Tools.Players
             {
                 Console.WriteLine("你没有能用的镐子。");
                 bool canSearch = !Difficulty.IsHard && !bossRoom.PickaxeCacheUsed;
-                int choice = ReadInt(canSearch
+                int choice = ReadMenuInt(canSearch
                     ? "0.折返  1.进门  2.搜维修箱，组装镐子"
-                    : "0.折返  1.进门");
+                    : "0.折返  1.进门", true);
                 if (!IsAlive) return false;
                 if (choice == 2 && canSearch)
                 {

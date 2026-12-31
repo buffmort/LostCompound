@@ -18,7 +18,7 @@ internal static class DiscoveryMenu
             Console.WriteLine($"2. 道具（{profile.DiscoveredItems.Count}）");
             Console.WriteLine($"3. 地形（{profile.DiscoveredEnvironments.Count}）");
             Console.WriteLine("0. 返回");
-            string choice = TerminalPlay.ReadLine();
+            string choice = TerminalPlay.ReadLine(TerminalPlay.InputMode.ZeroBack);
             if (choice == null || choice.Trim() == "0") return;
 
             switch (choice.Trim())
@@ -66,6 +66,6 @@ internal static class DiscoveryMenu
         if (lines.Length == 0) Console.WriteLine("尚无发现。");
         foreach (string line in lines) Console.WriteLine(line);
         Console.WriteLine("按回车返回图鉴。");
-        TerminalPlay.ReadLine();
+        TerminalPlay.ReadLine(TerminalPlay.InputMode.ZeroBack);
     }
 }

@@ -16,7 +16,7 @@ namespace LostCompound.Items.Consumables
     {
         public override ItemType? Type => ItemType.RedPhosphorus;
 
-        public void Use(Player p, List<Monster> m)
+        public bool Use(Player p, List<Monster> m)
         {
             int bleedDamage = DifficultyValues.RedPhosphorusBleedDamage;
             int bleedTurns = DifficultyValues.RedPhosphorusBleedTurns;
@@ -33,6 +33,7 @@ namespace LostCompound.Items.Consumables
             Console.WriteLine($"五氧化二磷掩护了你！当前护盾 {p.Shield:F1}。");
 
             Count -= 1;
+            return true;
         }
 
         public void ExplainBattleOnly(Player p)
