@@ -132,19 +132,15 @@ namespace LostCompound.Monsters.Elite
             {
                 case 0:
                     p.AddBuff(new DecompressionSickness(1, DecompressionTurns));
-                    Console.WriteLine($"减压病：STR -{DecompressionSickness.StrLossPerStack}，ATK -{DecompressionSickness.AtkLossPerStack}，持续 {DecompressionTurns} 回合。");
                     break;
                 case 1:
                     p.AddBuff(new RespiratoryAlkalosis(1, AlkalosisTurns));
-                    Console.WriteLine($"呼吸性碱中毒：每回合 {RespiratoryAlkalosis.DamagePerStack} 点伤害，持续 {AlkalosisTurns} 回合。");
                     break;
                 case 2:
                     p.AddBuff(new MuddyWater(1, MuddyWaterTurns));
-                    Console.WriteLine($"泥沙堵住了背包，接下来 {MuddyWaterTurns} 回合无法打开。");
                     break;
                 default:
                     p.AddBuff(new Hypoxia(1, HypoxiaTurns));
-                    Console.WriteLine("你缺氧了！每回合 -0.1 STR（" + HypoxiaTurns + " 回合）");
                     break;
             }
         }

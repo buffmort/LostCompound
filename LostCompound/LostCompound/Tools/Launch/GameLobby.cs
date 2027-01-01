@@ -124,48 +124,33 @@ namespace LostCompound.Tools.Launch
 
         private void PrintMenu()
         {
-            Console.WriteLine("主菜单");
-            if (GitHubUpdate.Enabled) Console.WriteLine($"  254. 检查更新（当前 v{GitHubUpdate.Current}）");
-
-            // 有存档时多出「继续游戏」，所以 1 是继续、2 是新游戏、3 是退出。
-            // 没有存档时保持原来的 1 开始 / 2 退出 —— 玩家看不出区别，也不会误点到一个空选项。
-            bool hasSave = SaveFile.Exists;
-            if (hasSave)
-            {
-                Console.WriteLine("  1. 继续游戏");
-                Console.WriteLine("  2. 开始新游戏");
-                Console.WriteLine("  3. 退出游戏");
-            }
-            else
-            {
-                Console.WriteLine("  1. 开始游戏");
-                Console.WriteLine("  2. 退出游戏");
-            }
-
-            // 调试项编号随正式菜单项数量变化。
+            UI.TerminalPalette.MenuHeading("LostCompound", $"{Difficulty.NameOf(Difficulty.Current)}  ·  通关 {Profile.Clears}  ·  死亡 {Profile.Current.Deaths}");
+            bool resume = HasSave;
+            if (resume) UI.TerminalPalette.MenuRow(ContinueChoice, "继续游戏", true);
+            UI.TerminalPalette.MenuRow(NewGameChoice, resume ? "新游戏" : "开始游戏", !resume);
+            UI.TerminalPalette.MenuRow(ExitChoice, "退出游戏");
+            Console.WriteLine();
+            if (ProgressUnlocks.HardModeUnlocked)
+                UI.TerminalPalette.MenuRow(DifficultyChoice, "切换难度");
+            UI.TerminalPalette.MenuRow(JournalChoice, "图鉴");
+            UI.TerminalPalette.MenuRow(SettingsChoice, "设置");
+            if (GitHubUpdate.Enabled)
+                UI.TerminalPalette.MenuRow(254, $"检查更新  v{GitHubUpdate.Current}");
             if (DebugState.Enabled)
             {
-                Console.WriteLine("  " + DebugBattleChoice + ". 调试战斗");
-                Console.WriteLine("  " + GiveItemsChoice + ". 获取道具");
-                Console.WriteLine("  " + DebugFloorChoice + ". 进入调试楼层");
-            }
-
-            // 困难模式解锁后才显示一行提示（Hyberty 2026-12-05：一周目结束以后解锁）。
-            // 没解锁时**不显示**这一行 —— 玩家不会看到自己点不了的档位，
-            // 也不会因为「有个选项是灰的」而猜「是不是我漏了什么」。
-            if (ProgressUnlocks.HardModeUnlocked)
-            {
                 Console.WriteLine();
-                Console.WriteLine("  " + DifficultyChoice + ". 难度：" + Difficulty.NameOf(Difficulty.Current));
+                UI.TerminalPalette.MenuRow(DebugBattleChoice, "调试战斗");
+                UI.TerminalPalette.MenuRow(GiveItemsChoice, "获取道具");
+                UI.TerminalPalette.MenuRow(DebugFloorChoice, "调试楼层");
             }
-            Console.WriteLine("  " + JournalChoice + ". 图鉴");
-            Console.WriteLine("--------------------------------");
+            Console.WriteLine();
         }
 
         // 菜单编号集中在这里算，PrintMenu 与 HandleChoice 共用同一份 ——
         // 各写一遍的话，「有存档时 3 是调试战斗」这种偏移早晚会对不上。
         private static bool HasSave => SaveFile.Exists;
         private static int ContinueChoice => 1;
+        private const int SettingsChoice = 9;
         private static int NewGameChoice => HasSave ? 2 : 1;
         private static int ExitChoice => HasSave ? 3 : 2;
         private static int DebugBattleChoice => HasSave ? 4 : 3;
@@ -182,6 +167,12 @@ namespace LostCompound.Tools.Launch
 
         private void HandleChoice(int choice)
         {
+            if (choice == SettingsChoice)
+            {
+                SettingsMenu.Show();
+                if (UI.TerminalPlay.Interactive) Console.Write("\u001b[2J\u001b[H");
+                return;
+            }
             if (choice == 254 && GitHubUpdate.Enabled)
             {
                 if (GitHubUpdate.ConfirmAndInstall()) _running = false;
@@ -263,7 +254,6 @@ namespace LostCompound.Tools.Launch
             });
 
             Console.WriteLine("新游戏难度设为「" + Difficulty.NameOf(Difficulty.Current) + "」。");
-            Console.WriteLine("继续游戏时仍沿用存档中的难度。");
 
             if (ProgressUnlocks.HardModeUnlocked)
             {
@@ -282,7 +272,6 @@ namespace LostCompound.Tools.Launch
         private void ContinueRun()
         {
             Console.WriteLine();
-            Console.WriteLine(">>> 继续游戏");
 
             SaveData data = SaveFile.Load();
             if (data == null)
@@ -313,16 +302,12 @@ namespace LostCompound.Tools.Launch
         {
             Difficulty.StartRun(Difficulty.Current);
             Console.WriteLine();
-            Console.WriteLine(">>> 开始游戏");
-            Console.WriteLine();
-            Console.WriteLine();
             // 第 1 层的环境**固定是熔岩瀑布**（Hyberty裁定 2026-11-01：不给选）。
             // 以前这里是「让玩家挑本层环境」，现在只有第 2 层起才会出现选择（见 Player.AdvanceLayer）；
             // 开局直接按 EnvironmentCatalog.FirstLayerEnv 建图。
             // ⚠️ 类型名必须写全 EnvType —— 环境类 LostCompound.MapEnvironment.LavaWaterfall
             //    与枚举成员同名，用简单名会产生二义性（CS0229）。
             EnvType envType = EnvironmentCatalog.FirstLayerEnv;
-            Console.WriteLine("第 1 层：" + EnvironmentCatalog.NameOf(envType));
             // 摇一个本局**总种子**。整局的地图都由它派生：
             //   第 N 层的种子 = GameProgress.SeedForLayer(总种子, N)
             // 存档里存总种子 + 层数 + 当前层种子，读档时能重算出同一张图，
@@ -339,7 +324,6 @@ namespace LostCompound.Tools.Launch
             // 开新局 = 从第一层开始。上一局打到第几层都不该带进来
             //（读档路径不走这里，它用存档里记的层数，见 SaveRestorer）。
             GameProgress.StartRun(seed, lastLayer);
-            Console.WriteLine("本局共 " + GameProgress.LastLayer + " 层。");
 
             // 地图尺寸随层数长大（GameProgress.MapSizeForLayer，第 1 层 7×7，第 10 层 13×13）。
             (int rows, int cols) = GameProgress.MapSizeForLayer(GameProgress.Layer);
@@ -383,7 +367,7 @@ namespace LostCompound.Tools.Launch
         {
             while (true)
             {
-                Console.Write("请选择: ");
+                Console.Write("  > ");
                 // 同 ConfirmExit：ReadLine 在输入流结束时会返回 null，不能直接 .Trim()
                 string line = LostCompound.UI.TerminalPlay.ReadLine();
                 if (line == null)

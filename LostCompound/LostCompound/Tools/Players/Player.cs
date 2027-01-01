@@ -305,7 +305,7 @@ namespace LostCompound.Tools.Players
 
             Atk = stats.Atk;
             Def = stats.Def * defenseFactor;
-            Str = Math.Max(stats.StrengthFloor, stats.Str * _coffeeStrengthMultiplier)
+            Str = Math.Max(stats.StrengthFloor, stats.Str)
                   + stats.FinalStrengthBonus;
         }
     }

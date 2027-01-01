@@ -25,6 +25,7 @@ namespace LostCompound.Save
     {
         /// <summary>档案格式版本。改字段含义才升；纯加字段可以不升（旧档案缺的字段用默认值）。</summary>
         public int Version { get; set; } = Profile.CurrentVersion;
+        public GameSettings Settings { get; set; } = new();
 
         /// <summary>玩家名。空字符串 = 还没起过名字。</summary>
         public string Name { get; set; } = "";
@@ -41,8 +42,19 @@ namespace LostCompound.Save
 
         /// <summary>累计通关次数（打通第 10 层）。设计文档第十章的解锁就靠它。</summary>
         public int Clears { get; set; }
+        public List<int> RecentPeaks { get; set; } = [];
+        public bool RecoveryGiftPending { get; set; }
+
+        internal void RecordPeak(int layer)
+        {
+            RecentPeaks = (RecentPeaks ?? []).TakeLast(2).Append(layer).ToList();
+            RecoveryGiftPending = RecentPeaks is [var first, var second, var third]
+                && second < first && third < first;
+        }
         public bool HasEncounteredWindowHyberty { get; set; }
         public int HybertyEncounterCount { get; set; }
+        public Monsters.MonsterType? LastKiller { get; set; }
+        public int SameKillerDeaths { get; set; }
         public bool VisitedFoggedCity { get; set; }
         public HashSet<int> SeenHybertyConversations { get; set; } = [];
         public bool HardCleared { get; set; }
@@ -137,15 +149,20 @@ namespace LostCompound.Save
         }
 
         /// <summary>死亡一次。**只记账，不落盘** —— 由调用方决定什么时候存（通常和删存档一起）。</summary>
-        public static void AddDeath()
+        public static void AddDeath(Monsters.MonsterType? killer = null)
         {
             Current.Deaths++;
+            Current.SameKillerDeaths = killer == null ? 0 :
+                killer == Current.LastKiller ? Current.SameKillerDeaths + 1 : 1;
+            Current.LastKiller = killer;
         }
 
         /// <summary>通关一次。**只记账，不落盘** —— 由调用方决定什么时候存。</summary>
         public static void AddClear()
         {
             Current.Clears++;
+            Current.LastKiller = null;
+            Current.SameKillerDeaths = 0;
         }
 
         /// <summary>把当前档案写到磁盘。失败返回 false 并打印原因，不抛异常。</summary>
@@ -186,6 +203,7 @@ namespace LostCompound.Save
                 {
                     return new ProfileData();
                 }
+                data.Settings ??= new();
                 data.ConversionChamber ??= [];
                 data.DiscoveredItems ??= [];
                 if (!data.UsesCompass35)

@@ -24,7 +24,6 @@ public partial class Player
             return;
         }
         Console.WriteLine("每把剑只能附魔一次。合成新剑时不会保留附魔。");
-        Console.WriteLine($"仅武器槽中的剑生效。按 {UI.TerminalPlay.WeaponKey} 打开武器槽。");
         Sword active = ActiveMagicSword;
         for (int i = 0; i < swords.Length; i++)
         {
@@ -33,7 +32,7 @@ public partial class Player
                 swords[i].Enchantment != Enchantment.None ? " · 未生效" : "";
             Console.WriteLine($"{i + 1}. {swords[i].Name}（{slot}）{status}");
         }
-        int pick = ReadMenuInt("选择剑（0 返回）", true);
+        int pick = PickMenu("选择剑（0 返回）", 0, swords.Select((s, i) => (i + 1, s.Name)).ToArray());
         if (pick < 1 || pick > swords.Length) return;
         Sword sword = swords[pick - 1];
         if (sword.Enchantment != Enchantment.None)
@@ -48,7 +47,8 @@ public partial class Player
                 $"{ItemFactory.NameOf(c.Id)} {CountItemById(c.Id)}/{c.Count}"));
             Console.WriteLine($"{i + 1}. {option.Kind}（{cost}）{option.Effect}");
         }
-        int choice = ReadMenuInt("材料为持有/所需。选择后立即附魔（0 返回）", true);
+        int choice = PickMenu("材料为持有/所需。选择后立即附魔（0 返回）", 0,
+            Enchantments.Select((e, i) => (i + 1, e.Kind.ToString())).ToArray());
         if (choice < 1 || choice > Enchantments.Length) return;
         var recipe = Enchantments[choice - 1];
         if (recipe.Cost.Any(c => CountItemById(c.Id) < c.Count))
@@ -97,10 +97,12 @@ public partial class Player
             Console.WriteLine($"{i + 1}. {swords[i].Name}  {swords[i].DescribePassive()}");
         if (swords.Length == 0 && MainWeapon == null)
         {
-            Console.WriteLine("背包里没有武器。空手也能攻击。");
+            Console.WriteLine("背包里没有武器。");
             return false;
         }
-        int choice = ReadMenuInt("选择武器（-1 卸下，0 返回）", true);
+        var options = swords.Select((s, i) => (Code: i + 1, Label: s.Name)).ToList();
+        if (MainWeapon != null) options.Add((-1, "卸下"));
+        int choice = PickMenu("选择武器（-1 卸下，0 返回）", 0, options.ToArray());
         if (_inputClosed || choice == 0 || choice < -1 || choice > swords.Length) return false;
         return ChangeWeapon(choice == -1 ? null : swords[choice - 1]);
     }
@@ -132,6 +134,7 @@ public partial class Player
         _tempoAttacked = false;
         RecomputeStats();
         RefreshStatus();
+        if (_inBattle) ClearLog();
         Console.WriteLine($"武器槽：{MainWeapon?.Name ?? "空手"}");
         return true;
     }

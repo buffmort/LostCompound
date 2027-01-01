@@ -18,14 +18,9 @@ namespace LostCompound.Items.Materials
 
         public bool HeatOneTurn()
         {
-            if (--Change > 0)
-            {
-                Console.WriteLine($"再过 {Change} 个高温回合，1 个木头会变成木炭。");
-                return false;
-            }
+            if (--Change > 0) return false;
             Count--;
             Change = 3;
-            Console.WriteLine("1 个木头变成了木炭！");
             return true;
         }
 

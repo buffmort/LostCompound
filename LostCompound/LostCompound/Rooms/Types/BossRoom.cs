@@ -25,7 +25,6 @@ namespace LostCompound.Rooms.Types
         {
             if (!IsCleaned)
             {
-                Console.WriteLine("首领现身了！");
                 // 层数与 FightRoom 同一口径：读全局进度，本房间只读不写。
                 List<Monster> monsters = CreateEncounter(p, EnvKind, p.IsDebugExploration);
 
@@ -57,7 +56,6 @@ namespace LostCompound.Rooms.Types
                     if (GameProgress.Layer >= GameProgress.LastLayer)
                     {
                         // 本局最后一层 Boss = 通关（层数每局不一样，普通 10-12 / 困难 7-11）。
-                        Console.WriteLine("恭喜通关！你走完了全部 " + GameProgress.LastLayer + " 层。");
                         if (result == BattleResult.Escaped) p.LandOutsideBossRoom();
                         p.MarkGameCleared(result == BattleResult.Escaped);
                     }

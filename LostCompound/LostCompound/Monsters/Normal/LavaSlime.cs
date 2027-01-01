@@ -103,7 +103,6 @@ namespace LostCompound.Monsters.Normal
             if (Random.Shared.NextDouble() < 0.5)
             {
                 p.AddBuff(new BleedBuff(2, 1));
-                Console.WriteLine(Name + " 点燃了你，造成流血效果！");
             }
         }
         /**

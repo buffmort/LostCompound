@@ -23,8 +23,6 @@ namespace LostCompound.Rooms.Types
 
         public override void OnEnter(Player p)
         {
-            Console.WriteLine("你发现了一个宝箱！");
-
             if (IsCleaned)
             {
                 Console.WriteLine("宝箱已经空了。");
@@ -37,12 +35,11 @@ namespace LostCompound.Rooms.Types
                 List<Item> pool = LootTables.GetLootTable(EnvKind);
                 if (pool.Count == 0)
                 {
-                    Console.WriteLine("这个环境里没有可掉落的道具。");
-                    continue;
+                    Console.WriteLine("宝箱是空的。");
+                    break;
                 }
 
                 Item picked = pool[Random.Shared.Next(pool.Count)];
-                Console.WriteLine("第 " + roll + " 次搜寻：");
                 // 获得播报已统一由 Player.AddItem 负责，这里不再重复打印
                 p.AddItem(picked);
             }

@@ -45,6 +45,7 @@ namespace LostCompound.Monsters
         public int SkipTurn { get; set; }
 
         private bool _bossMustActBeforeNextSkip;
+        internal bool CanReact => IsAlive && SkipTurn == 0 && !_bossMustActBeforeNextSkip;
 
         public void AddSkipTurn(int count)
         {
@@ -430,7 +431,6 @@ namespace LostCompound.Monsters
             // 注意：**掉落表都不摇**（不摇骰子也就不会打印「掉了几件」），而不是摇完再丢。
             if (player.CurrentEnvironment?.SuppressMonsterLoot == true)
             {
-                Console.WriteLine("（怪物没有留下任何东西。）");
                 return [];
             }
 

@@ -78,10 +78,64 @@ namespace LostCompound.Tools.Players
         private static readonly int[] DRows = [-1, 1, 0, 0];
         private static readonly int[] DCols = [0, 0, -1, 1];
 
+        // 仅转换玩家的探索按键，适配器继续使用原指令编号。
+        internal static string MapCommand(string input)
+        {
+            string key = input.Trim().ToUpperInvariant();
+            return key switch
+            {
+                "W" => "0", "S" => "1", "A" => "2", "D" => "3",
+                "E" => "12", "R" => "10", "M" => "11", "N" => "-1",
+                _ when int.TryParse(key, out int n) => n switch
+                {
+                    >= 0 and <= 4 => (n + 4).ToString(),
+                    >= 5 and <= 8 => "",
+                    _ => key
+                },
+                _ => key
+            };
+        }
+
+        private string[] ExplorationActions(bool canAdvance)
+        {
+            List<string> exits = [];
+            void Exit(Direction direction, string key, string label)
+            {
+                if (CanStep(direction)) exits.Add($"[{key}] {label}");
+            }
+            Exit(Direction.Up, "W", "上");
+            Exit(Direction.Left, "A", "左");
+            Exit(Direction.Down, "S", "下");
+            Exit(Direction.Right, "D", "右");
+            if (TerminalPlay.SingleKey)
+            {
+                exits.Add("[C] 菜单");
+                return [string.Join("  ", exits)];
+            }
+            List<string> rows = [string.Join("  ", exits)];
+            if (canAdvance) rows.Add("[N] 下一层");
+            if (CurrentRoom is MagicRoom) rows.Add("[M] 魔法台");
+            rows.Add("[1] 背包   [2] 合成   [3] 饰品   [4] 快合");
+            rows.Add("[E] 武器   [R] 记录   [0] 退出");
+            if (QuickSlotLine() is { Length: > 0 } slots) rows.Add(slots);
+            if (LostCompound.Tools.Debug.DebugState.Enabled) rows.Add("127 超雄  128 配方  129 道具  130 状态  131 传送");
+            return rows.ToArray();
+        }
+
         public void ShowAvailableDirections()
         { //检查可以走的方向
-            Console.WriteLine(TerminalPlay.SingleKey ? "WASD / 方向键移动 · 单键操作 · / 输入完整编号" : "可通行方向：");
             if (_map == null) return;
+            if (TerminalPlay.SingleKey)
+            {
+                List<string> exits = [];
+                if (CanStep(Direction.Up)) exits.Add("[W] 上");
+                if (CanStep(Direction.Left)) exits.Add("[A] 左");
+                if (CanStep(Direction.Down)) exits.Add("[S] 下");
+                if (CanStep(Direction.Right)) exits.Add("[D] 右");
+                Console.WriteLine("移动  " + string.Join("   ", exits));
+                return;
+            }
+            Console.WriteLine("可通行方向：");
 
             // 判据统一走 CanStep —— 只列**真能走过去**的方向。
             if (CanStep(Direction.Up)) Console.WriteLine("0.上");

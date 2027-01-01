@@ -61,6 +61,52 @@ internal static class HybertyDialogue
         return [$"Hyberty：{greeting}"];
     }
 
+    internal static string[] Recall(Save.ProfileData memory)
+    {
+        bool fresh(int id) => memory.SeenHybertyConversations.Add(id);
+        if (memory.SameKillerDeaths >= 3 && memory.LastKiller == Monsters.MonsterType.SandBurial && fresh(18))
+            return [
+                "Hyberty：手伸一下。",
+                "你：干嘛？",
+                "Hyberty：……嗯，还有沙子。",
+                "你：你怎么知道我又去沙漠了？",
+                "Hyberty：前两回你也没洗干净。"
+            ];
+        if (memory.SameKillerDeaths >= 2 && memory.LastKiller == Monsters.MonsterType.DirectorCui && fresh(19))
+            return [
+                "Hyberty：又是他？",
+                "你：我还没说是谁呢。",
+                "Hyberty：你刚见我就喊了声老师好。",
+                "你：……有吗？",
+                "Hyberty：有。上回也是。"
+            ];
+        if (memory.Clears > 0 && fresh(20))
+            return [
+                "Hyberty：你怎么又回来了？",
+                "你：回来看看。",
+                "Hyberty：这儿有什么好看的？",
+                "你：看看你啊。",
+                "Hyberty：……哦。",
+                "Hyberty：那你多待会儿呗。"
+            ];
+        if (memory.SameKillerDeaths >= 2 && memory.LastKiller is not
+            (null or Monsters.MonsterType.SandBurial or Monsters.MonsterType.DirectorCui) && fresh(21))
+            return [
+                "Hyberty：这回换条路走吧。",
+                "你：上回你也是这么说的。",
+                "Hyberty：对啊。你听了吗？"
+            ];
+        if (memory.Deaths == 1 && memory.Clears == 0 && fresh(22))
+            return [
+                "Hyberty：哎，等一下。",
+                "你：怎么了？",
+                "Hyberty：没事。刚才隔得远，没敢认。",
+                "你：才多久啊，就不认识我了？",
+                "Hyberty：……我以为见不到你了。"
+            ];
+        return null;
+    }
+
     internal const int FoggedCityTopicId = 17;
     internal static readonly string[] FoggedCityTopic =
     [

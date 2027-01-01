@@ -18,6 +18,9 @@ namespace LostCompound.Monsters.Boss
         private int _healedByDevour;
         private int _turnsTaken;
         private int _sandNeeded;
+        private Monster _prey;
+        internal Monster Prey => _prey;
+        private bool _fed;
 
         public override MonsterRank Rank => MonsterRank.Boss;
         public bool IsDevourTurn => (_turnsTaken + 1) % DevourEvery == 0;
@@ -31,12 +34,18 @@ namespace LostCompound.Monsters.Boss
             Def = 5;
         }
 
-        public override string IntentText() => IsDevourTurn ? "吞噬" : $"打 {Damage:F0}";
+        public override string IntentText() => !IsDevourTurn ? $"打 {Damage:F0}" :
+            _prey == null ? "吞噬" : _prey.IsAlive ? $"吞噬 → {_prey.Name}" : "扑空";
 
         public override void PlanIntent(Player p)
         {
             SetPlannedOption(0);
-            if (IsDevourTurn) PrepareDevour();
+            _prey = null;
+            if (!IsDevourTurn) return;
+            PrepareDevour();
+            // 锁定目标后不因玩家采沙或击杀目标而转攻玩家。
+            if (!_fed && p.CountItemById(ItemIds.Sand) == 0)
+                _prey = BattleAllies.Where(m => m.IsAlive && m.Rank != MonsterRank.Boss).MinBy(m => m.Hp);
         }
 
         // 一次吞噬只抽一次，刷新预览和实际行动共用。背包数量按当时状态读取。
@@ -52,13 +61,13 @@ namespace LostCompound.Monsters.Boss
         internal override StrikePreview PreviewStrike(Player p)
         {
             if (!IsDevourTurn) return new(Damage);
+            if (_prey != null) return default;
             double damage = DevourDamage(p.CountItemById(ItemIds.Sand));
             return damage > 0 ? new(damage) : default;
         }
 
         public override void Attack(Player p)
         {
-            Console.WriteLine(Name + "扬起漫天沙尘，猛地压了下来！");
             p.TakeDamage(Damage);
         }
 
@@ -72,7 +81,16 @@ namespace LostCompound.Monsters.Boss
             }
 
             PrepareDevour();
-            Devour(p);
+            if (_prey is { IsAlive: true })
+            {
+                _prey.Hp = 0;
+                _fed = true;
+                Damage += 2;
+                Console.WriteLine($"{Name}连同沙子一口吞了{_prey.Name}。之后每次攻击多打 2。");
+            }
+            else if (_prey != null) Console.WriteLine($"{Name}一口咬了个空。");
+            else Devour(p);
+            _prey = null;
             _sandNeeded = 0;
         }
 
@@ -84,13 +102,12 @@ namespace LostCompound.Monsters.Boss
             {
                 p.ConsumeItem(ItemIds.Sand, consumed);
                 p.RefreshAfterItemUse();
-                Console.WriteLine($"{Name}吞掉了 {consumed} 份沙子。");
             }
 
             double damage = DevourDamage(sand);
             if (damage > 0)
             {
-                Console.WriteLine(sand == 0 ? "背包里一粒沙也没有！" : "沙子不够，沙葬者扑向了你！");
+                Console.WriteLine(sand == 0 ? "背包里一粒沙也没有！" : $"{Name}吞沙 ×{consumed}，沙子不够！");
                 p.TakeDamage(damage);
                 if (sand == 0 && p.IsAlive)
                 {
@@ -103,12 +120,12 @@ namespace LostCompound.Monsters.Boss
             int heal = Math.Min(DifficultyValues.DevourHeal, MaxHealPerBattle - _healedByDevour);
             if (heal == 0)
             {
-                Console.WriteLine(Name + "的伤势已经无法靠吞沙复原了。");
+                Console.WriteLine($"{Name}吞沙 ×{consumed}，回血已达上限");
                 return;
             }
             Hp += heal;
             _healedByDevour += heal;
-            Console.WriteLine($"{Name}恢复了 {heal} 点生命！（本场已回 {_healedByDevour}/{MaxHealPerBattle}）");
+            Console.WriteLine($"{Name}吞沙 ×{consumed}  回血 {heal}（{_healedByDevour}/{MaxHealPerBattle}）");
         }
 
         public override void TakeDamage(double dmg) => TakeDamageWithDefaultLog(dmg);
@@ -120,7 +137,7 @@ namespace LostCompound.Monsters.Boss
 
         protected override void LogDamageTaken(double hpLoss)
         {
-            Console.WriteLine(Name + "受到 {0:F1} 点伤害。", hpLoss);
+            Console.WriteLine($"{Name} -{hpLoss:0.#} HP");
         }
 
         protected override int RollIndex(int count) => count <= 0 ? 0 : Random.Shared.Next(count);

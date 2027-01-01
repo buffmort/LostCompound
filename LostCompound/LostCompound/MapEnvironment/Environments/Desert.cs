@@ -16,7 +16,7 @@ namespace LostCompound.MapEnvironment.Environments
     ///   3. **采沙**：花费 1 回合获得 5（困难 3）沙子。
     ///
     /// 三条怎么落地：
-    ///   1 → `LootTables.GetLootTable(Desert)` / `GetStartPool(Desert)` 只返回沙子，
+    ///   1 → 沙漠空房仅掉沙子，起点物资另见 SupplyPack。
     ///      于是宝箱房、空房事件、开局道具池**全都**只剩沙子（Hyberty裁定：所有来源都只给沙子）。
     ///   2 → <see cref="SuppressMonsterLoot"/> 返回 true，<see cref="Monsters.Monster.Die"/>
     ///      据此跳过掉落表。**不写死 `env is Desert`**：判定方只问「这个环境压不压掉落」。

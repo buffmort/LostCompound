@@ -129,10 +129,13 @@ namespace LostCompound.Save
             player.RestoreQuickSlots(data.Player.QuickSlots);
             player.RestoreMirrorSide(data.Player.MirrorSide);
             player.LastHybertyConversationLayer = data.Player.LastHybertyConversationLayer;
+            player.PendingSupplyDebuff = data.Player.PendingSupplyDebuff;
             player.BossVictories = data.Player.BossVictories ?? Math.Max(0, GameProgress.Layer - 1);
             ImportDialogueHistory(data.Player);
             player.FloodedCavernSulphurReceived = data.Player.FloodedCavernSulphurReceived;
             player.HasDrunkCoffee = data.Player.HasDrunkCoffee;
+            player.HighestLayer = Math.Max(data.Player.HighestLayer, data.Layer);
+            player.UsedDebug = data.Player.UsedDebug;
             player.HasUsedGodPotion = data.Player.HasUsedGodPotion;
             player.CoffeeTurnsRemaining = data.Player.CoffeeTurnsRemaining;
             player.GoldenMedicineTurns = Math.Clamp(data.Player.GoldenMedicineTurns, 0, Items.Consumables.GoldenMedicine.Duration);

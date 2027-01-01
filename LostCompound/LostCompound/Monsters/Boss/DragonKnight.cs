@@ -6,12 +6,13 @@ namespace LostCompound.Monsters.Boss;
 public sealed class DragonKnight : Monster
 {
     internal override StrikePreview PreviewStrike(Player p) =>
-        _step is 2 or 3 ? default : new(Strike);
+        _step is 2 or 3 ? default : new(Strike, _hits);
 
     internal Dragon Mount { get; }
     public override MonsterRank Rank => MonsterRank.Boss;
     private readonly double _healRatio;
     private int _step;
+    private int _hits = 1;
 
     public DragonKnight(Dragon mount)
     {
@@ -34,19 +35,31 @@ public sealed class DragonKnight : Monster
     private double Strike => (_step switch { 0 => 5, 1 => 15, 4 => 20, _ => 0 })
         * (Mount.IsAlive ? 1.0 : 0.5);
 
-    public override void PlanIntent(Player p) => Damage = Strike;
+    public override void PlanIntent(Player p)
+    {
+        Damage = Strike;
+        _hits = !Mount.IsAlive && _step is 0 or 1 or 4 && Random.Shared.Next(4) == 0 ? 2 : 1;
+    }
     public override string IntentText() => _step switch
     {
         2 => "盾 10",
         3 => Mount.IsAlive ? $"治龙 {_healRatio * 100:0}%" : "哀悼",
-        _ => $"打 {Strike:0.#}"
+        _ => $"打 {Strike:0.#}" + (_hits == 2 ? "×2" : "")
     };
 
     public override void Attack(Player p)
     {
         Damage = Strike;
-        Console.WriteLine("龙骑士挺枪刺向你！");
-        p.TakeDamage(Damage);
+        if (_hits == 2)
+        {
+            Console.WriteLine("龙骑士踉跄了一下，反手又刺了一枪。");
+            p.TakeRepeatedDamage(Damage, 2);
+        }
+        else
+        {
+            Console.WriteLine("龙骑士挺枪刺向你！");
+            p.TakeDamage(Damage);
+        }
     }
 
     public override void OnMonsterTurn(Player p)
@@ -75,6 +88,7 @@ public sealed class DragonKnight : Monster
                 break;
         }
         _step = (_step + 1) % 5;
+        _hits = 1;
     }
 
     public override void TakeDamage(double dmg) => TakeDamageWithDefaultLog(dmg);

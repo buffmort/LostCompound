@@ -41,7 +41,6 @@ namespace LostCompound.Tools.Players
             if (ReverseMedicinePending) ReverseMedicinePending = false;
             else if (ReverseMedicineTurns > 0) ReverseMedicineTurns--;
         }
-        private double _coffeeStrengthMultiplier = 1.0;
 
         internal void DrinkCoffee()
         {
@@ -55,7 +54,7 @@ namespace LostCompound.Tools.Players
 
             HasDrunkCoffee = true;
             CoffeeTurnsRemaining = DifficultyValues.CoffeeTurns;
-            Console.WriteLine($"接下来 {CoffeeTurnsRemaining} 回合，你的力量会忽高忽低。");
+            Console.WriteLine($"咖啡 · 接下来 {CoffeeTurnsRemaining} 回合，基础 STR 每回合随机乘 0.8～1.5，变化保留至本局结束。");
         }
 
         internal void ApplyGodPotion()
@@ -77,11 +76,11 @@ namespace LostCompound.Tools.Players
 
         private void UpdateCoffeeEffect()
         {
-            _coffeeStrengthMultiplier = 1.0;
             if (CoffeeTurnsRemaining <= 0) return;
 
             CoffeeTurnsRemaining--;
-            _coffeeStrengthMultiplier = 0.8 + 0.7 * Random.Shared.NextDouble();
+            // 只累乘基础值，装备和环境修正仍由回合开始时的属性刷新计算。
+            BaseStr *= 0.8 + 0.7 * Random.Shared.NextDouble();
             if (Random.Shared.NextDouble() < 0.05) AddSkipTurn(1);
         }
 
@@ -221,7 +220,7 @@ namespace LostCompound.Tools.Players
         private void NotifyDebuffIfNeeded(Buff b)
         {
             if (b == null || !b.IsDebuff) return;
-            NotifyInfo("中了 " + b.Name + "（" + b.Describe() + "）");
+            NotifyInfo($"{b.Name} · {b.Describe()}");
         }
 
         /// <summary>跳过回合：返回"这次是否被跳过"，顺手扣一次计数。
@@ -408,6 +407,11 @@ namespace LostCompound.Tools.Players
             int limit = ConsoleScreen.BuffRows;
             List<string> lines = [];
             List<bool?> debuffs = [];
+            if (PendingSupplyDebuff is int id && Rooms.SupplyCost.Debuff(id) is { } pending)
+            {
+                lines.Add($"下场战斗 · {pending.Name} ×{pending.Stacks}");
+                debuffs.Add(true);
+            }
             if (NuclearRescuePending)
             {
                 lines.Add("核电池保命 · 保护至下次行动结束");

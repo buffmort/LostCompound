@@ -52,7 +52,7 @@ namespace LostCompound.Tools.Players
             _defenseRemaining = Math.Max(_defenseRemaining, amount);
             if (PlaytestRecorder.Enabled)
                 PlaytestRecorder.Record("DEFEND", new { amount, remaining = _defenseRemaining, shield = Shield });
-            Console.WriteLine($"你架起防御。护盾 {Shield:F1}，防御盾持续到下回合结束。");
+            Console.WriteLine($"护盾 {Shield:0.#}");
             RefreshStatus();
         }
 
@@ -286,6 +286,17 @@ namespace LostCompound.Tools.Players
             return (total - absorbed) * (HasChainArmor ? ChainArmorDelay.ImmediateRatio : 1);
         }
 
+        // 连击在界面合并显示，记录器仍按每一击保留减伤和延迟伤害。
+        private static void RecordDamage(double raw, double defense, double afterModifiers, double blocked, double immediate)
+        {
+            if (!PlaytestRecorder.Enabled) return;
+            PlaytestRecorder.Record("DAMAGE", new
+            {
+                raw, defense, otherReduction = raw - defense - afterModifiers,
+                blocked, immediate, delayed = afterModifiers - blocked - immediate
+            });
+        }
+
         private double ApplyIncomingDamage(double dmg, bool ignoreDefenseAndShield, bool summarize = false)
         {
             if (InMonsterTurn) dmg *= Difficulty.FatalMonsterDamageMultiplier;
@@ -299,8 +310,9 @@ namespace LostCompound.Tools.Players
                 // 盾够厚：完全挡住，血量一点不掉
                 Shield -= realDmg;
                 UpdateDefenseRemaining(Math.Min(_defenseRemaining, Shield), "absorbed");
-                if (!summarize) Console.WriteLine("护盾挡下 {0:F1} 点伤害（原伤害 {1:F1}，DEF 减免 {2:F1}，剩余护盾 {3:F1}）",
-                    realDmg, dmg, defSave, Shield);
+                RecordDamage(dmg, defSave, realDmg, realDmg, 0);
+                if (!summarize && realDmg > 0)
+                    Console.WriteLine($"护盾挡下 {realDmg:0.#}");
                 // ⚠️ 这条提前 return 上**不**通知装备「受伤了」（IOnDamaged）：本项目的口径是
                 //   「真的受伤 = 血被扣了」，被盾全挡下的一跳并没有打到身上，斗篷的耐久
                 //   （受伤 50 次后破损）不该因为盾厚而被消耗。realDmg 为 0（如 100% 减伤）也走这里。
@@ -327,22 +339,12 @@ namespace LostCompound.Tools.Players
                 Hp -= remaining;
                 if (Hp <= 0) TryNuclearDeathSave();
             }
-            // 明细只在「真的有减免」时才写，否则就是一串 0 —— 那比不写还吵。
-            double otherSave = dmg - defSave - realDmg;
-            double shieldSave = ignoreDefenseAndShield ? 0 : (shieldAtEntry - Shield);
-            if (!summarize && (defSave > 0.05 || shieldSave > 0.05 || Math.Abs(otherSave) > 0.05))
+            double shieldSave = ignoreDefenseAndShield ? 0 : shieldAtEntry;
+            RecordDamage(dmg, defSave, realDmg, shieldSave, remaining);
+            if (!summarize)
             {
-                List<string> parts = [];
-                if (defSave > 0.05) parts.Add("DEF " + Def.ToString("F1") + " 减免 " + defSave.ToString("F1"));
-                if (Math.Abs(otherSave) > 0.05)
-                    parts.Add((otherSave > 0 ? "其他减伤 " : "额外伤害 ") + Math.Abs(otherSave).ToString("F1"));
-                if (shieldSave > 0.05) parts.Add("护盾挡下 " + shieldSave.ToString("F1"));
-                Console.WriteLine("你受到 {0:F1} 点伤害（原伤害 {1:F1}，{2}）。",
-                    remaining, dmg, string.Join("，", parts));
-            }
-            else if (!summarize)
-            {
-                Console.WriteLine("你受到 {0:F1} 点伤害。", remaining);
+                string blocked = shieldSave > 0 ? $"  盾 -{shieldSave:0.#}" : "";
+                Console.WriteLine($"你 -{remaining:0.#} HP{blocked}");
             }
 
             // ── 装备的「受伤」通知（IOnDamaged，如斗篷按次数记耐久）──
@@ -496,7 +498,7 @@ namespace LostCompound.Tools.Players
                 if (!target.IsAlive || target is ICannotBeTargeted) continue;
                 double loss = PreviewAttack(target);
                 string result = loss >= target.Hp ? " · 可击杀" : "";
-                Console.WriteLine($"普攻 [{index++}] {target.Name} −{Math.Min(loss, target.Hp):0.#} HP{result}");
+                Console.WriteLine($"普攻 [{index++}] {target.Name} -{Math.Min(loss, target.Hp):0.#} HP{result}");
             }
         }
 
@@ -504,7 +506,8 @@ namespace LostCompound.Tools.Players
 
         private bool TryAttack(List<Monster> monsters)
         {
-            Console.WriteLine("攻击");
+            bool inline = _screen != null && _allTargetsVisible;
+            if (_screen == null || TerminalPlay.Enabled) Console.WriteLine("攻击");
 
             // 单体攻击只能用「可以被选中」的目标 —— 食人鱼实现了 ICannotBeTargeted
             // （DESIGN §6：无法被攻击，可被 AOE 打）。这里筛一份列表出来，
@@ -520,28 +523,27 @@ namespace LostCompound.Tools.Players
             if (targets.Count == 0)
             {
                 // 没有目标就不能进入重问循环，否则会死循环
-                Console.WriteLine("没有可攻击的目标。");
-                if (monsters.Count > 0)
-                {
-                    Console.WriteLine("敌人躲起来了，试试范围攻击道具吧。");
-                }
+                Console.WriteLine(monsters.Count > 0 ? "敌人藏起来了，试试范围攻击。" : "没有可攻击的目标。");
                 return false;
             }
 
             int choice = 0;
             if (targets.Count > 1)
             {
-                ShowAttackPreview(targets);
+                if (!inline)
+                {
+                    if (Save.Profile.Current.Settings.DamagePreview) ShowAttackPreview(targets);
+                    else for (int i = 0; i < targets.Count; i++) Console.WriteLine($"[{i}] {targets[i]}");
+                }
                 while (true)
                 {
-                    choice = ReadTarget("选择攻击目标（退格返回）", targets.Count);
+                    choice = ReadTarget("选择攻击目标（退格返回）", targets.Count, inline);
                     if (choice >= 0 && choice < targets.Count) break;
                     if (_inputClosed || choice == -1) return false;
                     Console.WriteLine("请从列表中选择目标。");
                 }
             }
             Monster target = targets[choice];
-            ClearLog();
             var sword = ActiveMagicSword;
             double dmg = NextAttackDamage();
             if (sword?.Enchantment == Enchantment.致命节奏)
@@ -556,15 +558,18 @@ namespace LostCompound.Tools.Players
             // 用 Hp 的差而不是 CalculateAttack 的结果：DEF 减免和护盾都会吃掉一部分，
             // 设计书里这两只怪的机制都是按「真正打到身上的」算的。
             double hpBefore = target.Hp;
+            long? beforeLog = _screen?.LogSequence;
             target.TakeMeleeDamage(dmg, sword?.Enchantment == Enchantment.易伤);
+            if (_screen == null || TerminalPlay.Enabled)
+                Console.WriteLine($"你攻向{target.ToString().TrimEnd()}。");
+            else if (_screen.LogSequence == beforeLog)
+                Console.WriteLine($"{target.Name}受到 {Math.Max(0, hpBefore - target.Hp):0.#} 点伤害。");
             if (CurrentEnvironment is LostCompound.MapEnvironment.Environments.Cemetery cemetery)
             {
                 cemetery.OnPlayerAttack();
                 RecomputeStats();
             }
             double hpLoss = Math.Max(0, hpBefore - target.Hp);
-
-            Console.WriteLine("你攻向" + target + "。");
 
             // 武器命中特效：遍历身上（背包 + 饰品栏）所有 IOnHit 各触发一次。
             // 原先这里是 `if (target.IsAlive && HasPhosphorusSword()) { AddBuff(BleedBuff) + 播报 }`
@@ -618,12 +623,8 @@ namespace LostCompound.Tools.Players
         public int SelectTarget(List<Monster> monsters)
         {
             if (monsters.Count == 1) return 0;
-            int count = 0;
-            foreach (Monster i in monsters)
-            {
-                Console.Write(count + "." + " " + i + "   ");
-                count++;
-            }
+            for (int i = 0; i < monsters.Count; i++)
+                Console.WriteLine($"[{i}] {monsters[i]}");
 
             if (monsters.Count == 0)
             {

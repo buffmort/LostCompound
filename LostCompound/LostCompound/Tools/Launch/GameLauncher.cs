@@ -64,16 +64,6 @@ namespace LostCompound.Tools.Launch
             }
         }
 
-        // 每行缩进一格，做出向右倾斜的字形。
-        private static readonly string[] BANNER = [
-                "      ||         /====\\    /=====   ========   /=====    /====\\   ||    ||  ======\\    /====\\   ||    ||  ||    ||  =====\\",
-                "     ||        ||    ||  ||           ||     ||        ||    ||  ||\\  /||  ||    ||  ||    ||  ||    ||  ||\\   ||  ||    \\",
-                "    ||        ||    ||  ||           ||     ||        ||    ||  || \\/ ||  ||    ||  ||    ||  ||    ||  || \\  ||  ||    ||",
-                "   ||        ||    ||   \\====\\      ||     ||        ||    ||  ||    ||  ||====/   ||    ||  ||    ||  ||  \\ ||  ||    ||",
-                "  ||        ||    ||        ||     ||     ||        ||    ||  ||    ||  ||        ||    ||  ||    ||  ||   \\||  ||    ||",
-                " ||        ||    ||        ||     ||     ||        ||    ||  ||    ||  ||        ||    ||  ||    ||  ||    ||  ||    /",
-                "||======   \\====/   =====/       ||      \\=====    \\====/   ||    ||  ||         \\====/    \\====/   ||    ||  =====/",
-        ];
 
         /// <summary>
         /// 正式入口。
@@ -108,30 +98,8 @@ namespace LostCompound.Tools.Launch
         private static void PrintBanner()
         {
             Console.WriteLine();
-            if (Console.IsOutputRedirected)
-            {
-                Console.WriteLine("LostCompound");
-                return;
-            }
-
-            ConsoleColor previous = Console.ForegroundColor;
-            try
-            {
-                Console.ForegroundColor = ConsoleColor.White;
-                Console.WriteLine("  ── LOST COMPOUND " + new string('─', BANNER.Max(line => line.Length) - 17));
-                Console.ForegroundColor = ConsoleColor.DarkYellow;
-                foreach (string line in BANNER)
-                    Console.WriteLine("  " + line);
-                Console.ForegroundColor = ConsoleColor.White;
-                Console.WriteLine("  A game by Hyberty");
-                Console.ForegroundColor = ConsoleColor.White;
-                Console.WriteLine("  " + new string('─', BANNER.Max(line => line.Length)));
-            }
-            finally
-            {
-                Console.ForegroundColor = previous;
-            }
-            Console.WriteLine();
+            Console.WriteLine("  " + UI.TerminalPalette.Paint("LostCompound", UI.TerminalPalette.Tone.Accent)
+                + UI.TerminalPalette.Paint("   /   Hyberty", UI.TerminalPalette.Tone.Muted));
         }
     }
 }

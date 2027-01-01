@@ -27,10 +27,33 @@ public partial class Player
         return $"{key}{ItemFactory.NameOf(id)}×{count}";
     }
 
-    private void ShowQuickSlots()
+    private string QuickSlotLine() => TerminalPlay.Interactive && Save.Profile.Current.Settings.ShowQuickSlots
+        ? string.Join("  ", Enumerable.Range(0, QuickSlots.Length)
+            .Where(slot => QuickSlots[slot] != 0).Select(SlotLabel)) : "";
+
+    private string ToggleQuickSlot(int slot, Item item)
     {
-        if (TerminalPlay.SingleKey)
-            Console.WriteLine(string.Join("  ", Enumerable.Range(0, QuickSlots.Length).Select(SlotLabel)));
+        if (item is not IUseable) return "只能绑定能直接使用的道具。";
+        int old = Array.IndexOf(QuickSlots, item.Id);
+        if (old >= 0) QuickSlots[old] = 0;
+        if (old != slot) QuickSlots[slot] = item.Id;
+        return SlotLabel(slot);
+    }
+
+    private int ReadBagNumber()
+    {
+        if (!TerminalPlay.Interactive) return ReadInt("选择道具");
+        while (true)
+        {
+            Console.WriteLine("选择道具 · Q/F/G 加编号绑定或解绑");
+            string input = TerminalPlay.ReadLine(TerminalPlay.InputMode.Back)?.Trim();
+            if (input == null) { _inputClosed = true; return -1; }
+            if (int.TryParse(input, out int choice)) return choice;
+            int slot = input.Length > 1 ? TerminalPlay.QuickKeys.IndexOf(char.ToUpperInvariant(input[0])) : -1;
+            if (slot >= 0 && int.TryParse(input[1..], out int index) && index >= 0 && index < Inventory.Count)
+                Console.WriteLine(ToggleQuickSlot(slot, Inventory[index]));
+            else Console.WriteLine("请从列表中选择道具。");
+        }
     }
 
     private int QuickIndex(int slot)
@@ -72,7 +95,7 @@ public partial class Player
             int start = _bagCursor / size * size;
             var item = Inventory[_bagCursor];
             var rows = new List<string>();
-            if (height >= 5) rows.Add($"背包 {count}/{InventoryCapacity}  ·  {_bagCursor + 1}/{count}");
+            if (height >= 5) rows.Add($"容量  {count}/{InventoryCapacity}    页  {start / size + 1}/{(count + size - 1) / size}");
             for (int i = start; i < Math.Min(start + size, count); i++)
             {
                 var entry = Inventory[i];
@@ -80,11 +103,13 @@ public partial class Player
                 string binding = slot < 0 ? "" : $" [{TerminalPlay.QuickKeys[slot]}]";
                 string status = entry.Contaminated ? " 污染" : entry is not IUseable ? " ·" :
                     !battle && entry is not IOutsideBattleUsable ? " 仅战斗" : "";
-                rows.Add($"{(i == _bagCursor ? "▶" : " ")} {i}. {entry.Name} ×{entry.Count}{binding}{status}");
+                int gap = Math.Max(1, 14 - ConsoleScreen.DisplayWidth(entry.Name));
+                rows.Add($"{(i == _bagCursor ? ">" : " ")} {i,2}  {entry.Name}{new string(' ', gap)}×{entry.Count,-3}{binding}{status}");
             }
             if (height >= 3) rows.Add(note ?? BagDetail(item, battle));
-            if (height >= 4) rows.Add("↑↓ 选择  空格 使用  X 丢弃  退格 返回");
-            string footer = height >= 4 ? "Q/F/G 绑定或解绑  ·  PgUp/PgDn 翻页" : "↑↓ 空格使用 X丢弃 QFG绑定 退格返回";
+            if (height >= 4) rows.Add("↑↓ 选择  Z 使用  X 返回  Del 丢弃");
+            string footer = height >= 4 ? "Q/F/G 绑定或解绑" : "↑↓ Z使用 X返回 Del丢弃 QFG绑定";
+            if (height >= 4 && count > size) footer += "  ·  PgUp/PgDn 翻页";
             if (height == 1) { ClearLog(); Console.WriteLine(rows[0]); }
             else if (_screen != null) _screen.ShowRecordPage(rows.Select(ConsoleScreen.LogRow.Full), footer);
             else Console.WriteLine(string.Join("\n", rows) + "\n" + footer);
@@ -93,29 +118,26 @@ public partial class Player
             int slotIndex = TerminalPlay.QuickKeys.IndexOf(char.ToUpperInvariant(key.KeyChar));
             if (slotIndex >= 0)
             {
-                if (QuickSlots[slotIndex] == item.Id) QuickSlots[slotIndex] = 0;
-                else if (item is IUseable)
-                {
-                    int old = Array.IndexOf(QuickSlots, item.Id);
-                    if (old >= 0) QuickSlots[old] = 0;
-                    QuickSlots[slotIndex] = item.Id;
-                }
-                else note = "只能绑定能直接使用的道具。";
+                note = ToggleQuickSlot(slotIndex, item);
                 continue;
             }
             switch (key.Key)
             {
                 case ConsoleKey.UpArrow: _bagCursor = (_bagCursor + count - 1) % count; break;
                 case ConsoleKey.DownArrow: _bagCursor = (_bagCursor + 1) % count; break;
+                case ConsoleKey.LeftArrow:
                 case ConsoleKey.PageUp: _bagCursor = Math.Max(0, _bagCursor - size); break;
+                case ConsoleKey.RightArrow:
                 case ConsoleKey.PageDown: _bagCursor = Math.Min(count - 1, _bagCursor + size); break;
+                case ConsoleKey.X:
                 case ConsoleKey.Backspace:
                 case ConsoleKey.Escape: ClearLog(); return -1;
-                case ConsoleKey.X:
+                case ConsoleKey.Delete:
                     ClearLog();
                     Console.WriteLine($"丢弃 {item.Name} ×{item.Count}");
                     DiscardAt(_bagCursor);
                     return -1;
+                case ConsoleKey.Z:
                 case ConsoleKey.Spacebar:
                     if (item.Contaminated || item is not IUseable || (!battle && item is not IOutsideBattleUsable))
                     {

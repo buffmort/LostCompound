@@ -99,7 +99,8 @@ namespace LostCompound.Items.Equipment
             if (IsBroken) return;
 
             _damageTakenCount++;
-            Console.WriteLine("斗篷破损进度（" + _damageTakenCount + "/" + MaxDamageCount + "）。");
+            if (_damageTakenCount == MaxDamageCount - 1)
+                Console.WriteLine("再受一次伤，斗篷就会破损。");
             if (IsBroken)
             {
                 Console.WriteLine("斗篷已经破损，消失了！");

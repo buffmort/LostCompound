@@ -159,7 +159,6 @@ namespace LostCompound.Tools.Debug
             Environment env = SelectEnvironment();
             if (env == null)
             {
-                Console.WriteLine("已取消。\n");
                 return;
             }
 
@@ -269,7 +268,6 @@ namespace LostCompound.Tools.Debug
                 int? input = ReadIntOrCancel("请输入区间编号: ");
                 if (input == null || input.Value == 0)
                 {
-                    Console.WriteLine("已取消。\n");
                     return;
                 }
                 if (input.Value == pageCount + 1)
@@ -327,14 +325,12 @@ namespace LostCompound.Tools.Debug
                 string line = TerminalPlay.ReadLine(TerminalPlay.InputMode.Cancel);
                 if (line == null || line.Trim().Length == 0)
                 {
-                    Console.WriteLine("已取消。\n");
                     return;
                 }
 
                 string key2 = line.Trim().ToLowerInvariant();
                 if (key2 == "0")
                 {
-                    Console.WriteLine("已取消。\n");
                     return;
                 }
                 if (key2 == "n")
@@ -390,7 +386,6 @@ namespace LostCompound.Tools.Debug
             int? count = ReadIntOrCancel("请输入数量（空行取消）: ");
             if (count == null || count.Value <= 0)
             {
-                Console.WriteLine("已取消。\n");
                 return;
             }
 
@@ -443,7 +438,6 @@ namespace LostCompound.Tools.Debug
                 int? choice = ReadIntOrCancel("请输入 Buff ID（空行取消）: ");
                 if (choice == null)
                 {
-                    Console.WriteLine("已取消。\n");
                     return;
                 }
                 if (BuffFactory.IsKnown(choice.Value))
@@ -458,7 +452,6 @@ namespace LostCompound.Tools.Debug
             int? stacks = ReadIntOrCancel("请输入效果量（空行取消）: ");
             if (stacks == null || stacks.Value <= 0)
             {
-                Console.WriteLine("已取消。\n");
                 return;
             }
 
@@ -469,7 +462,6 @@ namespace LostCompound.Tools.Debug
             int? turns = ReadIntOrCancel("请输入剩余回合（-1 = 永久，空行取消）: ");
             if (turns == null || (turns.Value <= 0 && turns.Value != Buff.Permanent))
             {
-                Console.WriteLine("已取消。\n");
                 return;
             }
 
@@ -675,12 +667,11 @@ namespace LostCompound.Tools.Debug
             int? choice = ReadIntOrCancel("编号：");
             if (choice == null)
             {
-                Console.WriteLine("TP 取消。");
                 return false;
             }
             if (choice < 0 || choice >= targets.Count)
             {
-                Console.WriteLine("没有这个编号，TP 取消。");
+                Console.WriteLine("没有这个编号。");
                 return false;
             }
 

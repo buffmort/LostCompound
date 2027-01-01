@@ -238,6 +238,54 @@ namespace LostCompound.Tools.Players
             }
         }
 
+        internal int? PendingSupplyDebuff { get; set; }
+
+        internal void ApplySupplyDebuff()
+        {
+            if (PendingSupplyDebuff is not int id) return;
+            PendingSupplyDebuff = null;
+            if (SupplyCost.Debuff(id) is not { } buff) return;
+            // AddBuff 统一播报合并后的层数和持续时间。
+            AddBuff(buff);
+        }
+
+        internal bool TryTakePack(Item[] items, SupplyCost cost)
+        {
+            bool paid = cost != null;
+            cost ??= new SupplyCost();
+            RemoveSpentIodine();
+            lock (_radiationGate)
+            {
+                if (!IsAlive || Hp <= cost.Hp || BaseHp - cost.MaxHp < 1)
+                {
+                    Console.WriteLine("生命不足，换不了这件。");
+                    return false;
+                }
+                int slots = items.Count(item => !item.IsStackable ||
+                    Inventory.Where(i => i.Type == item.Type && i.IsStackable)
+                        .Sum(i => i.MaxStack - i.Count) < item.Count);
+                if (Inventory.Count + slots > InventoryCapacity)
+                {
+                    Console.WriteLine("背包放不下这份补给。");
+                    return false;
+                }
+                if (cost.DebuffId != null && PendingSupplyDebuff != null)
+                {
+                    Console.WriteLine("上一份补给的代价还没结算。");
+                    return false;
+                }
+                Hp -= cost.Hp;
+                BaseHp -= cost.MaxHp;
+                Hp = Math.Min(Hp, BaseHp);
+                if (cost.DebuffId != null) PendingSupplyDebuff = cost.DebuffId;
+            }
+            foreach (var item in items) AddItem(item);
+            if (paid) Console.WriteLine($"补给代价：{cost.Label}");
+            RefreshStatus();
+            RefreshBuffBox();
+            return true;
+        }
+
         public void AddItem(Item newItem)
         {
             RemoveSpentIodine();
@@ -358,7 +406,7 @@ namespace LostCompound.Tools.Players
 
             while (true)
             {
-                int choice = ReadInt("选择道具");
+                int choice = ReadBagNumber();
                 if (choice == -2)
                 {
                     DiscardItem();
@@ -482,7 +530,7 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                choice = ReadInt("选择道具");
+                choice = ReadBagNumber();
                 if (choice == -1)
                 {
                     // 直接返回。原来是 break，但那样 choice 仍是 -1，
@@ -597,7 +645,7 @@ namespace LostCompound.Tools.Players
             int choice;
             while (true)
             {
-                choice = ReadInt("选择要丢弃的道具");
+                choice = ReadMenuInt("选择要丢弃的道具");
                 if (choice == -1) return;
                 if (choice >= 0 && choice < Inventory.Count) break;
                 Console.WriteLine("请从列表中选择道具。");
@@ -677,6 +725,7 @@ namespace LostCompound.Tools.Players
         {
             List<Item> toAdd = [];
             bool heatWood = CurrentRoom?.IsHot == true;
+            List<string> heating = heatWood ? [] : null;
             for (int i = 0; i < Inventory.Count; i++)
             {
                 Item item = Inventory[i];
@@ -690,16 +739,22 @@ namespace LostCompound.Tools.Players
                             toAdd.Add(new Charcoal(1));
                             if (wood.Count == 0) Inventory.RemoveAt(i--);
                         }
+                        else heating.Add($"木炭 {wood.Change}");
                     }
                     continue;
                 }
                 if (item is ITurnCount turnCount)
                 {
                     turnCount.OnBattleStart(this, envType);
+                    if (item is Sulphur { Change: > 0 } sulphur)
+                        heating?.Add($"热硫 {sulphur.Change}");
                 }
                 // 收尸后 i-- 让本次循环重看同一个下标（列表左移了一格）—— 与原先一致
                 if (TryRemoveIfConsumed(Inventory, i, toAdd)) i--;
             }
+            // 只合并倒计时，转化完成时由 AddItem 播报实际入包数量。
+            if (heating is { Count: > 0 })
+                Console.WriteLine($"高温剩余回合 · {string.Join("  ", heating.Distinct())}");
             foreach (Item newItem in toAdd)
             {
                 AddItem(newItem);

@@ -4,7 +4,7 @@
 namespace LostCompound.Items.Capabilities
 {
     /// <summary>
-    /// 「这件道具**在战斗外也能用**」（地图上按 5 使用道具时，真的执行效果并消耗掉）。
+    /// 在探索中从背包使用时执行效果并消耗道具。
     ///
     /// 为什么要这个接口：<see cref="IUseable"/> 默认走的是「战斗外只解释、不执行」那条路
     /// （见 `Player.ExplainItemsOutsideBattle`）—— 因为大部分道具是 AOE / 需要目标 / 需要水源的，

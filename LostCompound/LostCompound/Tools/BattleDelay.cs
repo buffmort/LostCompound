@@ -54,7 +54,9 @@ namespace LostCompound.Tools
                 // 而且那种场景下玩家本来也看不见「一行一行出现」的效果。
                 if (Console.IsOutputRedirected) return;
 
-                if (allowSpace && UI.TerminalPlay.SingleKey)
+                milliseconds = Save.Profile.Current.Settings.Delay(milliseconds, allowSpace);
+                if (milliseconds == 0) return;
+                if (allowSpace && UI.TerminalPlay.Interactive)
                 {
                     long end = System.Environment.TickCount64 + milliseconds;
                     while (System.Environment.TickCount64 < end)

@@ -91,7 +91,6 @@ namespace LostCompound.Monsters.Boss
                 case 2:
                     Console.WriteLine(Name + "向你喷出火焰！");
                     // 原先是 DOT 3 / 5 回合；DOT 机制已删除，改为等值的流血（唯一输出变化是这句文案）
-                    Console.WriteLine("你开始流血，持续 5 回合，每回合 3 点伤害。");
                     p.AddBuff(new BleedBuff(3, 5));
                     break;
                 case 3:

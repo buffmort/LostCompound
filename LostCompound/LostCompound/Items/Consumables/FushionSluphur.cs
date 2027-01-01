@@ -21,10 +21,10 @@ namespace LostCompound.Items.Consumables
         {
             int choice = p.SelectTarget(m);
             if (choice == -1) return false;
-            Console.WriteLine($"你掷出{Name}。");
             Monster target = m[choice];
+            int before = target.SkipTurn;
             target.AddSkipTurn(1);
-            Console.WriteLine($"{target}被热硫击晕，下回合无法行动。");
+            Console.WriteLine(target.SkipTurn > before ? $"{target.Name}被击晕。" : $"{target.Name}抵抗了眩晕。");
             foreach (Monster monster in m)
             {
                 monster.TakeAoeDamage(10);

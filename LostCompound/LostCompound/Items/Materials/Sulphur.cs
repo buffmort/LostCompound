@@ -96,9 +96,6 @@ namespace LostCompound.Items.Materials
             if (p.CurrentRoom?.IsHot != true) return;
 
             Change -= 1;
-            Console.WriteLine(Change > 0
-                ? "硫磺还要 " + Change + " 个高温回合才会变成热硫。"
-                : "硫磺被高温烤成了热硫！");
         }
 
         public void OnBattleEnd(Player p, EnvType envType)

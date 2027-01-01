@@ -78,6 +78,7 @@ namespace LostCompound.Tools
 
             // 战斗期间状态栏会显示血量/防御/护盾/攻击力；用 try/finally 保证异常退出也能恢复
             p.SetInBattle(true);
+            p.ApplySupplyDebuff();
             if (PlaytestRecorder.Enabled)
                 PlaytestRecorder.Record("BATTLE_START", new { layer = GameProgress.Layer, fight = p.FightCount, hp = p.Hp, enemies = monsters.Select(m => new { m.Name, m.Hp }).ToArray() });
             p.BeginLoopPumpBattle();
@@ -145,13 +146,9 @@ namespace LostCompound.Tools
                 {
                     round++;
                     hyberty?.BeginWindowRound(round);
-                    // ── 1. 回合头 ──
-                    // 这行原先由 ApplyDotEffects 打印。DOT 机制已删除、那个方法整体删掉了，
-                    // 所以必须把它搬到这里，否则战斗日志里再也没有「第N回合」的分隔。
-                    // 回合头不再清屏（Hyberty 2026-11-21 的调整）：清屏改到「玩家回合结束之后」，
-                    // 这样玩家做决定时**能看见上一轮怪物阶段的明细**（谁打了我多少、怎么减的），
-                    // 那是决策最需要的上下文。原先在回合头清、再补一行摘要，等于把明细擦掉只留总数。
-                    Console.WriteLine("===== 第 " + round + " 回合 =====");
+                    // 留下上一轮的受击和状态变化，方便玩家决定下一步。
+                    p.KeepBattleRound(round - 1);
+                    Console.WriteLine(TerminalPlay.Enabled ? $"===== 第 {round} 回合 =====" : $"第 {round} 回合");
                     TimelineWindow.WriteRound(round);
                     PlaytestRecorder.Record("ROUND", new { round, hp = p.Hp, actions = p.ActionCount });
                     BattleDelay.Tick();     // 回合分隔前停一下（关键节点，见 BattleDelay）
@@ -222,7 +219,8 @@ namespace LostCompound.Tools
                 return BattleResult.Escaped;
             }
 
-            Console.WriteLine("战斗结束，你赢了！");
+            p.KeepBattleRound(round);
+            Console.WriteLine("战斗胜利");
             env?.OnBattleWon(p);
             p.RefreshStatus();
             p.FinishElectronCloudBattle();
@@ -414,6 +412,7 @@ namespace LostCompound.Tools
                 p.InMonsterTurn = true;
                 try { m.OnMonsterTurn(p); }
                 finally { p.InMonsterTurn = false; }
+                if (!p.IsAlive) p.FatalAttacker = m.Type;
                 if (cemetery != null && p.Hp < hpBefore)
                 {
                     lostHp = true;

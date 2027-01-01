@@ -80,7 +80,6 @@ namespace LostCompound.Monsters.Normal
                 Console.WriteLine(Name + "在高温里烧得通红，攻击无视了防御与护盾！");
                 p.TakeDamageIgnoringDefenseAndShield(HotRoomAttack);
                 p.AddBuff(new BleedBuff(BleedStacksPerHit, BleedTurnsPerHit));
-                Console.WriteLine(Name + "的硫磺烟气灼伤了你，你开始流血！");
                 return;
             }
 

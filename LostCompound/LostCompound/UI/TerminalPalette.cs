@@ -5,137 +5,176 @@ namespace LostCompound.UI;
 /// <summary>终端显示的配色规则，只在绘制时插入 ANSI 颜色，不修改游戏文本。</summary>
 internal static partial class TerminalPalette
 {
-    internal enum Tone { Default, Damage, Defense, Recovery, Loot, Warning, Debuff, Accent, White }
+    private static bool Plain => TerminalPlay.Enabled || Console.IsOutputRedirected || !Save.Profile.Current.Settings.Highlight;
+    internal enum Tone { Default, Damage, Defense, Recovery, Loot, Warning, Debuff, Accent, White, Rule, Muted, Life, Critical, Offense }
 
     private static string Code(Tone tone) => tone switch
     {
-        Tone.Damage => "91",
-        Tone.Defense => "94",
-        Tone.Recovery => "92",
-        Tone.Loot => "93",
-        Tone.Warning => "33",
-        Tone.Debuff => "95",
-        Tone.Accent => "96",
-        Tone.White => "97",
+        Tone.Life => "38;2;235;91;99",
+        Tone.Critical => "1;38;2;255;70;70",
+        Tone.Damage => "38;2;244;136;127",
+        Tone.Debuff => "38;2;206;155;245",
+        Tone.Offense => "38;2;247;164;97",
+        Tone.Defense => "38;2;116;183;255",
+        Tone.Accent => "38;2;121;207;194",
+        Tone.Recovery => "38;2;151;207;166",
+        Tone.Loot or Tone.Warning => "38;2;225;190;126",
+        Tone.White => "38;2;229;229;229",
+        Tone.Muted => "38;2;161;161;161",
+        Tone.Rule => "38;2;79;79;79",
         _ => "39"
     };
 
+    internal static void MenuHeading(string title, string detail)
+    {
+        Console.WriteLine($"\n  {Paint(title, Tone.White)}    {Paint(detail, Tone.Muted)}");
+        int width = TerminalPlay.Interactive ? Math.Clamp(Console.WindowWidth - 5, 1, 48) : 48;
+        Console.WriteLine("  " + Paint(new string('─', width), Tone.Rule));
+    }
+
+    internal static void MenuRow(int key, string label, bool primary = false, string value = null)
+    {
+        string prefix = Paint($"[{key}]".PadRight(6), primary ? Tone.Accent : Tone.Muted);
+        string suffix = value == null ? "" : new string(' ', Math.Max(2, 18 - ConsoleScreen.DisplayWidth(label)))
+            + Paint(value, value == "关闭" ? Tone.Muted : Tone.Accent);
+        Console.WriteLine("  " + prefix + label + suffix);
+    }
+
     internal static string Paint(string text, Tone tone)
     {
-        if (tone == Tone.Default || string.IsNullOrEmpty(text) || TerminalPlay.Enabled || Console.IsOutputRedirected)
+        if (tone == Tone.Default || string.IsNullOrEmpty(text) || Plain)
             return text;
         return PaintAnsi(text, tone);
     }
 
-    private static string PaintAnsi(string text, Tone tone) =>
-        tone == Tone.Default || text.Length == 0 ? text : $"\u001b[{Code(tone)}m{text}\u001b[39m";
+    private static string PaintAnsi(string text, Tone tone)
+    {
+        if (tone == Tone.Default || text.Length == 0) return text;
+        string reset = tone == Tone.Critical ? "\u001b[22;39m" : "\u001b[39m";
+        return $"\u001b[{Code(tone)}m{text}{reset}";
+    }
 
     internal static string Log(string source, int start, int length)
     {
-        if (length == 0 || TerminalPlay.Enabled || Console.IsOutputRedirected)
+        if (length == 0 || Plain)
             return source.Substring(start, length);
 
+        if (source.StartsWith("> ", StringComparison.Ordinal))
+            return Selected(source.Substring(start, length));
         return ColorLogSlice(source, start, length);
     }
 
-    // 整条日志决定主色，减免明细只在其与当前显示行重叠的范围内变蓝。
+    internal static string Selected(string text) => Plain ? text : $"\u001b[7m{text}\u001b[27m";
+
+    internal static string EnemyBar(string text)
+    {
+        int bar = text.IndexOf('━');
+        if (bar < 0 || Plain) return text;
+        int end = text.IndexOf('─', bar);
+        if (end < 0) end = text.Length;
+        return text[..bar] + Paint(text[bar..end], Tone.Life) + Paint(text[end..], Tone.Rule);
+    }
+
+    // 用完整原文识别数值，再裁到可见行，避免换行后丢失语义。
     private static string ColorLogSlice(string source, int start, int length)
     {
-        Tone tone = LogTone(source);
-        if (tone != Tone.Damage) return PaintAnsi(source.Substring(start, length), tone);
-
         int end = start + length;
+        if (source.StartsWith("Hyberty：", StringComparison.Ordinal) ||
+            source.StartsWith("Hyberty 的留言", StringComparison.Ordinal))
+            return source.Substring(start, length);
         int cursor = start;
-        var result = new System.Text.StringBuilder();
-        foreach (Match detail in DefenseDetail().Matches(source))
+        System.Text.StringBuilder result = null;
+        foreach (Match match in Highlights().Matches(source))
         {
-            int from = Math.Max(start, detail.Index);
-            int to = Math.Min(end, detail.Index + detail.Length);
+            Group value = match.Groups["value"];
+            int from = Math.Max(start, value.Index);
+            int to = Math.Min(end, value.Index + value.Length);
             if (from >= to) continue;
-            result.Append(PaintAnsi(source[cursor..from], Tone.Damage));
-            result.Append(PaintAnsi(source[from..to], Tone.Defense));
+            Tone tone = match.Groups["offense"].Success ? Tone.Offense
+                : match.Groups["shield"].Success ? Tone.Defense
+                : match.Groups["heal"].Success ? Tone.Recovery
+                : match.Groups["loot"].Success ? Tone.Loot
+                : match.Groups["cursor"].Success ? Tone.Accent
+                : match.Groups["status"].Success ? Tone.Debuff
+                : match.Groups["warning"].Success ? Tone.Warning
+                : Tone.Damage;
+            result ??= new();
+            result.Append(source, cursor, from - cursor);
+            result.Append(PaintAnsi(source[from..to], tone));
             cursor = to;
         }
-        result.Append(PaintAnsi(source[cursor..end], Tone.Damage));
-        return result.ToString();
+        return result == null ? source.Substring(start, length)
+            : result.Append(source, cursor, end - cursor).ToString();
     }
 
-    private static Tone LogTone(string text)
-    {
-        if (text.StartsWith("普攻 [") && text.EndsWith("可击杀")) return Tone.Recovery;
-        if (text.StartsWith("▶ ")) return Tone.Accent;
-        if (Has(text, "护盾全部挡下", "挡下了攻击", "挡下了伤害", "挡下了这次攻击", "完全挡下", "护盾完全吸收", "碘片挡下", "免疫伤害", "共 0.0 点伤害"))
-            return Tone.Defense;
-
-        if (DamageText().IsMatch(text)) return Tone.Damage;
-        if (Has(text, "护盾", "格挡", "抵挡", "挡下", "减免", "防御增加", "架起防御")) return Tone.Defense;
-        if (Has(text, "背包已满", "丢弃", "告急", "逼近极限", "枯竭", "无法", "没有这个", "材料不足", "输入无效", "请选择", "高温房间"))
-            return Tone.Warning;
-        if (Has(text, "死亡", "你死了", "处决", "死了。")) return Tone.Damage;
-        if (Has(text, "回复", "恢复", "回满", "治疗", "净化", "解锁", "获得了增益")) return Tone.Recovery;
-        if (Has(text, "中了 ", "开始流血", "击晕", "回合无法行动", "负面状态", "缺氧", "锈蚀", "污染")) return Tone.Debuff;
-        if (Has(text, "获得 ", "获得了", "装备 ", "卸下 ", "掉落", "合成成功")) return Tone.Loot;
-        if (text.StartsWith("=====") || text.StartsWith("Hyberty：") || text.StartsWith("Hyberty 的留言") || Has(text, "首领现身", "通关", "战斗结束"))
-            return Tone.Accent;
-
-        return Tone.Default;
-    }
+    private const string Number = @"(?<value>[+−-]?\d+(?:\.\d+)?%?)";
+    [GeneratedRegex(
+        @"(?<offense>STR|ATK)\s*[:：]?\s*" + Number +
+        @"|(?<shield>护盾挡下|护盾吸收|减免|DEF|护盾|格挡|防御|盾|防)\s*[:：]?\s*" + Number +
+        @"|(?<shield>" + Number + @")\s*(?:点)?(?:护盾|盾|格挡)" +
+        @"|(?<heal>恢复|回复|治疗|回血|回)\s*[:：]?\s*" + Number +
+        @"|(?<heal>(?<value>可击杀))" +
+        @"|(?<loot>获得(?:了)?\s+)(?<value>[^，。\n]+?)(?=\s+[x×]\d+)" +
+        @"|(?<cursor>^(?<value>>)(?= )|(?<value>\[(?:[CQFGERWASDMN]|空格|\d+)\]))" +
+        @"|(?<status>锐化|易伤|流血|中毒|锈蚀)\s*" + Number +
+        @"|(?<warning>(?<value>背包已满|材料不足|高温房间|告急|致死))" +
+        @"|(?<value>你死了|死亡|处决)" +
+        @"|(?:普攻|打|预计掉血|扣除|扣|损失|受到|伤害)\s*[:：]?\s*" + Number +
+        @"|" + Number + @"(?=\s*点(?:流血|碱中毒|机制|反弹)?伤害)" +
+        @"|(?<value>[−-]\d+(?:\.\d+)?)(?= HP)")]
+    private static partial Regex Highlights();
 
     internal static string Box(string title, string text)
     {
-        if (string.IsNullOrWhiteSpace(text) || TerminalPlay.Enabled || Console.IsOutputRedirected) return text;
+        if (string.IsNullOrWhiteSpace(text) || Plain) return text;
         if (title == "地图")
             return MapSymbol().Replace(text, m => Paint(m.Value, m.Value switch
             {
                 "*" => Tone.Accent,
-                "B" => Tone.Debuff,
-                "F" => Tone.Damage,
+                "B" or "F" => Tone.Damage,
                 "T" => Tone.Loot,
+                "M" => Tone.Debuff,
                 "C" => Tone.Recovery,
-                "S" => Tone.Accent,
+                "+" or "-" or "|" => Tone.Muted,
                 _ => Tone.White
             }));
-        if (title == "状态")
+        if (title == "状态" && Health().Match(text) is { Success: true } hp)
         {
-            if (text.StartsWith("血量:") && (text.Contains('█') || text.EndsWith("----------")))
-                return Paint(text, text.Count(c => c == '█') <= 3 ? Tone.Damage : Tone.Recovery);
-            return StatusDefense().Replace(text, m => Paint(m.Value, Tone.Defense));
+            var current = hp.Groups[1];
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            bool low = double.Parse(current.Value, culture) <= double.Parse(hp.Groups[2].Value, culture) * 0.3;
+            var color = low ? Tone.Critical : Tone.Life;
+            var rest = text[(current.Index + current.Length)..];
+            rest = ColorLogSlice(rest, 0, rest.Length);
+            rest = BarRuns().Replace(rest, run => run.Value[0] switch
+            {
+                '█' => $"\u001b[{Code(Tone.Defense)};{Code(color).Replace("38;", "48;")}m{new string('▀', run.Length)}\u001b[22;39;49m",
+                '▀' => PaintAnsi(run.Value, Tone.Defense),
+                '─' => PaintAnsi(run.Value, Tone.Rule),
+                _ => PaintAnsi(run.Value, color)
+            });
+            return text[..current.Index] + PaintAnsi(current.Value, color) + rest;
         }
-        if (title == "敌人")
-        {
-            int intent = text.IndexOf(" - ", StringComparison.Ordinal);
-            string stats = intent < 0 ? text : text[..intent];
-            stats = EnemyShield().Replace(stats, m => Paint(m.Value, Tone.Defense));
-            if (intent < 0) return stats;
-            string action = text[(intent + 3)..];
-            Tone tone = Has(action, "盾", "格挡", "防御") ? Tone.Defense
-                : Has(action, "恢复", "净化", "治疗") ? Tone.Recovery
-                : Has(action, "流血", "跳过", "污染", "燃烧", "debuff") ? Tone.Debuff
-                : Has(action, "打", "攻击", "处决", "扣除", "伤害") ? Tone.Damage : Tone.Default;
-            return stats + " - " + Paint(action, tone);
-        }
-        if (title.StartsWith("信息", StringComparison.Ordinal))
-        {
-            if (Has(text, "高温", "恐惧", "致死", "死亡", "辐射", "逼近", "水位")) return Paint(text, Tone.Warning);
-            if (Has(text, "水量", "水瓶", "堵住")) return Paint(text, Tone.Defense);
-        }
+        if (title is "状态" or "敌人" || title.StartsWith("信息", StringComparison.Ordinal))
+            return ColorLogSlice(text, 0, text.Length);
         return text;
     }
 
-    private static bool Has(string text, params string[] terms) => terms.Any(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
+    [GeneratedRegex("█+|▀+|▄+|━+|─+")]
+    private static partial Regex BarRuns();
 
-    [GeneratedRegex(@"[-\d.]+\s*点(?:流血|碱中毒|机制|反弹)?伤害|扣(?:除)?\s*[-\d.]+\s*点(?:血|生命)|损失\s*[-\d.]+\s*点(?:血|生命)|辐射：你受到|生命扣除")]
-    private static partial Regex DamageText();
+    internal static string Buff(string text, Tone tone)
+    {
+        if (Plain || tone == Tone.Default) return text;
+        return BuffValue().Replace(text, m => PaintAnsi(m.Value, tone));
+    }
 
-    [GeneratedRegex(@"DEF\s*[-\d.]+\s*减免\s*[-\d.]+|护盾挡下\s*[-\d.]+|护盾(?:吸收|减免)\s*[-\d.]+")]
-    private static partial Regex DefenseDetail();
+    [GeneratedRegex(@"^(?:血量|HP)[: ]+(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)")]
+    private static partial Regex Health();
 
-    [GeneratedRegex(@"(?:DEF|防御|护盾|盾):\s*[-\d.]+")]
-    private static partial Regex StatusDefense();
+    [GeneratedRegex(@"[+−-]?\d+(?:\.\d+)?(?:E[+-]?\d+)?%?|永久")]
+    private static partial Regex BuffValue();
 
-    [GeneratedRegex(@"盾\s*[-\d.]+")]
-    private static partial Regex EnemyShield();
-
-    [GeneratedRegex(@"[\*BFTECS]")]
+    [GeneratedRegex(@"[\*BFTECSM+|?-]")]
     private static partial Regex MapSymbol();
 }

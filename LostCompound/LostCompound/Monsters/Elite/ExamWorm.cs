@@ -47,9 +47,7 @@ public sealed class ExamWorm : Monster
                 Attack(p);
                 break;
             case 1:
-                _sharpen.AddStacks(2);
-                if (!Buffs.Contains(_sharpen)) AddBuff(_sharpen);
-                Console.WriteLine($"{Name}又刷完了一套卷子，获得 2 层锐化。");
+                Study();
                 break;
             case 2:
                 Console.WriteLine($"{Name}一边做题，一边用书包挡住了自己。");
@@ -58,8 +56,22 @@ public sealed class ExamWorm : Monster
                 break;
             case 3:
                 Console.WriteLine($"{Name}他累的昏倒了。");
+                if (BattleAllies.Any(m => m is Boss.DirectorCui && m.CanReact))
+                {
+                    Console.WriteLine("崔主任：睡醒了？那把剩下两道也写了。");
+                    Hp -= 5;
+                    Console.WriteLine($"{Name}被拍醒了，失去 5 点生命。");
+                    if (IsAlive) Study();
+                }
                 break;
         }
+    }
+
+    private void Study()
+    {
+        _sharpen.AddStacks(2);
+        if (!Buffs.Contains(_sharpen)) AddBuff(_sharpen);
+        Console.WriteLine($"{Name}又刷完了一套卷子，获得 2 层锐化。");
     }
 
     public override void Attack(Player p) => p.TakeDamage(Damage);

@@ -169,11 +169,14 @@ namespace LostCompound.Save
         public int FightCount { get; set; }
         public int? BossVictories { get; set; }
         public int LastHybertyConversationLayer { get; set; }
+        public int? PendingSupplyDebuff { get; set; }
         // 旧存档的单局已读记录，仅用于迁移到玩家档案。
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public List<int> SeenHybertyConversations { get; set; }
         public bool FloodedCavernSulphurReceived { get; set; }
         public bool HasDrunkCoffee { get; set; }
+        public int HighestLayer { get; set; }
+        public bool UsedDebug { get; set; }
         public bool HasUsedGodPotion { get; set; }
         public int CoffeeTurnsRemaining { get; set; }
         public int GoldenMedicineTurns { get; set; }

@@ -10,7 +10,7 @@ namespace LostCompound.Monsters.Normal
     /// 盾兵（DESIGN §6.2）—— 纯辅助单位。
     ///
     /// 生命 10 × 当前层数，防御 0，出现层数 1–5。
-    /// 行为：**自己不输出**，每回合给**随机一只其它怪**（不含自己）加 `4 × 当前层数` 的盾。
+    /// 每回合给当前生命最低的同伴加盾，同血按站位顺序。
     /// 掉落：1 金属（权重 0.5，见 <see cref="MonsterLootTable"/>）。
     ///
     /// 三条口径（Hyberty裁定，见 DESIGN §6.2）：
@@ -60,28 +60,19 @@ namespace LostCompound.Monsters.Normal
         /// <summary>
         /// 行动时给队友加盾。
         ///
-        /// 目标：**除自己以外**、还活着的怪里随机一只。
+        /// 目标在出手时重新判定。
         /// 没有任何队友时（理论上生成侧已经排除了单只出场，但调试/手工构造仍可能遇到）
         /// 就什么都不做 —— 不能因此崩，也不能去给玩家加盾。
         /// </summary>
         public override void Attack(Player p)
         {
-            List<Monster> candidates = [];
-            foreach (Monster ally in BattleAllies)
-            {
-                // 排除自己：用引用比较，不用 Name/Type —— 场上可能有多只盾兵
-                if (ReferenceEquals(ally, this)) continue;
-                if (!ally.IsAlive) continue;
-                candidates.Add(ally);
-            }
-
-            if (candidates.Count == 0)
+            Monster target = Protectee;
+            if (target == null)
             {
                 Console.WriteLine(Name + " 举着盾，但身边没有可以保护的同伴。");
                 return;
             }
 
-            Monster target = candidates[Random.Shared.Next(candidates.Count)];
             double amount = ShieldPerLayer * _layer;
             target.AddShield(amount);
             Console.WriteLine($"{Name}保护了{target.Name}（护盾 {target.Shield:F1}）。");
@@ -91,16 +82,10 @@ namespace LostCompound.Monsters.Normal
         /// 意图：盾兵**从不攻击玩家** —— 它只给同伴加盾。
         /// 所以这里只有「盾 N」和「0」（场上没有活着的同伴时它举着盾发呆）。
         /// </summary>
-        public override string IntentText()
-        {
-            bool hasAlly = false;
-            foreach (Monster ally in BattleAllies)
-            {
-                if (ReferenceEquals(ally, this)) continue;
-                if (ally.IsAlive) { hasAlly = true; break; }
-            }
-            return hasAlly ? "盾 " + (ShieldPerLayer * _layer).ToString("F0") : "0";
-        }
+        public override string IntentText() => Protectee is { } target
+            ? $"盾 {ShieldPerLayer * _layer:F0} → {target.Name}" : "0";
+
+        private Monster Protectee => BattleAllies.Where(m => m != this && m.IsAlive).MinBy(m => m.Hp);
         public override void OnMonsterTurn(Player p)
         {
             // 跳过检查与其它怪同一套（被热硫/压缩沙瓶跳过时不该还能加盾）

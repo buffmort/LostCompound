@@ -16,7 +16,10 @@ namespace LostCompound.Monsters.Boss
     public sealed class Tidecaller : Monster
     {
         internal override StrikePreview PreviewStrike(Player p) =>
-            !IsSurgeTurn || BattleEnvironment?.IsWaterSourceBlocked == true ? new(Damage) : default;
+            Attacking ? new(Strike) : default;
+
+        private bool Attacking => !IsSurgeTurn || BattleEnvironment?.IsWaterSourceBlocked == true;
+        private double Strike => Damage + ((BattleEnvironment as FloodedCavern)?.WaterLevel ?? 0) / 5;
 
         /// <summary>
         /// 档位：**Boss**。占掉水淹洞穴 <c>BossRoom</c> 的位置（原先那层是龙），
@@ -89,7 +92,7 @@ namespace LostCompound.Monsters.Boss
         /// </summary>
         public override string IntentText()
         {
-            return IsSurgeTurn ? "潮涌" : "打 " + Damage.ToString("F0");
+            return Attacking ? $"打 {Strike:F0}" : "潮涌";
         }
 
         /// <summary>
@@ -104,7 +107,7 @@ namespace LostCompound.Monsters.Boss
         public override void Attack(Player p)
         {
             Console.WriteLine(Name + "甩出一道水鞭，狠狠抽了过来！");
-            p.TakeDamage(Damage);
+            p.TakeDamage(Strike);
         }
 
         public override void OnMonsterTurn(Player p)
@@ -145,7 +148,7 @@ namespace LostCompound.Monsters.Boss
             {
                 Console.WriteLine(Name + "扑向出水口，却发现那里被你堵死了 —— 它吸不到水！");
                 Console.WriteLine(Name + "恼羞成怒，改为直接撞向你！");
-                p.TakeDamage(Damage);
+                p.TakeDamage(Strike);
                 return;
             }
 

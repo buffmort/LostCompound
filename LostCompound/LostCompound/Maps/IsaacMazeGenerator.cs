@@ -254,11 +254,14 @@ namespace LostCompound.Maps
                 _ => new EmptyRoom(_env)
             };
             room.IsMystery = true;
-            room.HasAccessoryCache = encounter >= 0.80;
             // 复用建图掷点，不改变旧种子的后续房间和门。
-            if (_env?.Type == EnvType.FoggedCity && room is EmptyRoom empty && !room.HasAccessoryCache)
-                empty.CityEvent = encounter < 0.65 ? CityEvent.School
-                    : encounter < 0.75 ? CityEvent.Furnace : CityEvent.Tram;
+            if (_env?.Type == EnvType.FoggedCity && room is EmptyRoom empty)
+            {
+                // 保留原有城市事件，只将原布包区间按同一比例分给三个事件。
+                double rollCity = encounter < 0.80 ? (encounter - 0.50) / 0.30 : (encounter - 0.80) / 0.20;
+                empty.CityEvent = rollCity < 0.5 ? CityEvent.School
+                    : rollCity < 5.0 / 6 ? CityEvent.Furnace : CityEvent.Tram;
+            }
             return room;
         }
 

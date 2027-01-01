@@ -24,11 +24,11 @@ internal static class TerminalPlay
         while (Console.KeyAvailable) Console.ReadKey(intercept: true);
     }
 
-    internal enum InputMode { Line, Battle, Map, Target, Back, ZeroBack, Cancel }
+    internal enum InputMode { Line, Battle, Map, Target, Back, ZeroBack, Cancel, Selection }
     internal const int QuickStart = 1001;
     internal const string QuickKeys = "QFG";
 
-    internal static bool IsBack(ConsoleKey key) => key is ConsoleKey.Backspace or ConsoleKey.Escape;
+    internal static bool IsBack(ConsoleKey key) => key is ConsoleKey.Backspace or ConsoleKey.Escape or ConsoleKey.X;
 
     // 输入框为空时退格返回，有内容时仍然逐字删除。
     private static string ReadMenuLine(string back, bool debugNumber = false)
@@ -39,6 +39,8 @@ internal static class TerminalPlay
         while (true)
         {
             var key = Console.ReadKey(intercept: true);
+            if (SingleKey && back is "0" or "-1" && key.Key == ConsoleKey.X) return back;
+            if (SingleKey && back is "0" or "-1" && key.Key == ConsoleKey.Z && value.Length > 0) return value;
             if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.Backspace && value.Length == 0)) return back;
             if (key.Key == ConsoleKey.Enter) return value;
             if (key.Key == ConsoleKey.Backspace && value.Length > 0)
@@ -57,22 +59,37 @@ internal static class TerminalPlay
         }
     }
 
-    internal static bool SingleKey => !Enabled && !Console.IsInputRedirected && !Console.IsOutputRedirected;
+    internal static bool Interactive => !Enabled && !Console.IsInputRedirected && !Console.IsOutputRedirected;
+    internal static bool SingleKey => Interactive && Save.Profile.Current.Settings.SingleKey;
     internal static string WeaponKey => SingleKey ? "E" : "12";
 
 
-    private static string ReadCommand(InputMode mode)
+    private static string ReadCommand(InputMode mode, Func<ConsoleKey, string> navigate = null)
     {
-        if (!SingleKey || mode == InputMode.Line) return Console.ReadLine();
+        if (!Interactive || mode == InputMode.Line) return Console.ReadLine();
         if (mode == InputMode.Cancel) return ReadMenuLine("");
         if (mode is InputMode.Back or InputMode.ZeroBack)
             return ReadMenuLine(mode == InputMode.Back ? "-1" : "0");
+        if (!SingleKey)
+        {
+            if (mode == InputMode.Target) return ReadMenuLine("-1");
+            string line = Console.ReadLine();
+            int slot = line?.Length == 1 ? QuickKeys.IndexOf(char.ToUpperInvariant(line[0])) : -1;
+            if (slot >= 0) return (QuickStart + slot).ToString();
+            return line;
+        }
         bool minus = false;
         while (true)
         {
             ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+            if (navigate != null)
+            {
+                string choice = navigate(key.Key);
+                if (choice == "") { minus = false; continue; }
+                if (choice != null) return choice;
+            }
             if (minus && key.KeyChar == '1') return "-1";
-            minus = mode == InputMode.Map && key.KeyChar == '-';
+            minus = mode is InputMode.Map or InputMode.Selection && key.KeyChar == '-';
             if (key.KeyChar == '/')
             {
                 Console.WriteLine("输入完整编号，按回车确认。");
@@ -87,8 +104,9 @@ internal static class TerminalPlay
                 if (number == null) continue;
                 return number;
             }
-            if (mode == InputMode.Battle && Tools.Debug.DebugState.Enabled && key.Key == ConsoleKey.Spacebar) return "1";
+            if (mode is InputMode.Battle or InputMode.Map && Tools.Debug.DebugState.Enabled && key.Key == ConsoleKey.Spacebar) return "1";
             if (char.IsAsciiDigit(key.KeyChar)) return key.KeyChar.ToString();
+            if (mode == InputMode.Selection) continue;
             if (mode == InputMode.Target)
             {
                 if (IsBack(key.Key)) return "-1";
@@ -100,10 +118,10 @@ internal static class TerminalPlay
             if (mode != InputMode.Map) continue;
             switch (key.Key)
             {
-                case ConsoleKey.W: case ConsoleKey.UpArrow: return "0";
-                case ConsoleKey.S: case ConsoleKey.DownArrow: return "1";
-                case ConsoleKey.A: case ConsoleKey.LeftArrow: return "2";
-                case ConsoleKey.D: case ConsoleKey.RightArrow: return "3";
+                case ConsoleKey.W: case ConsoleKey.UpArrow: return "W";
+                case ConsoleKey.S: case ConsoleKey.DownArrow: return "S";
+                case ConsoleKey.A: case ConsoleKey.LeftArrow: return "A";
+                case ConsoleKey.D: case ConsoleKey.RightArrow: return "D";
                 case ConsoleKey.R: return "10";
                 case ConsoleKey.M: return "11";
                 case ConsoleKey.N: return "-1";
@@ -113,11 +131,13 @@ internal static class TerminalPlay
 
     internal static string ReadLine() => ReadLine(InputMode.Line);
 
-    internal static string ReadLine(InputMode mode)
+    internal static string ReadLine(InputMode mode) => ReadWithKeys(mode, null);
+
+    internal static string ReadWithKeys(InputMode mode, Func<ConsoleKey, string> navigate)
     {
         if (Enabled) Console.WriteLine("[INPUT]");
         PlaytestRecorder.Record("INPUT_WAIT", null);
-        string line = ReadCommand(mode);
+        string line = ReadCommand(mode, navigate);
         PlaytestRecorder.Record("INPUT", line);
         return line;
     }

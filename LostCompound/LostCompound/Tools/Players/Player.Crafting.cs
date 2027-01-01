@@ -5,6 +5,7 @@ using LostCompound.Items;
 using LostCompound.Items.Capabilities;
 using LostCompound.Tools;
 using LostCompound.Tools.Debug;
+using LostCompound.UI;
 
 namespace LostCompound.Tools.Players
 {
@@ -55,7 +56,6 @@ namespace LostCompound.Tools.Players
             if (_defaultRecipesAdded) return;
             _defaultRecipesAdded = true;
 
-            Console.WriteLine("已解锁配方 0。");
             foreach (ICraftable recipe in RecipeBook.Build(tier0Only: true))
             {
                 Recipes.Add(recipe);
@@ -68,10 +68,8 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public void AddTier1Recipes()
         {
-            // 幂等守卫：理由同 AddDefaultRecipes；另外「你解锁了配方1!」重复打印会误导玩家。
+            // 读档也会重建配方列表，不在这里播报解锁。
             if (Tier1RecipesUnlocked) return;
-
-            Console.WriteLine("已解锁配方 1。");
 
             // 存档只需要知道「解锁到第几档」，不需要把 Recipes 列表本身写进文件
             // （列表里是 Func<Item>，不可序列化）。读档时按这个标记重新解锁一次。
@@ -91,7 +89,6 @@ namespace LostCompound.Tools.Players
             AddTier1Recipes();
             Tier2RecipesUnlocked = true;
             Recipes.AddRange(RecipeBook.Build(tier0Only: false).Skip(RecipeBook.Tier2Start).Take(RecipeBook.Tier3Start - RecipeBook.Tier2Start));
-            Console.WriteLine("已解锁配方 2。");
         }
 
         public void AddTier3Recipes()
@@ -100,7 +97,6 @@ namespace LostCompound.Tools.Players
             AddTier2Recipes();
             Tier3RecipesUnlocked = true;
             Recipes.AddRange(RecipeBook.Build(tier0Only: false).Skip(RecipeBook.Tier3Start));
-            Console.WriteLine("已解锁配方 3。");
         }
 
         /// <summary>
@@ -129,12 +125,9 @@ namespace LostCompound.Tools.Players
 
             while (true)
             {
-                Console.WriteLine("合成");
-                Console.WriteLine("1. 查看配方");
-                Console.WriteLine("2. 合成道具");
-                Console.WriteLine(MenuBack + ". 返回");
+                Console.WriteLine($"1.查看配方  2.合成道具  {MenuBack}.返回");
 
-                int choice = ReadMenuInt("选择操作");
+                int choice = PickMenu(null, MenuBack, (1, "查看配方"), (2, "合成道具"));
                 if (choice == MenuBack) return crafted;
                 if (_inputClosed) return crafted;
                 if (choice == 1)
@@ -150,7 +143,7 @@ namespace LostCompound.Tools.Players
                     if (!IsAlive) return crafted;
                     continue;         // 合完回到菜单 —— 可以连续合
                 }
-                Console.WriteLine("输入 1 查看配方，2 合成，或输入 " + MenuBack + " 返回。");
+                Console.WriteLine("没有这个选项。");
             }
         }
 
@@ -227,15 +220,19 @@ namespace LostCompound.Tools.Players
         private int PagedRecipeList(string title, List<ICraftable> list, bool markCraftable, out int selected)
         {
             selected = -1;
-            int pages = Math.Max(1, (list.Count + RecipePageSize - 1) / RecipePageSize);
+            bool navigate = TerminalPlay.SingleKey && _screen != null && list.Count > 0;
+            int pageSize = navigate ? Math.Clamp(_screen.LogRows - 4, 1, RecipePageSize) : RecipePageSize;
+            int pages = Math.Max(1, (list.Count + pageSize - 1) / pageSize);
             int page = 1;
 
             while (true)
             {
-                Console.WriteLine(pages > 1 ? title + "  " + page + "/" + pages + " 页" : title);
+                string heading = pages > 1 ? title + "  " + page + "/" + pages + " 页" : title;
+                if (!navigate) Console.WriteLine(heading);
 
-                int start = (page - 1) * RecipePageSize;
-                int end = Math.Min(start + RecipePageSize, list.Count);
+                int start = (page - 1) * pageSize;
+                int end = Math.Min(start + pageSize, list.Count);
+                var labels = new List<string>();
                 for (int i = start; i < end; i++)
                 {
                     ICraftable recipe = list[i];
@@ -245,15 +242,25 @@ namespace LostCompound.Tools.Players
                         : "";
                     // **编号是本页内的 0 起序号**（0~9），不是全局下标 ——
                     // 屏幕上一眼能看到的就是这个数，不会出现「翻到第 3 页却要输 23」这种别扭事。
-                    Console.WriteLine("  " + (i - start) + ". " + recipe.Name + " " + recipe.DescribeMaterials(this) + mark);
+                    string label = $"{i - start}. {recipe.Name}";
+                    if (navigate) labels.Add(label + mark);
+                    else Console.WriteLine("  " + label + " " + recipe.DescribeMaterials(this) + mark);
                 }
 
-                Console.WriteLine(pages > 1
+                if (!navigate) Console.WriteLine(pages > 1
                     ? "  n=下一页  p=上一页  " + MenuBack + "=返回"
                     : "  " + MenuBack + "=返回");
 
-                Console.WriteLine("输入本页配方编号");
-                string line = LostCompound.UI.TerminalPlay.ReadLine(LostCompound.UI.TerminalPlay.InputMode.Back);
+                string line = navigate
+                    ? _screen.Choose(TerminalPlay.InputMode.Selection, list.GetRange(start, end - start)
+                        .Select((recipe, i) => (i.ToString(), $"{i} {recipe.Name}")).ToArray(), "-1", cursor =>
+                        {
+                            var rows = labels.Select((label, i) => (i == cursor ? "> " : "  ") + label)
+                                .Prepend(heading + (pages > 1 ? "  ←→ 翻页" : ""));
+                            _screen.ShowRecordPage(rows.Select(ConsoleScreen.LogRow.Full),
+                                list[start + cursor].DescribeMaterials(this));
+                        }, pages: true)
+                    : TerminalPlay.ReadLine(TerminalPlay.InputMode.Back);
                 if (line == null)
                 {
                     _inputClosed = true;
@@ -289,7 +296,7 @@ namespace LostCompound.Tools.Players
                     Console.WriteLine("这一页没有这个编号。");
                     continue;
                 }
-                Console.WriteLine("输入配方编号，或按页面提示翻页、返回。");
+                Console.WriteLine("没有这个选项。");
             }
         }
 
@@ -309,16 +316,8 @@ namespace LostCompound.Tools.Players
 
         public void CraftWithStation()
         {
-            Recipe pickaxe = GetPickaxeRecipe();
-            foreach (int[] material in pickaxe.Materials)
-            {
-                int owned = CountItemById(material[0]);
-                Console.WriteLine($"镐子材料 · {ItemFactory.NameOf(material[0])} {owned}/{material[1]}，还缺 {Math.Max(0, material[1] - owned)}");
-            }
             while (true)
             {
-                Console.WriteLine("合成台");
-
                 if (CraftOne())
                 {
                     continue;      // 合成功了 → 回菜单，继续合

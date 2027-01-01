@@ -83,6 +83,7 @@ namespace LostCompound.Tools.Players
         /// </summary>
         public List<Item> Accessories { get; } = [];
         internal bool InMonsterTurn { get; set; }
+        internal MonsterType? FatalAttacker { get; set; }
         internal ElectronCloud EquippedCloud => Accessories.OfType<ElectronCloud>().FirstOrDefault();
         internal ElectronCloud OwnedCloud => EquippedCloud ?? Inventory.OfType<ElectronCloud>().FirstOrDefault();
 
@@ -312,12 +313,11 @@ namespace LostCompound.Tools.Players
 
             while (true)
             {
-                Console.WriteLine("饰品栏");
                 ShowAccessories();
 
                 Console.WriteLine("1.装备   2.卸下   0.返回");
                 if (EquippedCloud != null) Console.WriteLine("3.电子云杂化");
-                int action = ReadMenuInt("请选择操作", true);
+                int action = PickMenu(null, 0, (1, "装备"), (2, "卸下"));
                 if (action == 0)
                 {
                     // 返回：先清屏再走，别把这一整屏菜单留在战斗日志里盖住战斗记录。
@@ -361,8 +361,8 @@ namespace LostCompound.Tools.Players
                         Console.WriteLine("  [" + idx + "] " + Inventory[idx] + desc);
                     }
 
-                    Console.WriteLine("-1. 返回");
-                    int pick = ReadMenuInt("选择要装备的道具");
+                    int pick = PickMenu("装备编号 · -1 返回", -1,
+                        equipable.Select(i => (i, Inventory[i].Name)).ToArray());
                     if (pick == -1)
                     {
                         // 取消选装备 ⇒ 回到饰品栏菜单那一步（菜单还在，不用重画）。
@@ -387,8 +387,8 @@ namespace LostCompound.Tools.Players
                         continue;
                     }
 
-                    Console.WriteLine("-1. 返回");
-                    int pick = ReadMenuInt("选择要卸下的道具");
+                    int pick = PickMenu("卸下编号 · -1 返回", -1,
+                        Accessories.Select((item, i) => (i, item.Name)).ToArray());
                     if (pick == -1)
                     {
                         // 取消选卸下 ⇒ 回到饰品栏菜单那一步。

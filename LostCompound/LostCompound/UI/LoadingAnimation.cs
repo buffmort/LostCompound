@@ -27,17 +27,17 @@ internal static class LoadingAnimation
             {
                 int percent = ProgressStops[i];
                 int filled = BarWidth * percent / 100;
-                string bar = new string('█', filled) + new string('-', BarWidth - filled);
+                string bar = new string('━', filled) + new string('─', BarWidth - filled);
                 string stage = i == ProgressStops.Length - 1 ? "就绪"
                     : stages.Length == 0 ? "正在初始化" : stages[Math.Min(i, stages.Length - 1)];
                 if (centered)
                 {
                     int row = Math.Max(2, Console.WindowHeight / 2);
                     WriteCentered(row - 1, title);
-                    WriteCentered(row, $"[{bar}] {percent,3}%");
+                    WriteCentered(row, $"{bar}  {percent,3}%");
                     WriteCentered(row + 1, stage);
                 }
-                else Console.Write($"\r[{bar}] {percent,3}%  {stage}\u001b[K");
+                else Console.Write($"\r  {TerminalPalette.Paint(bar, TerminalPalette.Tone.Accent)}  {percent,3}%  {stage}\u001b[K");
                 int remainingPauses = ProgressStops.Length - 1 - i;
                 if (remainingPauses == 0) continue;
 

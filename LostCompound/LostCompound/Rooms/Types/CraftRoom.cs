@@ -38,7 +38,6 @@ namespace LostCompound.Rooms.Types
 
         public override void OnEnter(Player p)
         {
-            Console.WriteLine("这里有一个合成台。");
             RestoreStationRecipes(p);
 
             if (_temporaryRecipes.Count == 0)
@@ -47,7 +46,7 @@ namespace LostCompound.Rooms.Types
                 return;
             }
 
-            Console.WriteLine("在这张合成台旁，你还可以制作：" + string.Join("、", _temporaryRecipes.Select(r => r.Name)));
+            Console.WriteLine($"合成台 · 临时解锁 {_temporaryRecipes.Count} 个配方");
             p.CraftWithStation();
         }
 

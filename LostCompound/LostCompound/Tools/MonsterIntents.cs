@@ -2,6 +2,7 @@
 // 联系方式：3455714242@qq.com
 
 using LostCompound.Monsters;
+using LostCompound.Monsters.Capabilities;
 using LostCompound.Tools.Players;
 
 namespace LostCompound.Tools
@@ -22,6 +23,18 @@ namespace LostCompound.Tools
     public sealed class MonsterIntents
     {
         private readonly IReadOnlyList<Monster> _monsters;
+        private readonly Dictionary<Monster, double> _peakHp = new();
+
+        internal (string Name, double Hp, double Peak)[] HealthRows()
+        {
+            // 召唤物和中途成长的敌人按本场已见的最高生命绘制。
+            return _monsters.Where(m => m is { IsAlive: true }).Select(m =>
+            {
+                double peak = Math.Max(m.Hp, _peakHp.GetValueOrDefault(m));
+                _peakHp[m] = peak;
+                return (m.Name, m.Hp, peak);
+            }).ToArray();
+        }
 
         /// <summary>
         /// 本场战斗的存活怪物（只读快照）。
@@ -60,6 +73,10 @@ namespace LostCompound.Tools
             List<string> lines = [];
             double shield = p.Shield;
             int shown = 0;
+            int targetIndex = 0;
+            bool table = width != int.MaxValue && !UI.TerminalPlay.Enabled;
+            bool preview = Save.Profile.Current.Settings.DamagePreview;
+            Monster swallowed = null;
 
             for (int i = 0; i < _monsters.Count && shown < maxRows; i++)
             {
@@ -76,22 +93,58 @@ namespace LostCompound.Tools
                 if (m.Shield > 0) line += " 盾 " + m.Shield.ToString("F1");
 
                 // 空串 = 这只怪还没接意图，就不加尾巴（不留一个孤零零的破折号）
-                string intent = m.SkipTurn > 0 ? "跳过" : m.IntentText(p);
-                if (m.SkipTurn <= 0 && m.PreviewStrike(p) is { Hits: > 0 } strike)
+                bool eaten = m == swallowed;
+                if (m is Monsters.Boss.SandBurial { SkipTurn: 0, Prey: { } prey }) swallowed = prey;
+                string intent = eaten ? "将被吞噬" : m.SkipTurn > 0 ? "跳过" : m.IntentText(p);
+                if (!eaten && preview && m.SkipTurn <= 0 && m.PreviewStrike(p) is { Hits: > 0 } strike)
                 {
                     double loss = p.PreviewHpLoss(strike, ref shield);
-                    string estimate = $" → 预计掉血 {loss:0.#}";
+                    string estimate = table ? $"→扣{loss:0.#}" : $" → 预计掉血 {loss:0.#}";
                     int suffix = intent.IndexOf(" + ", StringComparison.Ordinal);
                     if (suffix < 0) suffix = intent.IndexOf(" · ", StringComparison.Ordinal);
                     intent = suffix < 0 ? intent + estimate : intent.Insert(suffix, estimate);
-                    if (UI.ConsoleScreen.DisplayWidth(line + " - " + intent) > width)
+                    if (!table && UI.ConsoleScreen.DisplayWidth(line + " - " + intent) > width)
                     {
                         intent = intent.Replace(estimate, $"→扣{loss:0.#}").Replace("打 ", "打");
                         if (UI.ConsoleScreen.DisplayWidth(line + " - " + intent) > width)
                             intent = $"扣{loss:0.#} " + m.IntentText(p);
                     }
                 }
-                if (!string.IsNullOrEmpty(intent)) line += " - " + intent;
+                if (table)
+                {
+                    bool targetable = m is not ICannotBeTargeted;
+                    string index = targetable ? $"[{targetIndex++}]" : "[-]";
+                    string stats = $"{index} {m.Name} {m.Hp:0.#}HP";
+                    if (width >= 56)
+                        stats = $"{index} {m.Name}{new string(' ', Math.Max(1, 12 - UI.ConsoleScreen.DisplayWidth(m.Name)))}{m.Hp,5:0.#} HP";
+                    if (m.Shield > 0) stats += $" 盾{m.Shield:0.#}";
+                    string hit = "";
+                    if (preview && targetable)
+                    {
+                        double damage = p.PreviewAttack(m);
+                        hit = damage >= m.Hp ? "可击杀" : width >= 60 ? $"我方普攻 {damage,5:0.#}" : $"普攻 {damage:0.#}";
+                    }
+                    if (UI.ConsoleScreen.DisplayWidth(stats + intent + hit) + 3 > width)
+                        intent = intent.Replace("打 ", "打").Replace(" + ", "+").Replace(" · ", "·");
+                    if (intent.Length > 0 && UI.ConsoleScreen.DisplayWidth(stats + intent + hit) + 8 <= width)
+                        intent = "意图 " + intent;
+                    int space = width - 1 - UI.ConsoleScreen.DisplayWidth(stats + intent + hit);
+                    int gap = Math.Clamp((width >= 56 ? 28 : 20) - UI.ConsoleScreen.DisplayWidth(stats), 1, Math.Max(1, space - 1));
+                    line = stats + new string(' ', gap) + intent;
+                    if (hit.Length > 0) line += new string(' ', Math.Clamp(space - gap, 1, 6)) + hit;
+                    if (space < 2)
+                    {
+                        line = stats;
+                        string details = intent + (hit.Length > 0 ? "  " + hit : "");
+                        if (UI.ConsoleScreen.DisplayWidth(details) <= width)
+                        {
+                            lines.Add(line);
+                            line = details.TrimStart();
+                        }
+                        else line += " " + details;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(intent)) line += " - " + intent;
 
                 lines.Add(line);
                 shown++;

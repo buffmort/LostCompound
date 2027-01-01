@@ -4,45 +4,8 @@
 namespace LostCompound.UI
 {
     /// <summary>
-    /// 控制台左右分栏布局（带边框 + 独立输入框）。
-    ///
-    ///   左列（窄）                      右列（地图，宽而方）
-    ///   ┌─ 敌人 ──────────┐            ┌─ 地图 ──────────────────┐
-    ///   │ [0] 僵尸(30.0)   │            │ +---+---+---+---+---+    │
-    ///   │ [1] 岩浆怪(30.0) │            │ | S | F | E |   |   |    │
-    ///   │ [2] （空）       │            │ +---+---+---+---+---+    │
-    ///   └─────────────────┘            │ ...                      │
-    ///   ┌─ 日志 ──────────┐            └──────────────────────────┘
-    ///   │ ...（滚动）      │            ┌─ 状态 ──────────────────┐
-    ///   │ ...              │            │ 当前房间:Start           │
-    ///   └─────────────────┘            │ 血量:100/100 ██████████  │
-    ///   ┌─ 输入 ──────────┐            │ DEF:5.0  护盾:0.0        │
-    ///   │ > _              │            │ STR:3.0  ATK:20.0        │
-    ///   └─────────────────┘
-    ///                                  └──────────────────────────┘
-    ///                                  ┌─ Buff ──────────────────┐
-    ///                                  │ 流血: 每回合7伤害 · 剩余2回合 │
-    ///                                  │ （空）                   │
-    ///                                  └──────────────────────────┘
-    ///
-    /// 状态框固定四行，环境信息单独显示。
-    ///
-    /// 为什么左右分栏？地图是宽而方的（10×10 地图 = 41 列 × 21 行），
-    /// 状态/日志/输入本来就窄。上下堆叠时地图会吃掉纵向空间，日志被压到个位数；
-    /// 分栏之后，左列整列高度都归日志，日志能多好几倍。
-    ///
-    /// 为什么敌人框在左列顶部？
-    ///   「敌人」和「状态」原先都在左列顶部，只能有一个占着。敌人列表是战斗时每次决策
-    ///   都要看的信息，而且 Attack / SelectTarget / OpenItems 的提示都写着「选择编号」——
-    ///   编号必须一直挂在眼前。所以把敌人框固定钉在左列顶部（默认 3 行、遇敌后按实际
-    ///   怪物数在 1~7 行之间自适应），状态框挪到地图框下方：状态只在「进新房间 / 受伤」时变，
-    ///   不需要头部位置。
-    ///
-    /// 光标定位用 ANSI 转义序列（\u001b[行;列H），而不是 Console.SetCursorPosition。
-    /// 原因：ANSI 在「输出被重定向」时只是失效，不会抛异常；SetCursorPosition 会直接抛 IOException。
-    ///
-    /// 注意：所有画屏幕的操作都必须走 <see cref="_raw"/>（重定向之前的真实输出），
-    /// 否则会写回自己的重定向器，造成无限递归。
+    /// 左栏按决策顺序排列敌情、记录、环境与操作，右栏固定角色状态和地图。
+    /// 坐标从 1 开始，所有 ANSI 定位均写入重定向前的 _raw。
     /// </summary>
     public sealed class ConsoleScreen
     {
@@ -106,40 +69,17 @@ namespace LostCompound.UI
         /// 状态区内容行数。环境信息已移到独立信息栏，腾出两行给地图图例。
         /// </summary>
         public const int StatusRows = 4;
-        private const int MapLegendRows = 2;
+        private int MapLegendRows => ShortWindow ? 0 : 2;
         /// <summary>日志区内容行数。两列分完剩下的纵向空间全归它，所以可写。</summary>
         public int LogRows { get; private set; }
 
-        /// <summary>
-        /// 敌人框的**默认**内容行数（进游戏时、还没遇到敌人前）。
-        /// 遇到敌人后由 <see cref="SetEnemyRows"/> 按实际怪物数调整（1~<see cref="MaxEnemyRows"/>）。
-        /// </summary>
-        public const int DefaultEnemyRows = 3;
-
-        /// <summary>
-        /// 敌人框能长到的最大内容行数（Hyberty要求：自适应、封顶 7）。
-        /// 与 <see cref="Rooms.MobSpawner.MaxMonsters"/> 是同一个数字的两端：生成侧封顶 7 只，
-        /// 显示侧封顶 7 行；两者必须一起改，否则会生成第 8 只、框里却只画 7 行（静默丢一行）。
-        /// </summary>
+        public const int DefaultEnemyRows = 0;
         public const int MaxEnemyRows = 7;
 
         /// <summary>日志区至少保留的行数。敌人框再长也不能把日志压到 0 行（见 <see cref="SetEnemyRows"/>）。</summary>
         public const int MinimumLogRows = 1;
 
-        /// <summary>
-        /// 敌人框的内容行数（**可变**，1~<see cref="MaxEnemyRows"/>）。
-        /// 由 <see cref="SetEnemyRows"/> 按「本场实际怪物数」设置；0 只时缩到 1 行。
-        /// </summary>
         public int EnemyRows { get; private set; } = DefaultEnemyRows;
-        /// <summary>
-        /// Buff 框的内容行数。固定 **4** 行（原先 2 行，2026-10-31 按Hyberty裁定加高）。
-        ///
-        /// 为什么改成 4：那条「够放当前全部 buff 种类（现在只有流血一种）」的理由早就过时了 ——
-        /// 现在有 7 种 buff，洞潜僵尸一场就能给你叠 3~4 个（减压病 / 碱中毒 / 搅乱泥沙 / 缺氧），
-        /// 2 行意味着第 3 个起**不显示但照样生效**（静默截断，玩家会以为没中招）。
-        ///
-        /// 代价（要知道）：右列总高 +2，地图框能分到的行数再少 2。
-        /// </summary>
         public const int BuffRows = 4;
         /// <summary>地图框外框宽度（含左右竖线）。</summary>
         public int MapWidth { get; private set; }
@@ -150,16 +90,7 @@ namespace LostCompound.UI
         /// <summary>终端宽度。重排时要用它重新分配左右列。</summary>
         private int _terminalWidth;
 
-        /// <summary>
-        /// 地图区最少保留的内容宽度（列）。41 列 ≈ 10 格地图（每格 4 字符 + 边框）。
-        ///
-        /// 为什么取整张地图的宽度而不是"够看几格就行"：
-        ///   状态框和 Buff 框的宽度**绑在地图框上**（都在右列、用同一个 MapWidth），
-        ///   而地图框会随探索进度只涨不缩。如果最小值太小，迷雾下只探索了左上角时
-        ///   地图框会很窄 → 状态框跟着窄 → 「熔岩瀑布水量：191/200」这类描述被截断。
-        ///   取满宽度后，状态栏从第一屏起就够用，不必等探索开。
-        /// 代价：早期地图框右侧会留一段空白（迷雾未探索的区域本来也没内容）。
-        /// </summary>
+        // 正常宽度优先容纳十格地图，窄屏给操作区保留至少 43 个字符。
         private const int MinimumMapContentWidth = 41;
 
         /// <summary>终端高度，用于保证重排后总高依然放得下。</summary>
@@ -169,16 +100,10 @@ namespace LostCompound.UI
         private const int LeftBoxLeft = 1;
         private int MapBoxLeft => LeftBoxLeft + LeftWidth + 1;   // 中间留 1 列空隙
 
-        /// <summary>
-        /// **信息框**内容行数（Hyberty 2026-11-08 要求「加个框分流日志」）：
-        /// 专门放「获得物品 / 装备变化 / 中了 debuff」这类**状态变化**，
-        /// 战斗叙事（谁打谁、伤害多少）仍然留在日志框。
-        ///
-        /// 为什么把它放在日志**下方**、而不是右列：右列已经被地图 + 状态 + Buff 占满，
-        /// 再塞一个框就只能压地图；而左列日志本来就在无限长、天生适合与日志共享纵向空间。
-        /// 代价：LogRows 少 InfoRows 行。
-        /// </summary>
+        // 信息区只放环境和装备的常驻数值。
         public const int InfoRows = 3;
+        internal int VisibleInfoRows => Math.Clamp(_terminalHeight - 16, 1, InfoRows);
+        internal bool ShortWindow => _terminalHeight < 19;
 
         /// <summary>
         /// 左列的固定开销（不含 EnemyRows / LogRows / InfoRows）：
@@ -189,31 +114,15 @@ namespace LostCompound.UI
 
         // 左列：敌人（EnemyRows 行）→ 日志 → 信息 → 输入
         private int EnemyBoxTop => 1;
-        private int LogBoxTop => EnemyBoxTop + EnemyRows + 2;
+        private int LogBoxTop => EnemyRows == 0 ? 1 : EnemyBoxTop + EnemyRows + 2;
         private int InfoBoxTop => LogBoxTop + LogRows + 2;
-        private int InputBoxTop => InfoBoxTop + InfoRows + 2;
+        private int InputBoxTop => InfoBoxTop + VisibleInfoRows + 2;
 
-        // 右列：地图 → 状态 → Buff
-        private const int MapBoxTop = 1;
-        private int StatusBoxTop => MapBoxTop + MapRows + MapLegendRows + 2;
-        /// <summary>Buff 框顶部行号：状态框正下方（中间不加空隙，两框紧贴成一组）。</summary>
-        private int BuffBoxTop => StatusBoxTop + StatusRows + 2;
-
-        /// <summary>
-        /// 整个布局占用的总行数（= 最下面那条边框所在的行号，用于判断/恢复光标位置）。
-        /// 左右两列各自占满纵向空间，所以取两者的最大值 —— 少算了矮的那列没关系，
-        /// 但绝不能少算高的那列，否则 Uninstall 后光标会停在框中间。
-        ///
-        /// 两列各自的「最后一行」：
-        ///   左列 = 输入框顶行 + 2（顶边框 + 1 行内容 + 底边框）
-        ///   右列 = Buff 框顶行 + BuffRows + 1（顶边框 + 内容 + 底边框）
-        /// ⚠️ 右列原先写的是 `+ BuffRows + 2`，比实际多算 1 行 —— 框本身并没有多占那一行，
-        /// 只是 Uninstall 的光标会多下移一行。自适应敌人框上线后这个数要用于核对
-        /// 「是否超过终端高度」，所以按真实底边框改准。
-        /// </summary>
-        public int TotalRows => Math.Max(InputBoxTop + 2, BuffBoxTop + VisibleBuffRows + 1);
-
-        /// <summary>竖线之后、内容之前的边距（"│ " 两格）。</summary>
+        private const int StatusBoxTop = 1;
+        private const int MapBoxTop = StatusBoxTop + StatusRows + 2;
+        private int BuffBoxTop => MapBoxTop + MapRows + MapLegendRows + 2;
+        public int TotalRows => Math.Max(InputBoxTop + _actionRows + 2,
+            BuffBoxTop + (VisibleBuffRows == 0 ? -1 : VisibleBuffRows + 1));
         private const int ContentOffset = 2;
 
         /// <summary>
@@ -242,24 +151,26 @@ namespace LostCompound.UI
 
             _terminalWidth = terminalWidth > 0 ? terminalWidth : 100;
             _terminalHeight = terminalHeight > 0 ? terminalHeight : 40;
-            ApplyLayout(mapRows, mapColumns);
+            ApplyLayout();
         }
 
-        private int VisibleBuffRows => Math.Clamp(_terminalHeight - StatusRows - MapLegendRows - 7, 1, BuffRows);
-        private int MaxMapRows => Math.Max(1, _terminalHeight - StatusRows - VisibleBuffRows - MapLegendRows - 6);
-        private int MinLeftWidth => Math.Max(8, Math.Min(26, (_terminalWidth - 2) / 2));
-        private int MaxMapWidth => Math.Max(8, _terminalWidth - 2 - MinLeftWidth);
-        private int MaxEnemyRowsFit => Math.Max(1, Math.Min(MaxEnemyRows,
-            _terminalHeight - LeftColumnFixedHeight - InfoRows - MinimumLogRows));
+        private int VisibleBuffRows => string.IsNullOrWhiteSpace(_lastBuffs) ? 0 :
+            Math.Clamp(_terminalHeight - StatusRows - MapLegendRows - 9, 1, BuffRows);
+        private int MaxMapRows => Math.Max(1, _terminalHeight - StatusRows - MapLegendRows - 4
+            - (VisibleBuffRows == 0 ? 0 : VisibleBuffRows + 2));
 
-        private void ApplyLayout(int mapRows, int mapColumns)
+        // 两栏共用同一组断点，换地图、开背包都不会改变文字列宽。
+        private int MaxMapWidth => Math.Max(9, Math.Min(_terminalWidth - 50,
+            Math.Max(MinimumMapContentWidth + 4, (_terminalWidth - 2) * 45 / 100))) | 1;
+        private int MaxEnemyRowsFit => Math.Max(1, Math.Min(MaxEnemyRows,
+            _terminalHeight - LeftColumnFixedHeight - VisibleInfoRows - MinimumLogRows - Math.Min(2, _actions.Length)));
+
+        private void ApplyLayout()
         {
-            int wantedWidth = Math.Max(MinimumMapContentWidth, mapColumns) + 2 + ContentOffset;
-            MapWidth = Math.Min(wantedWidth, MaxMapWidth);
-            LeftWidth = Math.Max(MinLeftWidth, Math.Min(60, _terminalWidth - 2 - MapWidth));
-            MapRows = Math.Clamp(mapRows, 1, MaxMapRows);
-            EnemyRows = Math.Clamp(EnemyRows, 1, MaxEnemyRowsFit);
-            LogRows = Math.Max(MinimumLogRows, _terminalHeight - LeftColumnFixedHeight - EnemyRows - InfoRows);
+            MapWidth = MaxMapWidth;
+            LeftWidth = Math.Max(8, _terminalWidth - 2 - MapWidth);
+            MapRows = MaxMapRows;
+            SizeLeftColumn();
         }
 
         /// <summary>读终端宽度；输出被重定向 / 没有控制台句柄时返回兜底值 100。</summary>
@@ -289,26 +200,7 @@ namespace LostCompound.UI
             _raw.Write("\u001b[2J");
             Console.SetOut(_writer);
 
-            // 日志框与输入框的边框只画一次（内容会变，边框不动）。
-            DrawBoxTop(LogBoxTop, LeftBoxLeft, LeftWidth, "日志");
-            DrawBoxBottom(LogBoxTop + LogRows + 1, LeftBoxLeft, LeftWidth);
-
-            // 信息框：专放「获得物品 / 装备变化 / 中了 debuff」这类状态变化。
-            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, InfoRows, SplitLines(_lastInfo ?? ""));
-
-            DrawBoxTop(InputBoxTop, LeftBoxLeft, LeftWidth, "输入");
-            DrawBoxBottom(InputBoxTop + 2, LeftBoxLeft, LeftWidth);
-            DrawBoxContent(InputBoxTop + 1, LeftBoxLeft, LeftWidth, "");
-
-            // 敌人框（左列顶部）：内容行数可变（默认 3 行，遇敌后由 SetEnemyRows 调整）
-            DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(""));
-
-            // 状态框（右列、地图下方）：宽度跟着 MapWidth 走，所以必须等地图宽度定下来后再画。
-            // 首次绘制时 DrawMap 可能还会调整 MapWidth 并整屏重排，那时会连同状态框一起重画。
-            DrawBox(StatusBoxTop, MapBoxLeft, MapWidth, "状态", StatusRows, SplitLines(_lastStatus ?? ""));
-
-            // Buff 框（右列、状态框正下方）：与状态框同理，宽度绑在 MapWidth 上，位置绑在 MapRows 上。
-            DrawBuffBox();
+            Relayout();
         }
 
         /// <summary>把 Console.Out 还给真实输出（离开地图时调用）。</summary>
@@ -471,23 +363,18 @@ namespace LostCompound.UI
             _compactMap = _lastCompactMap != null &&
                 (full.Length > MaxMapRows || fullWidth > MaxMapWidth - 2 - ContentOffset);
             _mapLines = _compactMap ? compact : full;
-            // 固定视野尺寸，给玩家两侧都留出平移空间。奇数行列有唯一中心。
-            int rows = _mapLines.Length * 2 - 1;
-            int columns = _mapLines.Max(DisplayWidth) * 2 - 1;
-            ApplyLayout(rows, columns);
-            if (MapRows % 2 == 0) MapRows--;
-            if (MapWidth % 2 == 0)
-            {
-                MapWidth--;
-                LeftWidth = Math.Min(60, _terminalWidth - 2 - MapWidth);
-            }
+            ApplyLayout();
         }
 
         private void DrawMapBox(string[] lines)
         {
+            if (EnemyRows > 0 && !_showBattleMap)
+            {
+                DrawEnemyHealth();
+                return;
+            }
             string[] content = new string[MapRows + MapLegendRows];
             int width = Math.Max(1, MapWidth - 2 - ContentOffset);
-            int mapWidth = lines.Length == 0 ? 0 : lines.Max(line => line.Length);
             int playerRow = Array.FindIndex(lines, line => line.Contains('*'));
             int playerCol = playerRow >= 0 ? lines[playerRow].IndexOf('*') : 0;
             int startRow = playerRow < 0 ? 0 : playerRow - MapRows / 2;
@@ -513,15 +400,15 @@ namespace LostCompound.UI
                     : "";
             }
 
-            const string fullFirst = "* 玩家  S 起点  F 战斗  B 首领";
-            const string fullSecond = "E 空房  C 合成  T 宝箱  M 魔法";
-            bool fullLegend = width >= Math.Max(DisplayWidth(fullFirst), DisplayWidth(fullSecond));
-            content[MapRows] = fullLegend ? fullFirst : "*我 S起 F战 B王";
-            content[MapRows + 1] = fullLegend ? fullSecond : "E空 C合 T宝 M魔";
-            if (_compactMap) content[MapRows + 1] = "E空 C合 T宝 M魔 门向";
-            int mapEnd = _compactMap ? mapWidth - 1 : mapWidth;
-            if (startRow > 0 || startRow + MapRows < lines.Length || startColumn > 0 || endColumn < mapEnd)
-                content[MapRows + 1] = "局部 " + content[MapRows + 1];
+            if (MapLegendRows > 0)
+            {
+                const string first = "* 玩家   S 起点   F 战斗   B 首领";
+                const string second = "E 空房   C 合成   T 宝箱   M 魔法";
+                bool full = width >= Math.Max(DisplayWidth(first), DisplayWidth(second));
+                string Center(string label) => new string(' ', Math.Max(0, (width - DisplayWidth(label)) / 2)) + label;
+                content[MapRows] = Center(full ? first : "*我  S起  F战  B王");
+                content[MapRows + 1] = Center(full ? second : "E空  C合  T宝  M魔");
+            }
             DrawBox(MapBoxTop, MapBoxLeft, MapWidth, "地图", content.Length, content);
         }
 
@@ -532,9 +419,10 @@ namespace LostCompound.UI
         /// </summary>
         private void Relayout()
         {
+            _paintedLog = [];
             DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(_lastEnemies));
             if (!TerminalPlay.Enabled) RedrawLogFrame();
-            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, InfoRows, SplitLines(_lastInfo ?? ""));
+            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, VisibleInfoRows, SplitLines(_lastInfo ?? ""));
             RedrawInputFrame();
             RedrawLog();
             DrawMapBox(_mapLines);
@@ -544,42 +432,107 @@ namespace LostCompound.UI
             RedrawInputBox();
         }
 
-        /// <summary>
-        /// 调整敌人框的行数（1~<see cref="MaxEnemyRows"/>），并**重排整个左列**。
-        ///
-        /// 调用时机：每回合把「本场实际怪物数」喂进来（Player.RefreshEnemyBox）；
-        /// 战斗结束时传 0（Player.SetInBattle(false)），这里会夹成 1 行。
-        ///
-        /// 两处夹取（都不可省）：
-        ///   1. 语义夹取：1..<see cref="MaxEnemyRows"/> —— 0 只怪时仍留 1 行空框，
-        ///      理由：把敌人框整个藏起来会让左列布局在「有没有敌人」之间反复跳变，
-        ///      而且 1 行空框就是「这里现在没有敌人」的明确提示；传 0 不会得到 0 行。
-        ///   2. 高度夹取：EnemyRows ≤ 终端高度 - 7 - <see cref="MinimumLogRows"/>，
-        ///      保证 LogRows 至少 1 行、左列总高 ≤ 终端高度（CONVENTIONS 2.6）。
-        ///      终端只有 15 行时上限正好 7；更矮时敌人框会先被压小，而不是顶破屏幕。
-        ///
-        /// 重排为什么必须**清屏再整屏重画**：LogBoxTop / InputBoxTop 都是按 EnemyRows 算的
-        /// 计算属性，EnemyRows 一变，日志框和输入框的上下边框位置全变；
-        /// 不清掉旧位置就会在屏幕上留下上一套边框。Relayout 会把两列所有框都重画一遍
-        /// （日志内容取自 _log 的**末尾**若干行，见下面的裁剪）。
-        /// </summary>
-        public void SetEnemyRows(int desiredRows)
+        private bool _showBattleMap;
+        private (string Name, double Hp, double Peak)[] _health = [];
+
+        internal void SetEnemyHealth((string Name, double Hp, double Peak)[] health)
+        {
+            if (TerminalPlay.Enabled || _health.SequenceEqual(health)) return;
+            _health = health;
+            if (EnemyRows > 0 && !_showBattleMap) DrawEnemyHealth();
+        }
+
+        private void DrawEnemyHealth()
+        {
+            int height = MapRows + MapLegendRows;
+            bool spacious = height >= 2 * _health.Length;
+            List<string> lines = [];
+            foreach (var (name, hp, peak) in _health)
+            {
+                if (spacious) lines.Add(name);
+                string label = $"{(spacious ? "HP" : name)}  {hp:0.#}/{peak:0.#}";
+                int size = Math.Min(26, MapWidth - 6 - DisplayWidth(label));
+                if (size > 0)
+                {
+                    int filled = Math.Clamp((int)Math.Round(hp / peak * size), 1, size);
+                    label += "  " + new string('━', filled) + new string('─', size - filled);
+                }
+                lines.Add(label);
+            }
+            if (lines.Count > height) lines[height - 1] = $"另有 {lines.Count - height + 1} 名敌人";
+            DrawBox(MapBoxTop, MapBoxLeft, MapWidth, "敌方生命", height, lines.Take(height).ToArray());
+        }
+
+        private string[] _actions = [];
+        private string _actionPrompt;
+
+        internal void SetActionPrompt(string prompt)
+        {
+            _actionPrompt = prompt;
+            RedrawInputBox();
+        }
+        private int _actionRows;
+        private int _requestedEnemyRows = DefaultEnemyRows;
+
+        private void SizeLeftColumn()
+        {
+            EnemyRows = Math.Clamp(_requestedEnemyRows, 0, MaxEnemyRowsFit);
+            int available = Math.Max(MinimumLogRows, _terminalHeight - LeftColumnFixedHeight - EnemyRows - VisibleInfoRows
+                + (EnemyRows == 0 ? 2 : 0));
+            _actionRows = Math.Min(_actions.Length, Math.Max(0, available - MinimumLogRows));
+            LogRows = available - _actionRows;
+        }
+
+        // 行动键与输入光标共用底框。敌人数改变时只调整左栏，不清屏或重画地图。
+        internal void SetBattleLayout(int enemies, string[] actions)
         {
             if (TerminalPlay.Enabled) return;
             lock (_writeGate)
             {
-                int target = Math.Clamp(desiredRows, 1, MaxEnemyRowsFit);
-
-                if (target == EnemyRows) return;
-
-                EnemyRows = target;
-
-                LogRows = Math.Max(MinimumLogRows, _terminalHeight - LeftColumnFixedHeight - EnemyRows - InfoRows);
-
-                // 位置变了：清屏后重画两列所有框，避免旧边框残留。
-                _raw.Write("\u001b[2J");
-                Relayout();
+                _requestedEnemyRows = enemies;
+                int oldEnemies = EnemyRows, oldActions = _actionRows;
+                bool changed = !_actions.SequenceEqual(actions);
+                _actions = actions;
+                SizeLeftColumn();
+                if ((oldEnemies == 0) != (EnemyRows == 0))
+                {
+                    _showBattleMap = false;
+                    if (EnemyRows == 0) _health = [];
+                    DrawMapBox(_mapLines);
+                }
+                if (oldEnemies != EnemyRows || oldActions != _actionRows)
+                {
+                    _paintedLog = [];
+                    DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(_lastEnemies));
+                    RedrawLogFrame();
+                    RedrawLog();
+                    DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, VisibleInfoRows, SplitLines(_lastInfo ?? ""));
+                }
+                else if (!changed) return;
+                RedrawInputFrame();
+                RedrawInputBox();
             }
+        }
+
+        public void SetEnemyRows(int desiredRows) => SetBattleLayout(desiredRows, _actions);
+
+        // 临时面板不接受战斗快捷键，腾出底部空间给背包和配方列表。
+        internal bool WithPanel(Func<bool> panel)
+        {
+            string[] actions = _actions;
+            int enemies = _requestedEnemyRows;
+            SetBattleLayout(enemies, []);
+            try { return panel(); }
+            finally { SetBattleLayout(enemies, actions); }
+        }
+
+        internal void RestoreBattleLog(string[] history, bool includeResult)
+        {
+            var result = includeResult ? _log.ToArray() : [];
+            _log.Clear();
+            _log.AddRange(history.Select(LogRow.Full).Concat(result).TakeLast(LogRows + 1));
+            RedrawLog();
+            RedrawInputBox();
         }
 
         /// <summary>
@@ -598,12 +551,7 @@ namespace LostCompound.UI
             DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(enemyText));
         }
 
-        /// <summary>
-        /// 重画状态区（右列、地图框正下方）。statusText 里用 \n 分行。
-        /// 行数固定 <see cref="StatusRows"/>（**4**）—— 原先的「按内容涨缩、从日志借行」会导致整列抖动，
-        /// 而且状态框现在跟地图同宽，高度再变会连带右列总高变化，风险更大。
-        /// （这份注释上一版写的是「固定 StatusRows（3）」，与常量的实际值 4 不符，已改对。）
-        /// </summary>
+        /// <summary>右上角的固定四行角色数据。</summary>
         public void DrawStatus(string statusText)
         {
             if (statusText == _lastStatus) return;
@@ -613,30 +561,30 @@ namespace LostCompound.UI
             DrawBox(StatusBoxTop, MapBoxLeft, MapWidth, "状态", StatusRows, SplitLines(statusText));
         }
 
-        /// <summary>
-        /// 重画 Buff 区（右列、状态框下方）。buffText 里用 \n 分行，最多 BuffRows 行。
-        ///
-        /// 为什么单独开一个框而不是塞进状态框：状态框是「玩家自己 + 环境」的固定快照
-        /// （位置/房间/血迹/水量），行数被 StatusRows 钉死；buff 是数量可变的列表。
-        /// 两者混在一起，buff 一来一回就会把状态行挤出去，行数又得自适应（会抖动）。
-        ///
-        /// 宽度同样用 MapWidth、起始列 MapBoxLeft —— 与状态框左右对齐，右列看起来是一整列。
-        /// 空字符串 = 框内全空（没有 buff 时就是一块 2 行的空白框）。
-        /// </summary>
+        /// <summary>没有效果时将预留空间交给地图。</summary>
         public void DrawBuffs(string buffText, bool?[] debuffs = null)
         {
             debuffs ??= [];
             // 与 DrawStatus / DrawEnemies 同一口径：内容没变就不重画，避免每回合整框闪烁
             if (buffText == _lastBuffs && _lastBuffDebuffs.SequenceEqual(debuffs)) return;
-            _lastBuffs = buffText;
-            _lastBuffDebuffs = debuffs;
-            if (TerminalPlay.Report("BUFFS", buffText)) return;
-
-            DrawBuffBox();
+            lock (_writeGate)
+            {
+                int oldRows = VisibleBuffRows;
+                _lastBuffs = buffText;
+                _lastBuffDebuffs = debuffs;
+                if (TerminalPlay.Report("BUFFS", buffText)) return;
+                if (oldRows != VisibleBuffRows)
+                {
+                    UpdateMapLayout();
+                    DrawMapBox(_mapLines);
+                }
+                DrawBuffBox();
+            }
         }
 
         private void DrawBuffBox()
         {
+            if (VisibleBuffRows == 0) return;
             string[] lines = SplitLines(_lastBuffs ?? "");
             if (lines.Length > VisibleBuffRows)
             {
@@ -663,10 +611,51 @@ namespace LostCompound.UI
         public string LogTitle { get; private set; } = "日志";
 
         /// <summary>单独重画输入框的边框（位置变化时用）。</summary>
+        private (string Code, string Label)[] _grid;
+        internal (string Code, string Label)[] BattleGrid { get; set; }
+        private int _target = -1;
+        internal void MarkTarget(int index)
+        {
+            _target = index;
+            DrawBox(EnemyBoxTop, LeftBoxLeft, LeftWidth, "敌人", EnemyRows, SplitLines(_lastEnemies));
+        }
+        private int _focus;
+        private const int Columns = 3;
+
+        private void DrawGridRow(int row, int first, (string Code, string Label)[] grid)
+        {
+            int cell = (LeftWidth - 4) / Columns;
+            string line = "  ";
+            for (int col = 0; col < Columns; col++)
+            {
+                int i = first + col;
+                bool selected = _grid != null && i == _focus;
+                string label = i >= grid.Length ? "" : (selected ? "> " : "  ") + grid[i].Label;
+                label = Clamp(label, cell + 3);
+                int gap = cell - DisplayWidth(label);
+                string text = selected ? TerminalPalette.Selected(label) : TerminalPalette.Log(label, 0, label.Length);
+                line += text + new string(' ', gap);
+            }
+            WriteRawAt(row, LeftBoxLeft, line + new string(' ', LeftWidth - ContentOffset - Columns * cell));
+        }
+
         private void RedrawInputFrame()
         {
-            DrawBoxTop(InputBoxTop, LeftBoxLeft, LeftWidth, "输入");
-            DrawBoxBottom(InputBoxTop + 2, LeftBoxLeft, LeftWidth);
+            DrawBoxTop(InputBoxTop, LeftBoxLeft, LeftWidth, _actionRows > 0 || _mapHint != null ? "行动" : "输入");
+            var grid = _grid ?? (EnemyRows > 0 ? BattleGrid : null);
+            int gridRows = grid == null ? 0 : (grid.Length + Columns - 1) / Columns;
+            int offset = Math.Max(0, _focus / Columns + 1 - _actionRows);
+            for (int i = 0; i < _actionRows; i++)
+            {
+                if (i < gridRows)
+                {
+                    DrawGridRow(InputBoxTop + i + 1, (i + offset) * Columns, grid);
+                    continue;
+                }
+                DrawBoxContent(InputBoxTop + i + 1, LeftBoxLeft, LeftWidth, _actions[i],
+                    text => TerminalPalette.Log(text, 0, text.Length));
+            }
+            DrawBoxBottom(InputBoxTop + _actionRows + 2, LeftBoxLeft, LeftWidth);
         }
 
         /// <summary>
@@ -704,6 +693,17 @@ namespace LostCompound.UI
             RedrawLog();
         }
 
+        internal void KeepBattleRound(int round)
+        {
+            if (round < 1 || TerminalPlay.Enabled) return;
+            string heading = $"第 {round} 回合";
+            int start = _log.FindLastIndex(row => row.Text == heading);
+            // 小窗口可能已经滚过回合标题，此时剩下的都是本轮内容。
+            if (start <= 0) return;
+            _log.RemoveRange(0, start);
+            RedrawLog();
+        }
+
         internal string[] CaptureLog() => _log.Select(row => row.Text).ToArray();
 
         internal void RestoreExplorationLog(IReadOnlyList<string> roomLog, bool keepRecentResult)
@@ -719,8 +719,11 @@ namespace LostCompound.UI
             RedrawInputBox();
         }
 
+        internal long LogSequence { get; private set; }
+
         public void AppendLog(string line)
         {
+            LogSequence++;
             if (TerminalPlay.Report("LOG", line)) return;
             _log.Add(LogRow.Full(line));
 
@@ -746,7 +749,7 @@ namespace LostCompound.UI
             _infoTitle = title;
             _lastInfo = text;
             if (TerminalPlay.Report("INFO", text)) return;
-            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, InfoRows, SplitLines(text));
+            DrawBox(InfoBoxTop, LeftBoxLeft, LeftWidth, _infoTitle, VisibleInfoRows, SplitLines(text));
         }
 
         /// <summary>
@@ -814,14 +817,159 @@ namespace LostCompound.UI
             }
         }
 
+        private LogRow[] _paintedLog = [];
+        private LogRow[] _choices = [];
+        private string _mapHint;
+
+        // 方向键只在菜单打开后接管地图移动。空串表示继续等待，null 让原快捷键处理。
+        internal string Choose(TerminalPlay.InputMode mode, (string Code, string Label)[] items,
+            string back = null, Action<int> highlight = null, bool pages = false,
+            string mapHint = null, string slots = null)
+        {
+            bool map = mode == TerminalPlay.InputMode.Map;
+            bool battle = mode == TerminalPlay.InputMode.Battle;
+            int index = 0;
+            bool open = !map;
+            string[] expanded = map ? Enumerable.Repeat("", (items.Length + Columns - 1) / Columns).ToArray() : [];
+            if (map && !string.IsNullOrEmpty(slots)) expanded = [.. expanded, slots];
+            void Draw()
+            {
+                highlight?.Invoke(index);
+                if (battle || map)
+                {
+                    _grid = open ? items : null;
+                    _focus = index;
+                    if (map)
+                    {
+                        _mapHint = open ? null : mapHint;
+                        SetBattleLayout(0, open ? expanded : []);
+                    }
+                    RedrawInputFrame();
+                    SetActionPrompt(!open ? null : battle ? "Z 确认  C 背包  Tab " + (_showBattleMap ? "生命" : "地图") : "Z 确认  X 返回");
+                    return;
+                }
+                SetActionPrompt($"{items[index].Label}  ↑↓ Z确认" + (back != null ? " X返回" : ""));
+            }
+            string Navigate(ConsoleKey key)
+            {
+                if (battle && key == ConsoleKey.Tab)
+                {
+                    _showBattleMap = !_showBattleMap;
+                    DrawMapBox(_mapLines);
+                    Draw();
+                    return "";
+                }
+                if (battle && key == ConsoleKey.C) return "3";
+                if (map && (key == ConsoleKey.C || !open && key == ConsoleKey.Z))
+                {
+                    open = !open;
+                    index = 0;
+                    Draw();
+                    return "";
+                }
+                if (!open) return null;
+                if (map && key is ConsoleKey.W or ConsoleKey.A or ConsoleKey.S or ConsoleKey.D) return "";
+                if (TerminalPlay.IsBack(key))
+                {
+                    if (back != null) return back;
+                    index = 0;
+                    open = !map;
+                    Draw();
+                    return "";
+                }
+                if (key == ConsoleKey.Z) return items[index].Code;
+                if (pages && key is ConsoleKey.P or ConsoleKey.LeftArrow) return "p";
+                if (pages && key is ConsoleKey.N or ConsoleKey.RightArrow) return "n";
+                int step = key switch
+                {
+                    ConsoleKey.UpArrow or ConsoleKey.LeftArrow => -1,
+                    ConsoleKey.DownArrow or ConsoleKey.RightArrow => 1,
+                    _ => 0
+                };
+                if (step == 0) return null;
+                index = battle || map ? MoveGrid(index, key, items.Length) : (index + step + items.Length) % items.Length;
+                Draw();
+                return "";
+            }
+            try
+            {
+                Draw();
+                return TerminalPlay.ReadWithKeys(mode, Navigate);
+            }
+            finally
+            {
+                if (map || _grid != null)
+                {
+                    _mapHint = null;
+                    _grid = null;
+                    _focus = 0;
+                    if (map) SetBattleLayout(0, []);
+                    RedrawInputFrame();
+                }
+                SetActionPrompt(null);
+            }
+        }
+
+        internal static int MoveGrid(int index, ConsoleKey key, int count)
+        {
+            int next = key switch
+            {
+                ConsoleKey.LeftArrow when index % Columns > 0 => index - 1,
+                ConsoleKey.RightArrow when index % Columns < Columns - 1 => index + 1,
+                ConsoleKey.UpArrow => index - Columns,
+                ConsoleKey.DownArrow => index + Columns,
+                _ => index
+            };
+            return next >= 0 && next < count ? next : index;
+        }
+
+        internal string ReadChoices(string[] choices, TerminalPlay.InputMode mode)
+        {
+            _choices = choices.Select(LogRow.Full).ToArray();
+            try
+            {
+                if (TerminalPlay.SingleKey)
+                {
+                    var items = choices.Skip(1).Select(line => (line[..1], line[3..].Split("  ")[0])).ToArray();
+                    return Choose(TerminalPlay.InputMode.Selection, items,
+                        mode == TerminalPlay.InputMode.ZeroBack ? "0" : null, selected =>
+                        {
+                            for (int i = 1; i < choices.Length; i++)
+                                _choices[i] = LogRow.Full((selected + 1 == i ? "> " : "  ") + choices[i]);
+                            RedrawLog();
+                        });
+                }
+                RedrawLog();
+                SetActionPrompt("选择补给");
+                return TerminalPlay.ReadLine(mode);
+            }
+            finally
+            {
+                _choices = [];
+                RedrawLog();
+                SetActionPrompt(null);
+            }
+        }
+
         private void RedrawLog()
         {
+            if (TerminalPlay.Enabled) return;
             // 保留原始日志，窗口变化时按新宽度重新排版。
-            LogRow[] visible = WrapLogRows(_log).TakeLast(LogRows).ToArray();
+            var rows = WrapLogRows(_log.Concat(_choices)).ToArray();
+            int offset = Math.Max(0, rows.Length - LogRows);
+            if (_choices.Length > 0)
+            {
+                int focus = Array.FindIndex(rows, row => row.Source.StartsWith("> ", StringComparison.Ordinal));
+                if (focus >= 0) offset = Math.Min(offset, focus);
+            }
+            LogRow[] visible = rows.Skip(offset).Take(LogRows).ToArray();
+            int padding = LogRows - visible.Length;
+            if (_paintedLog.Length != LogRows) _paintedLog = new LogRow[LogRows];
             for (int i = 0; i < LogRows; i++)
             {
-                int idx = visible.Length - LogRows + i;
-                LogRow row = idx >= 0 ? visible[idx] : LogRow.Full("");
+                LogRow row = i < padding ? LogRow.Full("") : visible[i - padding];
+                if (_paintedLog[i] == row) continue;
+                _paintedLog[i] = row;
                 DrawBoxContent(LogBoxTop + 1 + i, LeftBoxLeft, LeftWidth, row.Text,
                     text => TerminalPalette.Log(row.Source, row.Start, text.Length));
             }
@@ -830,15 +978,20 @@ namespace LostCompound.UI
         /// <summary>重画输入框内容，并把光标定位到待输入的位置。</summary>
         private void RedrawInputBox()
         {
-            int row = InputBoxTop + 1;
-            DrawBoxContent(row, LeftBoxLeft, LeftWidth, PromptPrefix);   // 只画 ">"，不画提示
+            int row = InputBoxTop + _actionRows + 1;
+            if (_mapHint != null)
+            {
+                DrawBoxContent(row, LeftBoxLeft, LeftWidth, _mapHint, text => TerminalPalette.Log(text, 0, text.Length));
+                _raw.Write($"\u001b[{row};{LeftBoxLeft + ContentOffset + DisplayWidth(_mapHint)}H");
+                return;
+            }
+            string prefix = _actionPrompt == null ? PromptPrefix :
+                _grid != null || _target >= 0 ? _actionPrompt : _actionPrompt + " " + PromptPrefix;
+            if (DisplayWidth(prefix) > LeftWidth - 8) prefix = PromptPrefix;
+            DrawBoxContent(row, LeftBoxLeft, LeftWidth, prefix, text => TerminalPalette.Paint(text, TerminalPalette.Tone.Accent));
 
-            // 光标停在 "> " 之后，玩家敲的字由终端回显在这里。
-            //
-            // 为什么不在这里算「提示文字宽度」了：输入框已经不画提示（提示改走日志）。
-            // 之前把提示画进框里时，提示长度不定 + 终端回显叠在一起，输入次数一多就错位；
-            // 现在这一行的内容宽度恒定为 "> "，光标位置也就恒定，不会再和词条/框线打架。
-            int col = LeftBoxLeft + ContentOffset + DisplayWidth(PromptPrefix);
+            // 中文提示按终端列宽定位，输入回显紧跟在提示符之后。
+            int col = LeftBoxLeft + ContentOffset + DisplayWidth(prefix);
             _raw.Write($"\u001b[{row};{col}H");
         }
 
@@ -849,6 +1002,7 @@ namespace LostCompound.UI
         /// <summary>画一个带标题的完整框。</summary>
         private void DrawBox(int topRow, int leftCol, int width, string title, int contentRows, string[] content)
         {
+            if (contentRows == 0) return;
             // 整框原子绘制：后台重绘线程随时可能插进来，
             // 若只锁单次写，就可能出现「上半框是新内容、下半框是旧内容」的半张脸。
             lock (_writeGate)
@@ -869,17 +1023,29 @@ namespace LostCompound.UI
                 for (int i = 0; i < contentRows; i++)
                 {
                     Func<string, string> paint = text => TerminalPalette.Box(title, text);
+                    if (title == "敌方生命")
+                        paint = text => text.StartsWith("HP ", StringComparison.Ordinal)
+                            ? TerminalPalette.Box("状态", text) : TerminalPalette.EnemyBar(text);
+                    if (title == "地图" && i >= MapRows)
+                        paint = text => TerminalPalette.Paint(text, TerminalPalette.Tone.Muted);
                     if (title == "Buff" && i < _lastBuffDebuffs.Length)
                     {
                         TerminalPalette.Tone tone = _lastBuffDebuffs[i] switch
                         {
                             true => TerminalPalette.Tone.Debuff,
                             false => TerminalPalette.Tone.Recovery,
-                            _ => TerminalPalette.Tone.White
+                            _ => TerminalPalette.Tone.Default
                         };
-                        paint = text => TerminalPalette.Paint(text, tone);
+                        paint = text => TerminalPalette.Buff(text, tone);
                     }
-                    DrawBoxContent(topRow + 1 + i, leftCol, width, i < content.Length ? content[i] : "", paint);
+                    string value = i < content.Length ? content[i] : "";
+                    if (title == "敌人" && _target >= 0 && value.StartsWith($"[{_target}] ", StringComparison.Ordinal))
+                    {
+                        string selected = Clamp(value, width);
+                        WriteRawAt(topRow + 1 + i, leftCol, TerminalPalette.Selected("> " + selected)
+                            + new string(' ', width - 2 - DisplayWidth(selected)));
+                    }
+                    else DrawBoxContent(topRow + 1 + i, leftCol, width, value, paint);
                 }
 
                 DrawBoxBottom(topRow + contentRows + 1, leftCol, width);
@@ -888,36 +1054,29 @@ namespace LostCompound.UI
 
         private void DrawBoxTop(int row, int col, int width, string title)
         {
-            // ┌─ 标题 ───────────────┐
-            title = Clamp(title, width - 1);
-            string head = "┌─ " + title + " ";
-            int fill = Math.Max(0, width - DisplayWidth(head) - 1);
-            WriteRawAt(row, col, "┌─ " + TerminalPalette.Paint(title, TerminalPalette.Tone.Accent) + " " + new string('─', fill) + "┐");
+            bool active = title is "行动" or "输入";
+            string label = Clamp(title switch
+            {
+                "Buff" => "状态效果",
+                "状态" => "角色",
+                "地图" when _compactMap => "地图 · 紧凑",
+                _ => title
+            }, width - 2);
+            int rule = Math.Max(0, width - 2 * ContentOffset - DisplayWidth(label) - 2);
+            WriteRawAt(row, col, "  " + TerminalPalette.Paint(label,
+                active ? TerminalPalette.Tone.Accent : TerminalPalette.Tone.White)
+                + "  " + TerminalPalette.Paint(new string('─', rule), TerminalPalette.Tone.Rule) + "  ");
         }
 
-        private void DrawBoxBottom(int row, int col, int width)
-        {
-            WriteRawAt(row, col, "└" + new string('─', Math.Max(0, width - 2)) + "┘");
-        }
+        private void DrawBoxBottom(int row, int col, int width) =>
+            WriteRawAt(row, col, new string(' ', width));
 
-        /// <summary>
-        /// 画一行框内内容：│ 文本…（补齐空格）│
-        ///
-        /// ⚠️ 整行的**显示宽度必须正好等于 <paramref name="width"/>**，与上下边框（<see cref="DrawBoxTop"/> /
-        /// <see cref="DrawBoxBottom"/>，各为 width 列）逐列对齐 —— 否则右边框会比上下边框的 ┐ / ┘ 少一列，
-        /// 整个框的右边缘出现锯齿。
-        /// 原先这里写的是 <c>new string(' ', ContentOffset - 1)</c>（只有 1 格边距），
-        /// 而宽度预算是按 ContentOffset（2 格）扣的，于是每行实宽 = width - 1，正好差这一列。
-        /// 改成 ContentOffset 之后：1（│）+ 2（边距）+ clamped + pad + 1（│）= width。
-        /// </summary>
         private void DrawBoxContent(int row, int col, int width, string text, Func<string, string> paint = null)
         {
             string clamped = Clamp(StripControl(text), width);
-            int inner = width - 2 - ContentOffset;                 // 可用内容宽度
-            int pad = Math.Max(0, inner - DisplayWidth(clamped));
-
-            // ANSI 只在截断与补齐之后添加，两个边框保持默认颜色。
-            WriteRawAt(row, col, "│" + new string(' ', ContentOffset) + (paint?.Invoke(clamped) ?? clamped) + new string(' ', pad) + "│");
+            // 覆写整行，避免短文本替换长文本时留下旧字符。
+            int pad = Math.Max(0, width - ContentOffset - DisplayWidth(clamped));
+            WriteRawAt(row, col, "  " + (paint?.Invoke(clamped) ?? clamped) + new string(' ', pad));
         }
 
         /// <summary>
